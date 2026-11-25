@@ -82,6 +82,7 @@ const THINKING_LABELS: Readonly<Record<string, string>> = {
   zh: '思考中…',
   ko: '생각 중…',
   hi: 'सोच रहा हूँ…',
+  ru: 'Думаю…',
 };
 export function thinkingCueLabel(lang: string | undefined): string {
   return (lang && THINKING_LABELS[lang.toLowerCase()]) || THINKING_LABELS.en;

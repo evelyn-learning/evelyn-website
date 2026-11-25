@@ -415,7 +415,7 @@ t('the reply checks in French and Spanish, only in a lesson taught in them', () 
   assert.equal(castsDoubt('Solo adivinaste.', ['es']).length, 1); assert.equal(castsDoubt('Encontraste la respuesta.', ['es']).length, 0);
 });
 t('the verdict said in front of a draft that lacks it is read as that verdict', () => {
-  for (const code of ['zh-TW', 'zh-CN', 'ja', 'hi', 'hi-Latn', 'fr', 'es']) {
+  for (const code of ['zh-TW', 'zh-CN', 'ja', 'hi', 'hi-Latn', 'fr', 'es', 'ru']) {
     const o = V2_VERDICT_OPENERS_BY_LANGUAGE[code]; assert.ok(o, code);
     assert.equal(verdictMissing(`${o.correct} x = 4`, ['correct'], [code]), null, `${code}: ${o.correct}`); assert.equal(verdictMissing(`${o.incorrect} x = 4`, ['incorrect'], [code]), null, `${code}: ${o.incorrect}`);
     assert.equal(verdictMissing(`${o.incorrect} x = 4`, ['correct'], [code]), 'correct', `${code}: ${o.incorrect}`); assert.equal(verdictMissing(`${o.correct} x = 4`, ['incorrect'], [code]), 'incorrect', `${code}: ${o.correct}`);
@@ -479,7 +479,69 @@ t('a problem named by its number, and the plan\'s words, in the new languages', 
   // Hinglish: the board and the labels are English.
   assert.equal(homeworkWording('hi-Latn').problemTitle(4), 'Problem 4'); assert.equal(homeworkWording('hinglish').sheetTitle, 'Homework help');
   // The panel's heading and the plan's title say the same thing.
-  for (const code of ['hi', 'fr', 'es', 'hi-Latn', 'zh-TW', 'ja']) assert.equal(sessionStrings([code]).problemN(4), homeworkWording(code).problemTitle(4), code);
+  for (const code of ['hi', 'fr', 'es', 'ru', 'hi-Latn', 'zh-TW', 'ja']) assert.equal(sessionStrings([code]).problemN(4), homeworkWording(code).problemTitle(4), code);
+});
+
+// ── 2026-11-25: Russian ───────────────────────────────────────────────────────────────────────────────────────
+t('answerText: Russian wording around a value', () => {
+  const eq = (a: string, b: string) => { assert.equal(answerText(a, ['ru']), b, a); assert.equal(answerText(answerText(a, ['ru']), ['ru']), b, `again: ${a}`); assert.equal(answerText(b), b, `no session: ${b}`); };
+  eq('ответ 11', 'the answer is 11'); eq('Ответ одиннадцать.', 'the answer is 11.'); eq('Мой ответ: 12', 'the answer is 12'); eq('у меня получилось 12', 'the answer is 12'); eq('получается 12', '12'); eq('это 12', '12'); eq('будет 12', '12');
+  // A variable by its Russian name, and typed on a Russian keyboard (the Cyrillic х and у).
+  eq('икс равен четырём', 'x = 4'); eq('х = 4', 'x = 4'); eq('x равно 3', 'x = 3'); eq('икс равен минус трём', 'x = -3'); eq('минус три', '-3'); eq('x равен 2, а y равен 3', 'x = 2, y = 3'); eq('х равен двум, у равен трём', 'x = 2, y = 3'); eq('x = 2 и y = 3', 'x = 2, y = 3');
+  eq('наверное, 11', 'maybe 11'); eq('я думаю, что 11', 'maybe 11'); eq('кажется, 7', 'maybe 7'); eq('7, наверное', 'maybe 7'); eq('не знаю, может быть 4', "I don't know, maybe 4");
+  // «это … ?» and a tag at the end are a hedge, as 嗎 is.
+  eq('это 12?', 'is it 12?'); eq('икс равен 4, да?', 'x = 4?'); eq('11, правильно?', '11?');
+  eq('три четвёртых', '3/4'); eq('три четвертых', '3/4'); eq('одна вторая', '1/2'); eq('половина', '1/2'); eq('две третьих', '2/3'); eq('три целых пять десятых', '3 5/10'); eq('ноль целых пять десятых', '5/10'); eq('12 разделить на 4', '12/4');
+  eq('110 градусов', '110°'); eq('сто десять градусов', '110°'); eq('двадцать пять процентов', '25%'); eq('20 процентов', '20%'); eq('угол A равен 60 градусов', '∠A = 60°');
+  // A decimal comma, as Russia writes it; never a pair in brackets or a named list.
+  eq('3,5', '3.5'); eq('x = 2,5', 'x = 2.5'); eq('у меня получилось 3,5', 'the answer is 3.5'); eq('(2,3)', '(2,3)'); eq('x=2,y=3', 'x=2,y=3');
+  for (const s of ['подожди, я думаю', 'у меня вопрос', 'я не понял', 'это сложное уравнение', '5 минус 3']) eq(s, s);
+  // Russian is known by its script, with no session to say so; the decimal comma needs one.
+  assert.equal(answerText('ответ 11'), 'the answer is 11'); assert.equal(answerText('икс равен четырём'), 'x = 4'); assert.equal(answerText('это 12?'), 'is it 12?'); assert.equal(answerText('3,5'), '3,5'); assert.equal(answerText('ответ 3,5'), 'the answer is 3,5');
+  // English typed in a Russian lesson stays in the forms the checks already read.
+  for (const s of ['x = 3, y = 2', 'the answer is 11', 'maybe 11?', "I don't know, maybe y = -2?", '(a) 8 (b) 24', 'x = 11', '5/4', '110°', 'is it 11?']) assert.equal(answerText(s, ['ru']), s, s);
+});
+t('the answer check: one value, worded in Russian', async () => {
+  for (const s of ['11', 'одиннадцать', 'икс равен 11', 'x равен одиннадцати', 'ответ 11', 'ответ одиннадцать', 'у меня получилось одиннадцать', 'это 11', 'х = 11', 'я думаю, что 11', 'это 11?', 'значит x = 11', 'x будет 11']) assert.equal(await checkIn(['ru'], K2, s), '·:correct DONE', s);
+  for (const s of ['икс равен 10', 'ответ 10']) assert.equal(await checkIn(['ru'], K2, s), '·:incorrect', s);
+  // A bare or hedged wrong value is never denied, and a request is no answer.
+  for (const s of ['может быть 10', 'это 10?', 'подожди', 'дай подсказку']) assert.equal(await checkIn(['ru'], K2, s), 'UNDECIDED', s);
+  for (const s of ['икс равен 3, а игрек равен 2', 'x = 3 и y = 2', 'икс равен трём, игрек равен двум', 'х = 3, у = 2']) assert.equal(await checkIn(['ru'], K1, s), RIGHT1, s);
+  assert.equal(await checkIn(['ru'], K1, 'икс равен 2, а игрек равен 3'), WRONG1);
+  assert.equal(await checkIn(['ru'], K1, 'игрек равен двум', ['икс равен трём']), '·:correct(y) DONE');
+  for (const s of ['три четвёртых', '3 делить на 4', 'ответ три четвёртых', 'ноль запятая семьдесят пять', '0,75']) assert.equal(await checkIn(['ru'], K6, s), '·:correct DONE', s);
+  for (const s of ['110 градусов', 'сто десять градусов', 'угол равен 110 градусов']) assert.equal(await checkIn(['ru'], K5, s), '·:correct DONE', s);
+  assert.equal(await checkIn(['ru'], K5, 'ответ 70 градусов'), '·:incorrect'); assert.equal(await checkIn(['ru'], K5, '70 градусов'), 'UNDECIDED');
+  for (const s of ['20 процентов', 'двадцать процентов']) assert.equal(await checkIn(['ru'], K7, s), '·:correct DONE', s);
+});
+t('the reply checks in Russian', () => {
+  for (const langs of [['ru'], undefined]) {
+    for (const s of ['Да, верно.', 'Правильно!', 'Молодец, x равен 4.', 'Совершенно верно.', 'Отлично, это правильный ответ.']) assert.equal(verdictMissing(s, ['correct'], langs), null, s);
+    for (const s of ['Не совсем.', 'Нет, это неверно.', 'Посмотрим, что дальше.', 'Это не совсем верно.', 'Неправильно.']) assert.equal(verdictMissing(s, ['correct'], langs), 'correct', s);
+    for (const s of ['Не совсем.', 'Почти!', 'Нет, посмотри ещё раз.', 'Здесь есть небольшая ошибка.', 'Это неверно.']) assert.equal(verdictMissing(s, ['incorrect'], langs), null, s);
+    for (const s of ['Да, верно.', 'Теперь посмотрим на следующую задачу.']) assert.equal(verdictMissing(s, ['incorrect'], langs), 'incorrect', s);
+  }
+  assert.equal(lastQuestionOf('Хорошо. Теперь скажи, чему равен x?'), 'Теперь скажи, чему равен x?');
+  assert.ok(nonAnswer('да', 'Чему равен x?')); assert.ok(nonAnswer('4', 'Что ты замечаешь?')); assert.ok(nonAnswer('нет', 'Почему знак меняется?'));
+  for (const [said, q] of [['4', 'Чему равен x?'], ['4', 'Сколько получится?'], ['да', 'Понятно?'], ['да', 'Ты видишь, что x равен 4?'], ['да', 'Всё ясно, да?'], ['да', 'Равен ли x четырём?'], ['четыре', 'Сколько будет два плюс два?']]) assert.equal(nonAnswer(said, q), null, `${said} / ${q}`);
+  for (const s of ['может быть 11?', 'это 11?', 'не знаю, наверное 11', '11, да?']) assert.equal(isGuess(s), true, s);
+  for (const s of ['11', 'икс равен 11', 'я думаю, что 11, потому что 6 плюс 5', 'ответ 11']) assert.equal(isGuess(s), false, s);
+  for (const s of ['четыре', '11', '23 курицы', '5 км', '110 градусов', 'двадцать процентов', 'это двенадцать']) assert.equal(isBareNumber(s, ['ru']), true, s);
+  for (const s of ['x равен 4', 'потому что 11', 'кур 23, а кроликов 12']) assert.equal(isBareNumber(s, ['ru']), false, s);
+  for (const s of ['Да, верно.', 'Правильно!', 'Молодец!']) assert.equal(givesCredit(s), true, s);
+  for (const s of ['Хорошо, теперь посмотрим на следующую.', 'Это неверно.', 'Смотри, что здесь происходит.', 'Ответ неправильный.']) assert.equal(givesCredit(s), false, s);
+  const guessed = [{ label: '', value: '11' }];
+  assert.equal(unearnedCredit('Ты сам вычислил, что x равен 11.', guessed, true).length, 1); assert.equal(unearnedCredit('Ты решила это шаг за шагом.', guessed, true).length, 1); assert.equal(unearnedCredit('Да, 11 — это верно.', guessed, true).length, 0);
+  assert.equal(castsDoubt('Ты просто угадал.').length, 1); assert.equal(castsDoubt('Это была только догадка.').length, 1); assert.equal(castsDoubt('Ты нашёл правильный ответ.').length, 0);
+  // An English reply is read as before, whatever the session.
+  for (const langs of [undefined, ['en'], ['ru']]) { assert.equal(verdictMissing("That's right.", ['correct'], langs), null); assert.equal(verdictMissing('Not quite.', ['incorrect'], langs), null); assert.equal(nonAnswer('yes', 'Can you comment on that?', langs), null); }
+});
+t('a problem named by its number, and the plan\'s words, in Russian', () => {
+  const sheet = { problems: [1, 2, 3, 4, 5].map((k) => ({ n: k, text: 't', verified: true })) };
+  const named = (s: string) => sheetProblemNamed(s, sheet);
+  assert.equal(named('задача 3'), 3); assert.equal(named('давай задачу 2'), 2); assert.equal(named('номер 4'), 4); assert.equal(named('задание № 5'), 5); assert.equal(named('пример 2'), 2); assert.equal(named('3-я задача'), 3); assert.equal(named('начнём с 4 задачи'), 4); assert.equal(named('задача 9'), null);
+  assert.equal(named('у меня 3 вопроса'), null); assert.equal(named('ответ 3'), null);
+  assert.equal(homeworkWording('ru').problemTitle(4), 'Задача 4'); assert.equal(homeworkWording('ru-RU').sheetTitle, 'Помощь с домашним заданием'); assert.equal(homeworkWording('ru').problemObjectiveSentence(2), 'Решить задачу 2.');
 });
 
 (async () => {

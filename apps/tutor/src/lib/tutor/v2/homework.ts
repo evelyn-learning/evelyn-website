@@ -145,7 +145,8 @@ export function studentMessagesOf(history: V2State['history']): Array<{ role: 'u
 /** Where a worked message breaks into the steps it states, last first ("…, so x = 30", "…, which gives 4/11"). */
 // 2026-11-24: and before the words that open a result in Chinese or Japanese (所以 x = 11, だから x = 11).
 // 2026-11-24: and in Hindi (इसलिए x = 11); French and Spanish have theirs once the message is read as the checks read it.
-const STEP_BREAK = /(?<=[.!?;])\s+|,\s*|\s+(?=\b(?:so|which|that|therefore|then|giving|gives|hence)\b)|\s*(?=所以|因此|於是|于是|だから|なので|よって|इसलिए|इसीलिए)/i;
+// 2026-11-25: and in Russian (поэтому x = 11, значит x = 11), as a word of its own.
+const STEP_BREAK = /(?<=[.!?;])\s+|,\s*|\s+(?=\b(?:so|which|that|therefore|then|giving|gives|hence)\b)|\s*(?=所以|因此|於是|于是|だから|なので|よって|इसलिए|इसीलिए)|\s+(?=(?:поэтому|следовательно|значит|получаем)(?![а-яё]))/i;
 const exprKey = (s: string) => s.toLowerCase().replace(/[−–]/g, '-').replace(/\s+/g, '').replace(/\.$/, '');
 /**
  * A key part stated as "name = expression" (`g^-1(x) = 3x + 1`) and an answer that offers the expression alone
@@ -219,7 +220,7 @@ export async function v2HomeworkCheck(input: {
   const key = input.problem.verified ? input.key : undefined;
   if (!key?.parts.length || input.studentSaid === null || wasDone) return { verdicts: [], confirmed: [...prior], done: wasDone, justDone: false };
   const base = taughtIn(input.languages)?.base;
-  const worded = base === 'hi' || base === 'fr' || base === 'es';
+  const worded = base === 'hi' || base === 'fr' || base === 'es' || base === 'ru';
   const history = worded ? studentMessagesOf(input.state.history).map((m) => ({ ...m, content: answerText(m.content, input.languages) })) : studentMessagesOf(input.state.history);
   const said = worded ? answerText(input.studentSaid, input.languages) : input.studentSaid;
   const decided = scopedKeyedVerdicts(history, said, key, prior).filter((v): v is KeyedVerdict & { verdict: 'correct' | 'incorrect' } => v.verdict !== 'undecided');
@@ -311,6 +312,9 @@ const PROBLEM_NAMED: ReadonlyArray<RegExp> = [
   /\b(?:problème|exercice|numéro|problema|ejercicio|pregunta|número)\s*(\d{1,2})\b/gi,
   /(?:सवाल|प्रश्न|क्वेश्चन|प्रॉब्लम)\s*(?:नंबर|संख्या|number)?\s*(\d{1,2})/gu,
   /(\d{1,2})\s*(?:नंबर|number)\s*(?:का|वाला|वाले)?\s*(?:सवाल|प्रश्न|question|problem)/giu,
+  // 2026-11-25: «задача 3», «номер 3», «задание № 3», «пример 3»; «3-я задача», «3 задачу».
+  /(?<!\p{L})(?:задач[аеуи]|задани[еяюи]|пример[еау]?|упражнени[еяюи]|номер[еау]?|№)\s*(?:номер\s*|№\s*)?(\d{1,2})(?!\d)/giu,
+  /(?<!\d)(\d{1,2})(?:-?(?:я|ю|й|ая|ую|ой|е|ое|го|му))?\s+(?:задач[аеуи]|задани[еяюи]|пример[еау]?|упражнени[еяюи])(?!\p{L})/giu,
 ];
 
 /** Every problem number a text names, in the order named (2026-11-24: 第2題 and 第三題 were not read). */

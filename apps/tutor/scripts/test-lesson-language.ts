@@ -243,4 +243,94 @@ t('the question pin: a Hindi gist is grounded by whole words', () => {
   assert.deepEqual(splitSentences('Good. What is x? It is 4.'), ['Good.', 'What is x?', 'It is 4.']);
   assert.equal(gistGrounded('What is the value of x?', 'So we add both. What is the value of x?'), true);
 });
+// ── 2026-11-25: Russian ───────────────────────────────────────────────────────────────────────────────────────
+const CYRILLIC = /\p{Script=Cyrillic}/u;
+t('Russian: the row, its codes, its voice and its recogniser', () => {
+  const ru = lessonLanguageOf('ru')!;
+  assert.equal(ru.code, 'ru'); assert.equal(ru.base, 'ru'); assert.equal(ru.name, 'Russian'); assert.equal(ru.ownName, 'Русский'); assert.equal(ru.firstTopic, 'Линейные уравнения'); assert.equal(ru.tts, 'ru');
+  for (const code of ['ru-RU', 'ru_ru', 'RU', 'ru-KZ', 'russian', 'rus']) assert.equal(lessonLanguageOf(code), ru, code);
+  assert.equal(baseLanguage('ru-RU'), 'ru'); assert.ok(ru.script!.test('уравнение') && !ru.script!.test('equation') && !ru.script!.test('x = 4'));
+  assert.deepEqual(parseTutorLanguages(['ru']), ['ru']); assert.deepEqual(parseTutorLanguages('ru-RU'), ['ru']); assert.deepEqual(parseTutorLanguages(['ru', 'en']), ['en', 'ru']);
+  assert.equal(taughtIn(['ru'])?.code, 'ru'); assert.equal(taughtIn(['en', 'ru']), null);
+  assert.deepEqual(sessionRecogniser(['ru']), { model: 'ink-preview', hints: ['ru', 'en'] });
+  assert.equal(lessonVoiceId(['ru'], '01eaafa9-308a-4276-a017-6ab0cf061b1f', 'female'), ru.voices.female); assert.equal(lessonVoiceId(['ru'], '86e30c1d-714b-4074-a1f2-1cb6b552fb49', 'male'), ru.voices.male);
+  assert.equal(lessonVoiceId(['ru'], 'a-partner-voice', 'partner'), 'a-partner-voice'); assert.notEqual(ru.voices.female, ru.voices.male);
+  assert.equal(ttsLanguageFor('Значит, x равен четырём.', ['ru']), 'ru'); assert.equal(ttsLanguageFor('x = 4', ['ru']), 'ru'); assert.equal(ttsLanguageFor('2x + 3 = 11', ['ru']), 'ru');
+  assert.equal(ttsLanguageFor('Привет!', ['en', 'ru']), 'ru'); assert.equal(ttsLanguageFor('Hello there.', ['en', 'ru']), 'en');
+  assert.equal(v2CanRunSession({ tutorLanguages: ['ru'] }), true);
+  // Marked ready: offered to people, and a language a lesson may change to.
+  assert.equal(ru.ready, true); assert.ok(ru.writing.some((w) => /Cyrillic/.test(w)) && ru.writing.some((w) => w.includes('«ты»')));
+});
+t('Russian: notation said in words', () => {
+  const eq = (a: string, b: string) => { assert.equal(speakNotation(a, 'ru'), b, a); assert.equal(lessonSpeech(a, ['ru']), b, `lesson: ${a}`); };
+  eq('Значит, x = 4.', 'Значит, икс равно 4.'); eq('2x + 3 = 11', '2 икс плюс 3 равно 11'); eq('x^2 - 5x + 6 = 0', 'икс в квадрате минус 5 икс плюс 6 равно 0');
+  eq('x = -3, y ≤ 2', 'икс равно минус 3, игрек меньше или равно 2'); eq('3 × 5 ÷ 2', '3 умножить на 5 разделить на 2'); eq('√16 = 4', 'квадратный корень из 16 равно 4');
+  // Fractions of small numbers as school says them; percent and degrees in the form their number asks for.
+  eq('$\\frac{3}{4}$ от числа', '3 четвёртых от числа'); eq('1/2 плюс 1/3', 'одна вторая плюс одна третья'); eq('2/3', 'две третьих'); eq('x/2', 'икс делить на 2');
+  eq('1% и 3%', '1 процент и 3 процента'); eq('25% учеников', '25 процентов учеников'); eq('11%', '11 процентов'); eq('Угол равен 90°, а другой 21°.', 'Угол равен 90 градусов, а другой 21 градус.');
+  eq('z ≠ 0', 'зет не равно 0'); eq('a + b', 'a плюс b');
+  assert.equal(lessonSpeech('x = 4', ['en', 'ru']), null); assert.equal(lessonSpeech('Значит, x = 4.', undefined), null);
+  // A sentence with no notation is spoken as written.
+  eq('Давай решим это уравнение вместе.', 'Давай решим это уравнение вместе.');
+});
+t('Russian: the lines the engine says itself', () => {
+  const ru = v2LessonLines(['ru'])!;
+  assert.equal(v2LessonLines(['en', 'ru']), null); assert.equal(v2LessonLines(['ru-RU']), ru); assert.equal(v2LessonLines(['ru'], 'text'), ru);
+  assert.equal(ru.checkIns.length, 4); assert.equal(new Set(ru.checkIns).size, 4);
+  for (const c of [...ru.checkIns, ru.goOn, ru.goOnOrQuestion, ru.nextStep]) assert.ok(/\?$/.test(c), c);
+  for (const c of ru.checkIns) assert.ok(V2_LESSON_CHECK_INS.includes(c));
+  const all = [...ru.checkIns, ru.goOn, ru.goOnOrQuestion, ru.nextStep, ru.lookAtBoard, ru.unreachable, ru.timeUp('Аня'), ru.timeUp(''), ru.correction('икс')];
+  // Cyrillic with no Latin word, no digit and no symbol a voice would read out; «ты», never «вы».
+  for (const c of all) { assert.ok(CYRILLIC.test(c) && !/[A-Za-z]/.test(c), c); assert.ok(!/[\d=+×÷%$#@*<>]/.test(c), c); }
+  assert.ok(/(?<![\p{L}])(?:ты|тебя|тебе)(?![\p{L}])/iu.test(all.join('\n')) && !/(?<![\p{L}])(?:вы|вас|вам|ваш[аеи]?)(?![\p{L}])/iu.test(all.join('\n')));
+  // Nothing that takes the student's gender: no past-tense verb about them.
+  assert.ok(!/(?<![\p{L}])ты\s+(?:[\p{L}]+\s+)?[\p{L}]+(?:ал|ил|ел|ала|ила|ела)(?![\p{L}])/iu.test(all.join('\n')));
+  assert.ok(ru.timeUp('Аня').startsWith('Аня,')); assert.ok(!ru.timeUp('').includes('Аня') && !/^[,\s]/.test(ru.timeUp(''))); assert.ok(ru.correction('X1').endsWith('X1'));
+  assert.equal(partOffer('Worked example', false, true, ['ru']), ru.goOnOrQuestion); assert.equal(partOffer('Worked example', false, false, ['ru']), ru.goOn);
+  assert.ok(v2HoldsLessonPartAsk(`x = 4. ${ru.goOn}`) && v2HoldsLessonPartAsk(ru.goOnOrQuestion));
+});
+t('Russian: an instruction hands the turn over', () => {
+  for (const s of ['Теперь найди значение y.', 'Реши это уравнение.', 'А теперь попробуй сам.', 'Твоя очередь.', 'Вычисли, чему равен x.', 'Подставь x в первое уравнение и скажи, что получилось.', 'Теперь ты.'])
+    assert.equal(v2HandsOverInItsLanguage(s), true, s);
+  for (const s of ['Значит, x равен четырём.', 'Если будут вопросы, скажи мне.', 'Дома реши ещё две задачи.', 'В следующий раз попробуй проверить ответ.', 'Мы нашли значение y.', 'Это линейное уравнение.'])
+    assert.equal(v2HandsOverInItsLanguage(s), false, s);
+  assert.equal(v2ReplyAsks('Да, верно. Теперь найди y.'), true); assert.equal(v2ReplyAsks('Да, x равен четырём.'), false);
+  assert.equal(v2ReplyAsks('Значит, x равен четырём. Пока всё понятно?'), true); assert.equal(v2ReplyAsks('Good. So x is 4.', ['ru']), false);
+});
+t('Russian: the value of a number said in words', () => {
+  const v = (said: string) => numberWordsValue(said.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u093c]/g, '').split(/[\s-]+/), 'ru');
+  const SAMPLE: Array<[string, number]> = [['ноль', 0], ['один', 1], ['две', 2], ['девять', 9], ['десять', 10], ['одиннадцать', 11], ['девятнадцать', 19], ['двадцать', 20], ['двадцать один', 21], ['сорок два', 42], ['девяносто девять', 99],
+    ['сто', 100], ['сто двадцать пять', 125], ['двести', 200], ['пятьсот шесть', 506], ['тысяча', 1000], ['две тысячи двадцать шесть', 2026], ['три тысячи пятьсот', 3500], ['полтора', 1.5]];
+  for (const [w, n] of SAMPLE) assert.equal(v(w), n, w);
+  // The forms said after «равен», «больше», «из»; ё or е.
+  assert.equal(v('четырём'), 4); assert.equal(v('четырем'), 4); assert.equal(v('трёх'), 3); assert.equal(v('трех'), 3); assert.equal(v('двум'), 2); assert.equal(v('пяти'), 5); assert.equal(v('двадцати одному'), 21);
+  assert.equal(v('два три'), null); assert.equal(v('десять двадцать'), null); assert.equal(v('двадцать одиннадцать'), null);
+  assert.deepEqual(numberWordLanguages('ru'), ['ru', 'en']);
+});
+t('numbers said in Russian become digits, words stay', () => {
+  const r = heardDigits(['ru']);
+  const eq = (a: string, b: string) => assert.equal(r(a), b, a);
+  // As the recogniser wrote the check sentence (2026-11-25).
+  eq('Давай решим уравнение два икс плюс три равно одиннадцать.', 'Давай решим уравнение 2 икс плюс 3 равно 11.');
+  eq('икс равен четырём', 'икс равен 4'); eq('ответ двадцать один', 'ответ 21'); eq('сто двадцать пять', '125'); eq('две тысячи двадцать шесть', '2026'); eq('три запятая пять', '3.5'); eq('ноль запятая двадцать пять', '0.25');
+  eq('двадцать пять процентов', '25 процентов'); eq('меньше пяти', 'меньше 5'); eq('сорок два', '42'); eq('полтора', '1.5'); eq('the answer is twelve', 'the answer is 12'); eq('twelve', '12');
+  // один is a number where it stands as one…
+  eq('один', '1'); eq('Один.', '1.'); eq('да, один', 'да, 1'); eq('получится один', 'получится 1'); eq('икс равен одному', 'икс равен 1'); eq('один плюс один равно два', '1 плюс 1 равно 2'); eq('одна вторая', '1 вторая'); eq('один процент', '1 процент'); eq('ответ один', 'ответ 1');
+  // …and "a", "one more", "the same" everywhere else.
+  for (const x of ['у меня один вопрос', 'подождите одну минуту', 'ещё один пример', 'это одно и то же', 'по одному', 'один раз я уже решал', 'подожди, я думаю', 'я не понял', 'объясни ещё раз']) eq(x, x);
+  // Read only in a lesson taught in Russian.
+  for (const langs of [undefined, ['en'], ['en', 'ru'], ['fr']] as const) assert.equal(heardDigits(langs as string[] | undefined)('икс равен четырём'), 'икс равен четырём', `${langs}`);
+});
+t('heard text in Cyrillic is the student in a Russian lesson, and Latin text still is', () => {
+  const allow = sessionAllowsNonLatin(['ru']); assert.equal(allow, true);
+  for (const x of ['икс равен четырём', 'да', 'Да.', 'не', 'ну', 'нет', 'я не понял', 'ответ four', 'the answer is four', 'x equals 4', 'yes']) assert.equal(classifyTranscript(x, { allowNonLatin: allow }), 'clean', x);
+  // In an English lesson a run of Cyrillic is still another voice in the room.
+  assert.equal(classifyTranscript('икс равен четырём', { allowNonLatin: false }), 'noise');
+});
+t('the question pin: a Russian gist is grounded by whole words', () => {
+  const turn = 'Отлично. Теперь сложим оба уравнения. Что у тебя получится?';
+  assert.equal(gistGrounded('Что получится, если сложим оба уравнения?', turn), true);
+  assert.equal(gistGrounded('Как называется столица Франции?', turn), false);
+  assert.deepEqual(splitSentences(turn), ['Отлично.', 'Теперь сложим оба уравнения.', 'Что у тебя получится?']);
+});
 console.log(`\n${n} passed`);

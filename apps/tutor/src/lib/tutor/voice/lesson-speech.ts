@@ -69,10 +69,42 @@ const WORDS: Readonly<Record<string, Words>> = {
     power: (b, e) => (e === '2' ? `${b} al cuadrado` : e === '3' ? `${b} al cubo` : `${b} a la ${e}`),
     percent: (n) => `${n} por ciento`,
   },
+  // 2026-11-25: Russian. Percent and degrees take the form their number asks for (1 процент, 3 процента, 25
+  // процентов); a fraction of two small numbers is said as school says it (три четвёртых).
+  ru: {
+    equals: 'равно', plus: 'плюс', minus: 'минус', negative: 'минус ', times: 'умножить на', over: 'разделить на',
+    lt: 'меньше', gt: 'больше', le: 'меньше или равно', ge: 'больше или равно', ne: 'не равно', approx: 'приблизительно равно', sqrt: 'квадратный корень из ', degree: ' градусов',
+    fraction: russianFraction,
+    power: (b, e) => (e === '2' ? `${b} в квадрате` : e === '3' ? `${b} в кубе` : `${b} в степени ${e}`),
+    percent: (n) => `${n} ${russianCount(n, 'процент', 'процента', 'процентов')}`,
+  },
 };
 
-const PLUS_MINUS: Readonly<Record<string, string>> = { zh: '正負', ja: 'プラスマイナス', hi: 'प्लस माइनस', 'hi-Latn': 'plus minus', fr: 'plus ou moins', es: 'más o menos' };
-const PI: Readonly<Record<string, string>> = { zh: '圓周率', ja: 'パイ', hi: 'पाई', 'hi-Latn': 'pi', fr: 'pi', es: 'pi' };
+/** The form of a Russian noun after a number: 1 градус, 2 градуса, 5 градусов; a decimal takes the second form
+ *  (3.5 градуса). */
+export function russianCount(n: string, one: string, few: string, many: string): string {
+  if (/[.,]/.test(n)) return few;
+  const v = Number(n.replace(/\D/g, '').slice(-2));
+  const d = v % 10;
+  if (v >= 11 && v <= 14) return many;
+  return d === 1 ? one : d >= 2 && d <= 4 ? few : many;
+}
+const RUSSIAN_PARTS: Readonly<Record<string, string>> = { 2: 'втор', 3: 'треть', 4: 'четвёрт', 5: 'пят', 6: 'шест', 7: 'седьм', 8: 'восьм', 9: 'девят', 10: 'десят', 100: 'сот' };
+/** A fraction in Russian: 1/2 одна вторая, 3/4 3 четвёртых, 2/3 две третьих; with a letter or a larger number in it,
+ *  "x делить на 2". */
+function russianFraction(n: string, d: string): string {
+  const stem = RUSSIAN_PARTS[d];
+  if (!stem || !/^\d{1,2}$/.test(n) || Number(n) === 0) return `${n} делить на ${d}`;
+  const one = russianCount(n, 'one', 'few', 'many') === 'one';
+  const part = stem === 'треть' ? (one ? 'третья' : 'третьих') : `${stem}${one ? 'ая' : 'ых'}`;
+  return `${n === '1' ? 'одна' : n === '2' ? 'две' : n} ${part}`;
+}
+/** The names Russian gives the letters a school problem uses most; the voice is given the name, never the bare
+ *  Latin letter (x beside Cyrillic is read as the Cyrillic х). */
+const RUSSIAN_LETTERS: Readonly<Record<string, string>> = { x: 'икс', y: 'игрек', z: 'зет' };
+
+const PLUS_MINUS: Readonly<Record<string, string>> = { zh: '正負', ja: 'プラスマイナス', hi: 'प्लस माइनस', 'hi-Latn': 'plus minus', fr: 'plus ou moins', es: 'más o menos', ru: 'плюс-минус' };
+const PI: Readonly<Record<string, string>> = { zh: '圓周率', ja: 'パイ', hi: 'पाई', 'hi-Latn': 'pi', fr: 'pi', es: 'pi', ru: 'пи' };
 
 /** A number, a letter or a short bracket-free term: what stands either side of an operator. */
 const TERM = '[A-Za-z0-9.]+';
@@ -102,13 +134,15 @@ export function speakNotation(sentence: string, base: string): string {
   s = s.replace(/(\d+(?:\.\d+)?)\s*[%％]/g, (_m, n: string) => w.percent(n));
   s = s.replace(/\\(?:times|cdot)\b|[×·]/g, ` ${w.times} `).replace(/\\div\b|÷/g, ` ${w.over} `);
   s = s.replace(/\\(?:leq?|leqslant)\b|[≤≦]/g, ` ${w.le} `).replace(/\\(?:geq?|geqslant)\b|[≥≧]/g, ` ${w.ge} `).replace(/\\neq?\b|≠/g, ` ${w.ne} `).replace(/\\approx\b|[≈≒]/g, ` ${w.approx} `);
+  if (base === 'ru') s = s.replace(/(\d+(?:[.,]\d+)?)\s*(?:\^\s*\{?\s*\\circ\s*\}?|°)(?!\s*[CF]\b)/g, (_m, n: string) => `${n} ${russianCount(n, 'градус', 'градуса', 'градусов')}`);
   s = s.replace(/\\pm\b|±/g, ` ${PLUS_MINUS[base] ?? 'plus or minus'} `).replace(/\\circ\b|°/g, w.degree).replace(/\\pi\b|π/g, PI[base] ?? 'pi');
   // A simple fraction written with a slash, between two bare terms.
   s = s.replace(new RegExp(`(?<![A-Za-z0-9./])(${TERM})\\s*/\\s*(${TERM})(?![A-Za-z0-9/])`, 'g'), (_m, n: string, d: string) => w.fraction(n, d));
   s = s.replace(/[=＝]/g, ` ${w.equals} `).replace(/[+＋]/g, ` ${w.plus} `);
   // A minus after a term subtracts; one with nothing before it to subtract from is a negative number.
-  // (Accented Latin letters count as a term's end: "x au carré - 5x". Han and kana do not: "答案是 -3" is a negative.)
-  s = s.replace(/(?<=[A-Za-z0-9À-ÿ)）]\s*)[-−－](?=\s*[A-Za-z0-9(（])/g, ` ${w.minus} `).replace(/[-−－](?=[A-Za-z0-9(（])/g, w.negative);
+  // (Accented Latin letters count as a term's end: "x au carré - 5x"; Cyrillic ones too, "x в квадрате - 5x", and
+  // Russian says a negative with the same word. Han and kana do not: "答案是 -3" is a negative.)
+  s = s.replace(/(?<=[A-Za-z0-9À-ÿ\u0400-\u04FF)）]\s*)[-−－](?=\s*[A-Za-z0-9(（])/g, ` ${w.minus} `).replace(/[-−－](?=[A-Za-z0-9(（])/g, w.negative);
   s = s.replace(/(?<=[A-Za-z0-9)）]\s*)\*(?=\s*[A-Za-z0-9(（])/g, ` ${w.times} `);
   s = s.replace(/(?<=[A-Za-z0-9)）\s])<(?=\s*[A-Za-z0-9(（-])/g, ` ${w.lt} `).replace(/(?<=[A-Za-z0-9)）\s])>(?=\s*[A-Za-z0-9(（-])/g, ` ${w.gt} `);
   // What is left of LaTeX: a command's name is not a word in any language.
@@ -118,6 +152,8 @@ export function speakNotation(sentence: string, base: string): string {
   if (base !== 'zh' && base !== 'ja') s = s.replace(/(\d)([A-Za-z])(?![A-Za-z])/g, '$1 $2');
   // A lone x in Spanish is the word "equis"; the voice reads the bare letter as part of the next word.
   if (base === 'es') s = s.replace(/(?<![\p{L}\p{N}])x(?![\p{L}\p{N}])/giu, 'equis');
+  // Russian: x, y and z by their names (икс, игрек, зет).
+  if (base === 'ru') s = s.replace(/(?<![\p{L}\p{N}])[xyz](?![\p{L}\p{N}])/giu, (m) => RUSSIAN_LETTERS[m.toLowerCase()]!);
   if (base === 'hi-Latn') s = digitsToEnglishWords(s);
   return s.replace(/[ \t]{2,}/g, ' ').replace(/\s+([，。！？、,.!?।])/g, '$1').trim();
 }

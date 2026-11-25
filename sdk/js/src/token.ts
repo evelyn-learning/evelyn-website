@@ -7,9 +7,9 @@ export const DEFAULT_EMBED_HOST = 'https://tutor.evelynlearning.com';
 /**
  * Languages a whole lesson can be taught in, as of this version: English, Japanese, Traditional Chinese
  * (Taiwan), Simplified Chinese, Hindi, Hinglish (spoken Hindi mixed with English; the board stays in English),
- * French and Latin American Spanish. The service's current list comes from `fetchLanguages()`.
+ * French, Latin American Spanish and Russian. The service's current list comes from `fetchLanguages()`.
  */
-export type LessonLanguage = 'en' | 'ja' | 'zh-TW' | 'zh-CN' | 'hi' | 'hi-Latn' | 'fr' | 'es';
+export type LessonLanguage = 'en' | 'ja' | 'zh-TW' | 'zh-CN' | 'hi' | 'hi-Latn' | 'fr' | 'es' | 'ru';
 
 /** What the session is for. The service's default is `concept-review`. */
 export type SessionGoal = 'homework-help' | 'practice' | 'concept-review' | 'test-prep' | 'catch-up' | 'challenge' | 'general';
@@ -51,7 +51,7 @@ export interface SessionClaims {
   /**
    * The lesson's language. One code teaches the whole lesson (speech, board, questions) in that language:
    * `['ja']`, `['zh-TW']`, `['zh-CN']`, `['hi']`, `['hi-Latn']` (Hinglish: spoken Hindi mixed with English,
-   * board in English), `['fr']`, `['es']`. Leave it out for English. Prefer the codes `languages()` /
+   * board in English), `['fr']`, `['es']`, `['ru']`. Leave it out for English. Prefer the codes `languages()` /
    * `fetchLanguages()` return over a list written into your code: the service adds languages.
    */
   tutor_languages?: Array<LessonLanguage | (string & {})>;

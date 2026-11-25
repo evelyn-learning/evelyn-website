@@ -40,7 +40,7 @@ interface GuardWords {
 /** A word of any script standing alone (\b knows only ASCII letters). */
 const B = '(?<![\\p{L}\\p{M}])';
 const E = '(?![\\p{L}\\p{M}])';
-const GUARD_WORDS: Readonly<Record<'zh' | 'ja' | 'hi' | 'fr' | 'es', GuardWords>> = {
+const GUARD_WORDS: Readonly<Record<'zh' | 'ja' | 'hi' | 'fr' | 'es' | 'ru', GuardWords>> = {
   zh: {
     assent: /^\s*(?:對|对|是|是的|好|好的|嗯|可以|行|不是|不對|不对|不|沒有|没有)\s*[.!。！]*\s*$/u,
     wh: /什麼|什么|甚麼|哪|為何|为何|怎麼|怎么|怎樣|怎样|如何|多少|幾|几|誰|谁/u,
@@ -110,6 +110,24 @@ const GUARD_WORDS: Readonly<Record<'zh' | 'ja' | 'hi' | 'fr' | 'es', GuardWords>
     creditsReasoning: new RegExp(`${B}(?:calculaste|te\\s+diste\\s+cuenta|notaste|viste\\s+que|descubriste|demostraste|explicaste|razonaste|resolviste|aplicaste|usaste|utilizaste|factorizaste|simplificaste|despejaste|convertiste|distribuiste|corregiste|verificaste|comprobaste|por\\s+ti\\s+mism[oa]|tú\\s+sol[oa]|tú\\s+mism[oa]|paso\\s+a\\s+paso|una\\s+vez\\s+que|al\\s+(?:calcular|notar|usar|multiplicar|dividir|verificar))${E}`, 'iu'),
     doubts: new RegExp(`${B}(?:no\\s+debí|no\\s+debería\\s+haber|(?:confirmé|dije|afirmé)[^.!?]{0,80}(?:demasiado\\s+pronto|muy\\s+pronto|antes\\s+de\\s+tiempo)|(?:es|fue|era)\\s+(?:solo\\s+|sólo\\s+|apenas\\s+)?(?:una\\s+)?(?:adivinanza|suposición|corazonada)|adivinaste|al\\s+azar|adivinando|(?:todavía|aún)\\s+no\\s+(?:está\\s+)?(?:verificad[oa]|confirmad[oa])|sin\\s+(?:mostrar|haber\\s+mostrado|ningún)\\s+(?:tu\\s+|el\\s+|los\\s+)?(?:procedimiento|trabajo|pasos|cálculos?)|en\\s+mi\\s+(?:última|anterior)\\s+respuesta)${E}`, 'iu'),
   },
+  // 2026-11-25: Russian. Every pattern needs a Cyrillic word, so the row is read against any text, as the Chinese,
+  // Japanese and Hindi rows are. что and как open a question only where a sentence or a clause after а / и / так
+  // opens (after a comma they join clauses: «видно, что x равен 4»). A Russian yes / no question has no word of its
+  // own, so only its tags and the particle ли are read. \w and \W know only ASCII letters: none is used here.
+  // Its working words need a Cyrillic word too: the French and Spanish rows' "=.*=" would read an English message.
+  ru: {
+    assent: /^\s*(?:да|ага|угу|нет|не-а|неа|хорошо|ладно|ок|окей|понятно|ясно|верно|правильно)\s*[.!]*\s*$/iu,
+    wh: new RegExp(`(?:^|[.!?…]\\s*|${B}(?:а|и|ну|так|итак|тогда|теперь|значит|скажи|подумай)[,\\s]+)(?:что|как|кто|где|когда)${E}|${B}(?:чему|сколько|как(?:ой|ая|ое|ие|ую|им|ом|ого|их)|почему|зачем|откуда|куда|что\\s+(?:получится|получается|получилось|будет|нужно|надо|мы|ты|дальше|такое|значит))${E}`, 'iu'),
+    yesNo: new RegExp(`[,\\s](?:да|так|верно|правда|правильно|хорошо|ладно|понятно|ясно|согласен|согласна|не\\s+так\\s+ли|понимаешь|видишь|успеваешь)\\s*\\?\\s*$|${B}ли${E}`, 'iu'),
+    asksQuantity: new RegExp(`${B}(?:сколько|чему|значение|число|сумм[аыу]|произведение|разность|частное|результат|ответ|площадь|периметр|объ[её]м|процент(?:ов|а)?|вероятность|длин[аыу]|градус(?:ов|а)?|коэффициент|знаменатель|числитель|показатель|что\\s+(?:получится|получается|получилось)|рав(?:но|ен|на|ны|няется)|вычисли|посчитай|упрости|найди)${E}|\\d\\s*[-+×x*/÷^]\\s*\\d|=\\s*\\?`, 'iu'),
+    // да only where it opens a sentence and judges («Да, …»); верно and правильно never after не («не совсем верно»).
+    credit: new RegExp(`(?:^|[.!?…]\\s*)да[,.!]|${B}(?<!не\\s)(?<!не\\s+совсем\\s)(?<!не\\s+вполне\\s)(?:верно|правильно|точно|именно|молодец|умница|отлично|прекрасно|замечательно|превосходно|здорово|вс[её]\\s+так|так\\s+и\\s+есть|ты\\s+права?|правильный\\s+ответ|хорошая\\s+работа)${E}`, 'iu'),
+    denial: new RegExp(`${B}(?:не\\s+совсем|не\\s+вполне|не\\s+так(?!\\s+ли)|не\\s+верно|не\\s+правильно|неверно|неправильно|неточно|(?<!без\\s)(?<!нет\\s)(?<!никаких\\s)ошиб(?:ка|ки|ку|ок|очка)|ошибся|ошиблась|почти|близко|посмотри\\s+ещ[её]\\s+раз|проверь|перепроверь|пересчитай|попробуй\\s+ещ[её]\\s+раз|подумай\\s+ещ[её]|внимательнее|пока\\s+нет|ещ[её]\\s+нет|к\\s+сожалению)${E}|^[\\s,.!—-]*нет${E}`, 'iu'),
+    opensWithCredit: new RegExp(`^[\\s,.!—-]*(?:да|верно|правильно|точно|именно|совершенно\\s+верно|абсолютно\\s+верно|молодец|умница|отлично|прекрасно|замечательно|превосходно|здорово|вс[её]\\s+так|так\\s+и\\s+есть)${E}`, 'iu'),
+    reasoning: new RegExp(`${B}(?:потому\\s+что|так\\s+как|поэтому|значит|следовательно|получается|получилось|(?:раздели|умножи|вычита|вычел|вычла|прибави|сложи|подстави|перен[её]с|сократи|разложи)[а-яё]*)${E}`, 'iu'),
+    creditsReasoning: new RegExp(`${B}(?:ты\\s+(?:сама?\\s+)?(?:вычислил|посчитал|понял|заметил|увидел|наш[её]л|нашла|показал|доказал|объяснил|рассудил|решил|применил|использовал|разложил|упростил|раскрыл|перев[её]л|исправил|проверил|догадал)[а-яё]*|ты\\s+сама?|сама?\\s+(?:реши|наш|вычисли|посчита|поня|замети|догада|справи)[а-яё]*|самостоятельно|шаг\\s+за\\s+шагом|по\\s+шагам|после\\s+того,?\\s+как\\s+ты)${E}`, 'iu'),
+    doubts: new RegExp(`${B}(?:мне\\s+не\\s+следовало|я\\s+не\\s+должен\\s+был|я\\s+не\\s+должна\\s+была|зря\\s+я|я\\s+(?:подтвердил|сказал|засчитал)а?${E}[^.!?]{0,80}(?:слишком\\s+рано|раньше\\s+времени)|(?:только|просто|всего\\s+лишь)\\s+(?:догадка|предположение)|ты\\s+(?:просто\\s+|только\\s+)?угадала?|наугад|наудачу|ещ[её]\\s+не\\s+(?:проверен[оа]?|подтвержд[её]н[оа]?)|без\\s+(?:решения|объяснения|вычислений|выкладок)|в\\s+(?:мо[её]м\\s+)?(?:прошлом|предыдущем)\\s+ответе\\s+я)${E}`, 'iu'),
+  },
 };
 /**
  * 2026-11-24 (a typed Hinglish test): Hindi typed in Latin letters, as the tutor and students type it in a typed
@@ -131,9 +149,9 @@ const HINDI_TYPED: GuardWords = {
   doubts: new RegExp(`\\b(?:sirf|bas|keval)\\s+(?:ek\\s+)?(?:andaza|tukka|guess)\\b|\\btukka\\b|\\bandaze\\s+se\\b|\\bguess\\s+(?:tha|hai|kiya)\\b|\\babhi\\s+(?:tak\\s+)?(?:pakka|confirm|verify)\\s+${NAHI}\\b|\\bbahut\\s+jaldi\\s+(?:keh|bol|maan)\\w*|\\bmujhe\\s+(?:aisa\\s+)?${NAHI}\\s+(?:kehna|bolna)\\s+chahiye\\s+tha\\b|\\bpichh?le\\s+(?:jawab|reply)\\s+mein\\s+maine\\b`, 'i'),
 };
 
-/** The rows a text is read against: those of a script of their own (Chinese, Japanese, Hindi) always; French,
+/** The rows a text is read against: those of a script of their own (Chinese, Japanese, Hindi, Russian) always; French,
  *  Spanish and Hindi typed in Latin letters only in a lesson taught in that language (`languages`: the session's). */
-const SCRIPT_ROWS: readonly GuardWords[] = [GUARD_WORDS.zh, GUARD_WORDS.ja, GUARD_WORDS.hi];
+const SCRIPT_ROWS: readonly GuardWords[] = [GUARD_WORDS.zh, GUARD_WORDS.ja, GUARD_WORDS.hi, GUARD_WORDS.ru];
 const HI_ROWS: readonly GuardWords[] = [...SCRIPT_ROWS, HINDI_TYPED];
 const FR_ROWS: readonly GuardWords[] = [...SCRIPT_ROWS, GUARD_WORDS.fr];
 const ES_ROWS: readonly GuardWords[] = [...SCRIPT_ROWS, GUARD_WORDS.es];
@@ -172,8 +190,11 @@ const BARE_NUMBER_CJK = /^\s*[-−]?\d[\d,]*(?:\.\d+)?(?:\s*\/\s*\d+)?\s*[\p{Scr
 /** The same with one Hindi word after it ("23 मुर्गियाँ", "5 किलोमीटर"). */
 const BARE_NUMBER_HI = /^\s*[-−]?\d[\d,]*(?:\.\d+)?(?:\s*\/\s*\d+)?\s*[\p{Script=Devanagari}\p{M}]{1,12}\s*[.!]*\s*$/u;
 
+/** The same with one Russian word after it ("23 курицы", "5 км."). */
+const BARE_NUMBER_RU = /^\s*[-−]?\d[\d,]*(?:\.\d+)?(?:\s*\/\s*\d+)?\s*\p{Script=Cyrillic}{1,14}\s*[.!]*\s*$/u;
+
 /** The message is a number alone ("3", "-2.5", "400 J"). `languages`: the session's, for an answer worded in French or Spanish. */
-export const isBareNumber = (said: string | null, languages?: GuardLanguages) => { const t = answerText(String(said ?? ''), languages); return BARE_NUMBER.test(t) || BARE_NUMBER_CJK.test(t) || BARE_NUMBER_HI.test(t); };
+export const isBareNumber = (said: string | null, languages?: GuardLanguages) => { const t = answerText(String(said ?? ''), languages); return BARE_NUMBER.test(t) || BARE_NUMBER_CJK.test(t) || BARE_NUMBER_HI.test(t) || BARE_NUMBER_RU.test(t); };
 
 /**
  * The student's message does not answer the tutor's last question: a bare yes/no to a what/which/where/why/how
@@ -312,6 +333,7 @@ export const V2_VERDICT_OPENERS_BY_LANGUAGE: Readonly<Record<string, { correct: 
   'hi-Latn': { correct: 'हाँ, यह correct है।', incorrect: 'यह पूरी तरह correct नहीं है।', mixed: '' },
   fr: { correct: "Oui, c'est ça.", incorrect: 'Pas tout à fait.', mixed: '' },
   es: { correct: 'Sí, correcto.', incorrect: 'No del todo.', mixed: '' },
+  ru: { correct: 'Да, верно.', incorrect: 'Не совсем.', mixed: '' },
 };
 /** A typed session's, for a language typed in another script than it is spoken from (lesson-lines.ts TYPED): Hinglish. */
 const V2_VERDICT_OPENERS_TYPED: Readonly<Record<string, { correct: string; incorrect: string; mixed: string }>> = {

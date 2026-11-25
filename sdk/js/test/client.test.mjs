@@ -150,7 +150,7 @@ test('languages() reads the public list with no signature, and falls back to the
   assert.equal(calls[0].init.headers, undefined, 'no keys are sent to the public list');
 
   const codes = (list) => list.map((language) => language.code);
-  const bundled = ['en', 'ja', 'zh-TW', 'zh-CN', 'hi', 'hi-Latn', 'fr', 'es'];
+  const bundled = ['en', 'ja', 'zh-TW', 'zh-CN', 'hi', 'hi-Latn', 'fr', 'es', 'ru'];
   assert.deepEqual(codes(BUNDLED_LANGUAGES), bundled);
   const failures = [
     () => ({ status: 404, body: '<html>Not found</html>' }),

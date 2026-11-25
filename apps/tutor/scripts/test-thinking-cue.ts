@@ -11,6 +11,7 @@ check('english default', thinkingCueLabel(undefined) === 'Thinking…');
 check('japanese', thinkingCueLabel('ja') === '考えています…');
 check('spanish', thinkingCueLabel('es') === 'Pensando…');
 check('french', thinkingCueLabel('fr') === 'Je réfléchis…');
+check('russian', thinkingCueLabel('ru') === 'Думаю…');
 check('german', thinkingCueLabel('de') === 'Ich überlege…');
 check('portuguese', thinkingCueLabel('pt') === 'Pensando…');
 check('chinese', thinkingCueLabel('zh') === '思考中…');

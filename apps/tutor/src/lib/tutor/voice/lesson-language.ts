@@ -59,6 +59,7 @@ export interface LessonLanguage {
 const HAN = /\p{Script=Han}/u;
 const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const DEVANAGARI = /\p{Script=Devanagari}/u;
+const CYRILLIC = /\p{Script=Cyrillic}/u;
 
 export const LESSON_LANGUAGES: readonly LessonLanguage[] = [
   {
@@ -155,6 +156,23 @@ export const LESSON_LANGUAGES: readonly LessonLanguage[] = [
     ],
     ready: true,
   },
+  // 2026-11-25: Russian, added the way French and Spanish were. The vendor lists five Russian voices; these two were
+  // picked from its descriptions and a speak-then-transcribe check each (nobody has yet listened to them). ink-preview
+  // heard both sentences word for word, and writes a spoken number and a spoken letter as words ("два икс плюс три
+  // равно одиннадцать").
+  {
+    code: 'ru', base: 'ru', name: 'Russian', ownName: 'Русский', label: 'Russian', firstTopic: 'Линейные уравнения', tts: 'ru', sttModel: 'ink-preview', sttHints: ['ru', 'en'],
+    // Tatiana ("friendly female for audiobooks and clear communication") and Sergei ("reliable Russian male for
+    // clear, efficient dialogue").
+    voices: { female: '064b17af-d36b-4bfb-b003-be07dba1b649', male: '1e4176b1-3db9-44d6-a601-4fe68b041942' },
+    script: CYRILLIC,
+    writing: [
+      'Write Russian in Cyrillic, never in Latin letters, in speech and on the board. Letters for variables stay Latin (x, y).',
+      'Use the terms Russian schools use (уравнение, дробь, числитель, знаменатель, процент, квадратный корень, скобки).',
+      'Speak the way a kind teacher speaks to a student: natural spoken Russian, «ты» for the student, never stiff or bookish.',
+    ],
+    ready: true,
+  },
 ];
 
 /** Codes a token may carry for a row besides its own (lower case). A bare `zh` is Simplified, as most software reads it. */
@@ -162,6 +180,8 @@ const ALIASES: Readonly<Record<string, string>> = {
   zh: 'zh-CN', 'zh-hans': 'zh-CN', 'zh-hans-cn': 'zh-CN', 'zh-sg': 'zh-CN', cmn: 'zh-CN',
   'zh-hant': 'zh-TW', 'zh-hant-tw': 'zh-TW', 'zh-hk': 'zh-TW', 'zh-mo': 'zh-TW',
   hinglish: 'hi-Latn', 'hi-en': 'hi-Latn', 'hi-latn-in': 'hi-Latn', 'es-419': 'es', 'es-mx': 'es',
+  // (`ru-RU`, `ru-BY`, `ru-KZ` reach the row by their base.)
+  rus: 'ru', russian: 'ru',
 };
 
 const BY_CODE = new Map(LESSON_LANGUAGES.map((l) => [l.code.toLowerCase(), l]));

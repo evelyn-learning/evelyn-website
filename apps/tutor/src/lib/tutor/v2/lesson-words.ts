@@ -12,6 +12,9 @@
  * recogniser here settles a doubt in the student's favour. Hinglish is the Hindi row: its Hindi words are written
  * in Devanagari, and its English ones are read by the English patterns the recognisers already have.
  *
+ * 2026-11-25: Russian, a row like the others. Its words are Cyrillic, so no English answer is made of them. ё is
+ * written as е as often as not (ещё / еще), and both are read.
+ *
  * The wording is general: nothing here names a subject or a topic. Pure. Client-safe.
  */
 
@@ -56,8 +59,10 @@ const FR_FILLERS = "euh+|ben|bah|bon|alors|oh|ah|madame|monsieur|pardon|s'il\\s+
 const FR_BRIEF = "oui|ouais|non|d'accord|ok|okay|bien\\s+sûr|pas\\s+encore|vas-y|allons-y|on\\s+y\\s+va|on\\s+continue|continue|c'est\\s+bon|compris|j'ai\\s+compris|ça\\s+marche|voilà|je\\s+(?:ne\\s+)?sais\\s+pas";
 const ES_FILLERS = 'eh+|este|pues|bueno|oh|ah|profe|profesora?|maestr[oa]|perdón|por\\s+favor';
 const ES_BRIEF = 'sí|no|claro|vale|dale|ok|okay|bueno|de\\s+acuerdo|está\\s+bien|todavía\\s+no|aún\\s+no|sigue|sigamos|adelante|vamos|entendido|ya\\s+entendí|entiendo|listo|lista|ajá|no\\s+(?:lo\\s+)?sé';
+const RU_FILLERS = 'э+м*|хм+|мм+|ну|так|ой|ах|извини(?:те)?|прости(?:те)?|пожалуйста';
+const RU_BRIEF = 'да|ага|угу|нет|не-а|неа|хорошо|ладно|окей|ок|конечно|понятно|ясно|понял|поняла|ещ[её]\\s+нет|пока\\s+нет|давай(?:те)?(?:\\s+дальше)?|дальше|продолжай(?:те)?|продолжаем|поехали|ид[её]м\\s+дальше|готов|готова|не\\s+знаю';
 
-export const LESSON_WORDS: Readonly<Record<'hi' | 'fr' | 'es', LessonWords>> = {
+export const LESSON_WORDS: Readonly<Record<'hi' | 'fr' | 'es' | 'ru', LessonWords>> = {
   hi: {
     fillers: HI_FILLERS, brief: HI_BRIEF, thanks: 'धन्यवाद|शुक्रिया|थैंक\\s*यू|थैंक्यू|थैंक्स',
     command: 'रुको|रुकिए|रुक\\s+जाओ|ठहरो|बस|स्टॉप|एक\\s+(?:मिनट|सेकंड|minute|second)|(?:फिर\\s+से|दोबारा|एक\\s+बार\\s+(?:फिर|और)(?:\\s+से)?)(?:\\s+(?:बोलो|बोलिए|बताओ|बताइए|समझाओ|समझाइए|कहो))?|क्या(?:\\s+(?:कहा|बोला))?|(?:थोड़ा\\s+)?धीरे(?:\\s+(?:बोलो|बोलिए))?|बहुत\\s+तेज़|सुनाई\\s+नहीं\\s+(?:दिया|दे\\s+रहा)|(?:मुझे\\s+)?समझ\\s+(?:में\\s+)?नहीं\\s+(?:आया|आ\\s+रहा)|नहीं\\s+(?:समझा|समझी)|(?:मुझे\\s+)?(?:नहीं\\s+पता|पता\\s+नहीं)|माफ़\\s+(?:कीजिए|करना)|आगे\\s+(?:बढ़ो|चलो)',
@@ -108,6 +113,24 @@ export const LESSON_WORDS: Readonly<Record<'hi' | 'fr' | 'es', LessonWords>> = {
       no: new RegExp(`${lead(ES_FILLERS)}(?:no|nada|ninguna)(?:[,\\s]+(?:gracias|profe|todo\\s+bien))*[\\s.!]*$`, 'iu'),
       question: new RegExp(`[?？]\\s*$|${B}tengo\\s+una\\s+(?:pregunta|duda)|${lead(ES_FILLERS)}(?:sí[,\\s]+)?(?:una\\s+(?:pregunta|duda)|por\\s+qué|cómo|qué|cuál)${E}`, 'iu'),
       decline: new RegExp(`${B}(?:espera|espérame|un\\s+(?:momento|segundo|minuto)|todavía\\s+no|aún\\s+no|otra\\s+vez|de\\s+nuevo|repite|repítelo|explica|explícame|no\\s+(?:entiendo|entendí)|más\\s+tarde|después|salta|sáltalo)${E}`, 'iu'),
+    },
+  },
+  ru: {
+    fillers: RU_FILLERS, brief: RU_BRIEF, thanks: 'спасибо(?:\\s+(?:большое|огромное))?|благодарю',
+    // «…, пожалуйста» may close any of them.
+    command: `(?:стоп|стой(?:те)?|подожди(?:те)?|погоди(?:те)?|(?:одну\\s+)?(?:секунду|секундочку|минуту|минутку|минуточку)|пауза|извини(?:те)?|прости(?:те)?|что|как|что\\s+(?:ты\\s+|вы\\s+)?сказал[аи]?|(?:можешь|можете|можно)\\s+(?:повторить|ещ[её]\\s+раз|остановиться|подождать|помедленнее|медленнее|объяснить)${E}.*|повтори(?:те)?(?:\\s+(?:ещ[её]\\s+раз|вопрос))*|ещ[её]\\s+раз|(?:по)?медленнее|помедленней|слишком\\s+быстро|не\\s+так\\s+быстро|продолжай(?:те)?|дальше|давай(?:те)?\\s+дальше|(?:я\\s+)?(?:ничего\\s+)?не\\s+(?:понял|поняла|понимаю|расслышал|расслышала|услышал|услышала|знаю)${E}.*|(?:я\\s+)?(?:запутался|запуталась|здесь|тут|готов|готова)${E}.*)(?:[,\\s]+пожалуйста)?`,
+    wait: new RegExp(`${B}(?:подожди(?:те)?|погоди(?:те)?|(?:одну\\s+)?(?:секунду|секундочку|минуту|минутку|минуточку)|дай(?:те)?\\s+(?:мне\\s+)?(?:подумать|секунду|минуту|минутку|время)|сейчас\\s+подумаю|я\\s+подумаю|сейчас\\s+вернусь)${E}`, 'iu'),
+    asksWhy: new RegExp(`${B}(?:почему|зачем|как|что|какой|какая|какое|какие|сколько|где|откуда)${E}`, 'iu'),
+    parting: new RegExp(`${B}(?:(?:большое\\s+)?спасибо(?:\\s+(?:большое|огромное|вам|тебе))*|благодарю|до\\s+свидания|до\\s+встречи|до\\s+завтра|до\\s+скорого|пока(?:-пока)?|всего\\s+(?:доброго|хорошего)|хорошего\\s+(?:дня|вечера)|спокойной\\s+ночи|увидимся|и\\s+(?:вам|тебе)(?:\\s+тоже)?|(?:вам|тебе)\\s+тоже|взаимно|да|хорошо|ладно|окей|ок|отлично|супер|понятно|ясно|понял|поняла|вс[её]\\s+понятно|очень)${E}`, 'giu'),
+    notAName: /^(?:подожди|подождите|погоди|погодите|стоп|нет|но|а|вопрос|почему|зачем|что|как|ещё|еще|и|так|ну|один|одна|извините|простите|только)$/iu,
+    // ты imperatives that open the sentence. Every one is a Cyrillic word: none can be read out of an English reply.
+    handsOver: new RegExp(`${lead('теперь|а\\s+теперь|итак|так|ну|хорошо|ладно|давай|и|затем|потом|дальше|на\\s+этот\\s+раз')}(?:вычисли|найди|реши|запиши|напиши|скажи(?:\\s+мне)?|попробуй|назови|объясни|заполни|выбери|сравни|упрости|разложи|раскрой|подставь|покажи|проверь|ответь|используй|определи|посчитай|сосчитай|продолжи|закончи|твоя\\s+очередь|теперь\\s+ты|теперь\\s+сам[аи]?)${E}`, 'iu'),
+    notNow: new RegExp(`${B}(?:в\\s+следующий\\s+раз|позже|если|когда\\s+(?:захочешь|будет\\s+время)|не\\s+стесняйся|дома|на\\s+дом|к\\s+следующему\\s+уроку)${E}`, 'iu'),
+    move: {
+      go: new RegExp(`${lead(RU_FILLERS)}(?:да|ага|угу|хорошо|ладно|окей|ок|конечно|давай(?:те)?|поехали|продолжай(?:те)?|продолжаем|продолжим|ид[её]м\\s+дальше|пойд[её]м\\s+дальше|дальше|впер[её]д|готов|готова|понятно|ясно|вс[её]\\s+(?:понятно|ясно)|понял|поняла|я\\s+понял[а]?|отлично|(?:нет[,\\s]+)?(?:вопросов\\s+нет|нет\\s+вопросов|никаких\\s+вопросов|без\\s+вопросов)|нет[,\\s]+(?:давай(?:те)?|дальше|продолжай(?:те)?|продолжаем|продолжим|ид[её]м\\s+дальше|пойд[её]м\\s+дальше|вс[её]\\s+(?:понятно|ясно|хорошо)))${E}`, 'iu'),
+      no: new RegExp(`${lead(RU_FILLERS)}(?:нет|не-а|неа|нету|ничего)(?:[,\\s]+(?:спасибо|вс[её]\\s+(?:понятно|ясно|хорошо)))*[\\s.!]*$`, 'iu'),
+      question: new RegExp(`[?？]\\s*$|${B}(?:у\\s+меня\\s+(?:есть\\s+)?(?:один\\s+)?вопрос|есть\\s+(?:один\\s+)?вопрос|можно\\s+(?:вопрос|спросить))${E}|${lead(RU_FILLERS)}(?:да[,\\s]+)?(?:а\\s+)?(?:(?:один\\s+)?вопрос|почему|зачем|как|что\\s+такое|что\\s+значит)${E}`, 'iu'),
+      decline: new RegExp(`${B}(?:подожди(?:те)?|погоди(?:те)?|секунду|секундочку|минуту|минутку|ещ[её]\\s+нет|пока\\s+нет|не\\s+сейчас|ещ[её]\\s+раз|повтори(?:те)?|объясни(?:те)?|не\\s+(?:понял|поняла|понимаю|понятно)|позже|потом|пропусти(?:м|те)?|пропустить)${E}`, 'iu'),
     },
   },
 };
@@ -178,7 +201,7 @@ const either = (a: Pick<RegExp, 'test'>, b: Pick<RegExp, 'test'>): Pick<RegExp, 
 /** A Hindi or Hinglish lesson is answered in Devanagari (spoken) or in Latin letters (typed). */
 const HI_MOVE: MoveWords = { go: either(LESSON_WORDS.hi.move.go, ROMAN_HINDI.move.go), no: either(LESSON_WORDS.hi.move.no, ROMAN_HINDI.move.no), question: either(LESSON_WORDS.hi.move.question, ROMAN_HINDI.move.question), decline: either(LESSON_WORDS.hi.move.decline, ROMAN_HINDI.move.decline) };
 
-const MOVE_BY_BASE: Readonly<Record<string, MoveWords>> = { zh: ZH_MOVE, hi: HI_MOVE, fr: LESSON_WORDS.fr.move, es: LESSON_WORDS.es.move };
+const MOVE_BY_BASE: Readonly<Record<string, MoveWords>> = { zh: ZH_MOVE, hi: HI_MOVE, fr: LESSON_WORDS.fr.move, es: LESSON_WORDS.es.move, ru: LESSON_WORDS.ru.move };
 /** The part-change answers of a lesson taught in `base` (voice/lesson-language.ts); null for English and Japanese,
  *  which part-flow.ts reads itself. */
 export const lessonMoveWords = (base: string | null | undefined): MoveWords | null => MOVE_BY_BASE[base ?? ''] ?? null;

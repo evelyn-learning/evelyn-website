@@ -40,7 +40,7 @@ class SessionClaims(_RequiredClaims, total=False):
         input_mode: ``"voice"`` (default) or ``"text"``. In a voice session the student can also type.
         tutor_languages: the lesson's language. One code teaches the whole lesson in that language: ``["ja"]``,
             ``["zh-TW"]``, ``["zh-CN"]``, ``["hi"]``, ``["hi-Latn"]`` (Hinglish: spoken Hindi mixed with English,
-            board in English), ``["fr"]``, ``["es"]``. Leave it out for English. Prefer the codes
+            board in English), ``["fr"]``, ``["es"]``, ``["ru"]``. Leave it out for English. Prefer the codes
             ``languages()`` / ``fetch_languages()`` return over a list written into your code: the service adds languages.
         switch_languages: the languages the student may change the lesson to in the middle of a lesson, by
             asking the tutor: a list of codes, or ``True`` / ``"all"`` for every language offered. Leave it

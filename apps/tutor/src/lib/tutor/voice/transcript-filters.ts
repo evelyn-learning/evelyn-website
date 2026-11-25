@@ -444,7 +444,8 @@ export function isNoiseTranscript(text: string, opts?: NoiseFilterOpts): boolean
     // answer — the bare 「はい」 to a closing line was dropped here and the idle
     // nudge restarted the exercise (GDI starter 2026-10-15, 1159.8s).
     // 2026-11-24: Devanagari too (जी, ना, दो, छह are two characters and a whole answer in a Hindi or Hinglish lesson).
-    && !(opts?.allowNonLatin && /[\u3040-\u30ff\u4e00-\u9fff\u0900-\u097f]/.test(normalized))
+    // 2026-11-25: and Cyrillic (да, не, ну are two letters and a whole answer in a Russian lesson).
+    && !(opts?.allowNonLatin && /[\u3040-\u30ff\u4e00-\u9fff\u0900-\u097f\u0400-\u04ff]/.test(normalized))
   ) return true;
   // Phonetic garbage — mostly single letters separated by spaces
   if (isPhoneticGarbage(normalized)) return true;

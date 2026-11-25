@@ -21,6 +21,7 @@ const LANGUAGE_WORDS: Record<string, { name: string; latin: string; native?: str
   ko: { name: 'Korean', latin: 'korean' },
   es: { name: 'Spanish', latin: 'spanish' },
   fr: { name: 'French', latin: 'french' },
+  ru: { name: 'Russian', latin: 'russian' },
   de: { name: 'German', latin: 'german' },
   pt: { name: 'Portuguese', latin: 'portuguese' },
   hu: { name: 'Hungarian', latin: 'hungarian' },

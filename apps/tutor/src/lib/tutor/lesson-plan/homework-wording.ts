@@ -47,6 +47,10 @@ const WORDING: Readonly<Record<string, HomeworkWording>> = {
     sheetTitle: 'Ayuda con la tarea', sheetObjective: 'Resolver en orden los problemas subidos.',
     problemTitle: (n) => `Problema ${n}`, problemObjective: (n) => `Resolver el problema ${n}`, problemObjectiveSentence: (n) => `Resolver el problema ${n}.`,
   },
+  ru: {
+    sheetTitle: 'Помощь с домашним заданием', sheetObjective: 'Решить загруженные задачи по порядку.',
+    problemTitle: (n) => `Задача ${n}`, problemObjective: (n) => `Решить задачу ${n}`, problemObjectiveSentence: (n) => `Решить задачу ${n}.`,
+  },
 };
 
 /** The wording for a plan's locale (`zh-TW`, `zh_tw`, `ja-JP`); English for none, for English and for a language with no row. */

@@ -128,7 +128,7 @@ test('tools that need no keys: docs, key instructions, scaffold, doctor', async 
     assert.equal((await server.tool('evelyn_scaffold', { framework: 'rails' })).isError, true);
 
     const languages = await server.tool('evelyn_languages');
-    assert.deepEqual(JSON.parse(languages.text.split('\n\n')[0]).map((language) => language.code), ['en', 'ja', 'zh-TW', 'zh-CN', 'hi', 'hi-Latn', 'fr', 'es']);
+    assert.deepEqual(JSON.parse(languages.text.split('\n\n')[0]).map((language) => language.code), ['en', 'ja', 'zh-TW', 'zh-CN', 'hi', 'hi-Latn', 'fr', 'es', 'ru']);
 
     const doctor = await server.tool('evelyn_doctor');
     assert.match(doctor.text, /FAIL {2}EVELYN_PARTNER_ID: not set/);

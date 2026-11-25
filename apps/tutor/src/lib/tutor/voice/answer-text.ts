@@ -15,6 +15,10 @@
  * by its script. French and Spanish share English's script, so their row is read when the session says so (the
  * optional `languages`) or when the text carries wording only that language has ("la réponse est", "es igual a",
  * "¿"); text with neither comes back as it came, so an English answer is still byte for byte what was typed.
+ *
+ * 2026-11-25, Russian: a row of its own, known by its script as Hindi is. A learner says and types a variable by its
+ * Russian name or on a Russian keyboard ("икс равен четырём", "х = 4" with the Cyrillic х): both are the Latin letter
+ * to the checks. A decimal comma (3,5) is read in a Russian session, as France's is in a French one.
  */
 import { heardNumerals, numeralValue } from './heard-numerals';
 import { heardNumberWords, type NumberWordLanguage } from './heard-number-words';
@@ -96,7 +100,7 @@ const VALUE = '-?\\d+(?:\\.\\d+)?';
 /** The wording around an answer in one language, each entry the counterpart of a Chinese / Japanese pattern above.
  *  Regex sources, matched as whole words without regard to case. */
 interface AnswerWords {
-  base: 'hi' | 'fr' | 'es';
+  base: 'hi' | 'fr' | 'es' | 'ru';
   numbers: readonly NumberWordLanguage[];
   /** Latin script only: wording no English answer holds, which shows the language when no session says it. */
   mark?: RegExp;
@@ -118,7 +122,7 @@ interface AnswerWords {
   and: string;
 }
 
-const ANSWER_WORDS: Readonly<Record<'hi' | 'fr' | 'es', AnswerWords>> = {
+const ANSWER_WORDS: Readonly<Record<'hi' | 'fr' | 'es' | 'ru', AnswerWords>> = {
   hi: {
     base: 'hi', numbers: ['hi', 'en'],
     minus: 'माइनस|ऋण|minus', percent: 'प्रतिशत|परसेंट|पर्सेंट|percent', degree: 'डिग्री|अंश|degrees?', angle: 'कोण',
@@ -172,16 +176,37 @@ const ANSWER_WORDS: Readonly<Record<'hi' | 'fr' | 'es', AnswerWords>> = {
     nameIs: 'es|da|mide', close: '',
     and: 'y',
   },
+  ru: {
+    base: 'ru', numbers: ['ru', 'en'],
+    minus: 'минус', percent: 'процент(?:а|ов)?', degree: 'градус(?:а|ов)?', angle: 'угол',
+    over: '(?:раз|по)?делить\\s+на|дел[её]нное\\s+на',
+    parts: [['вторая|вторых', 2], ['третья|третьих|треть|трети', 3], ['четв[её]ртая|четв[её]ртых|четверть|четверти', 4], ['пятая|пятых', 5], ['шестая|шестых', 6], ['седьмая|седьмых', 7], ['восьмая|восьмых', 8], ['девятая|девятых', 9], ['десятая|десятых', 10], ['сотая|сотых', 100]],
+    // "3 целых 5 десятых" is 3 5/10.
+    mixed: 'целых|целая|целые|и', half: 'половина|половину',
+    part: 'пункт|часть|задание', labelLink: '(?:это|будет|равно|:|—)\\s*',
+    notSure: '(?:я\\s+)?не\\s+знаю|(?:я\\s+)?не\\s+уверена?|без\\s+понятия|понятия\\s+не\\s+имею|затрудняюсь\\s+ответить',
+    maybe: 'может\\s+быть|может|наверное|наверно|возможно|по-моему|мне\\s+кажется(?:,?\\s+что)?|кажется|я\\s+думаю(?:,?\\s+что)?|думаю(?:,?\\s+что)?|вроде(?:\\s+бы)?|скорее\\s+всего|должно\\s+быть|похоже(?:,?\\s+что)?',
+    maybeAfter: 'наверное|наверно|кажется|вроде(?:\\s+бы)?|может\\s+быть|я\\s+думаю|думаю|по-моему',
+    askLead: 'это\\s+будет|это|будет|получится|получается|выходит',
+    askTail: 'да|так|верно|правильно|правда|не\\s+так\\s+ли',
+    itIs: 'это\\s+будет|это|будет|получится|получается|получилось|выходит',
+    answer: '(?:мой\\s+)?ответ(?:\\s+(?:будет|получается|получился|это))?|в\\s+ответе(?:\\s+(?:будет|получается|получилось))?|у\\s+меня\\s+(?:получилось|получается|вышло)|получается|получится|получилось|выходит|я\\s+получила?',
+    equals: '(?:будет\\s+)?рав(?:няется|но|ен|на|ны)',
+    nameIs: 'это|будет|получается|получился', close: '',
+    and: 'и|а',
+  },
 };
 
 const DEVANAGARI = /\p{Script=Devanagari}/u;
+const CYRILLIC = /\p{Script=Cyrillic}/u;
 
-/** The row a text is read with: Hindi by its script; a Latin-script language by the session's lesson language, or
+/** The row a text is read with: Hindi and Russian by their script; a Latin-script language by the session's lesson language, or
  *  by wording of its own. Null: English, or nothing this file rewrites. */
 function answerWordsFor(text: string, languages?: readonly string[] | null): AnswerWords | null {
   if (DEVANAGARI.test(text)) return ANSWER_WORDS.hi;
+  if (CYRILLIC.test(text)) return ANSWER_WORDS.ru;
   const base = taughtIn(languages)?.base;
-  if (base === 'hi' || base === 'fr' || base === 'es') return ANSWER_WORDS[base];
+  if (base === 'hi' || base === 'fr' || base === 'es' || base === 'ru') return ANSWER_WORDS[base];
   return Object.values(ANSWER_WORDS).find((w) => w.mark?.test(text)) ?? null;
 }
 
@@ -208,8 +233,15 @@ const ROMAN_HINDI: ReadonlyArray<readonly [RegExp, string]> = [
 function worded(text: string, w: AnswerWords, session: boolean): string {
   let t = text.replace(/[’‘]/g, "'").replace(/।/g, '. ').replace(/[¿¡]/g, '');
   if (w.base === 'hi' && session) for (const [re, to] of ROMAN_HINDI) t = t.replace(re, to);
-  // A decimal written with a comma, as France writes it (3,5): never a pair in brackets or a list.
-  if (w.base === 'fr' && session) t = t.replace(/(?<![\d(,;.])(\d+),(\d+)(?![\d,;.)]|\s*[,;)])/g, '$1.$2');
+  // Russian: a variable by its name (икс, игрек, зет), and typed on a Russian keyboard (the Cyrillic х; the Cyrillic у
+  // only where a value is given to it, since у is also a word).
+  if (w.base === 'ru') {
+    t = t.replace(new RegExp(`${B}(икс|игрек|зет)${E}`, 'giu'), (_m, name: string) => ({ икс: 'x', игрек: 'y', зет: 'z' })[name.toLowerCase()] ?? name)
+      .replace(new RegExp(`${B}[хХ]${E}`, 'gu'), 'x')
+      .replace(new RegExp(`${B}[уУ]${E}(?=\\s*(?:=|рав(?:няется|но|ен|на)${E}))`, 'gu'), 'y');
+  }
+  // A decimal written with a comma, as France and Russia write it (3,5): never a pair in brackets or a list.
+  if ((w.base === 'fr' || w.base === 'ru') && session) t = t.replace(/(?<![\d(,;.])(\d+),(\d+)(?![\d,;.)]|\s*[,;)])/g, '$1.$2');
   t = heardNumberWords(t, w.numbers);
   // A sign said as a word, where no number stands before it to subtract from ("égale moins 3"; "5 moins 3" is a difference).
   t = t.replace(new RegExp(`${B}(?:${w.minus})${E}\\s*(?=\\d)`, 'giu'), (m, at: number) => (/[\d)]\s*$|(?:^|[^A-Za-z])[A-Za-z]\s*$/.test(t.slice(0, at)) ? m : '-'));
@@ -223,6 +255,8 @@ function worded(text: string, w: AnswerWords, session: boolean): string {
     // Not a product: "multiply 3 by 4" is no fraction.
     .replace(new RegExp(`(?<![\\d.])(\\d+)\\s*${B}(?:${w.over})${E}\\s*(\\d+)(?![\\d.])`, 'giu'), (m, n: string, d: string, at: number, all: string) => (/(?:multipl\w*|गुणा)\s+$/iu.test(all.slice(0, at)) ? m : `${n}/${d}`))
     .replace(words(w.half), '1/2');
+  // "0 целых 5 десятых": a whole of nought is no part of the number.
+  if (w.base === 'ru') t = t.replace(/(?<![\d./])0\s+(?=\d+\/\d)/g, '');
   t = t.replace(new RegExp(`(\\d)\\s*(?:${w.degree})${E}`, 'giu'), '$1°')
     .replace(new RegExp(`${B}(?:${w.angle})\\s+(?=[A-Z])`, 'gu'), '∠');
   // A part named: "partie a : 5/4", "(a) c'est 5/4", "भाग (a) का उत्तर 5/4 है" → "(a) 5/4".
@@ -252,5 +286,7 @@ function worded(text: string, w: AnswerWords, session: boolean): string {
     .replace(new RegExp(`((?:^|(?<!\\d\\s*)[^\\p{L}\\p{M}\\p{N}])(?:∠[A-Z]{1,3}|[A-Za-z][0-9]?))\\s*${w.close ? `(?:${w.nameIs})?\\s*(?=-?[\\d√(][^\\s,]*\\s*(?:(?:${w.close})${E}|[,;.]|$))` : `${B}(?:${w.nameIs})${E}\\s*(?=-?[\\d√(])`}`, 'giu'), '$1 = ');
   if (w.close) t = t.replace(new RegExp(`(?<=[\\d°%)])\\s*(?:${w.close})${E}`, 'giu'), '');
   t = t.replace(new RegExp(`(?<=\\d[%°]?)\\s+(?:${w.and})\\s+(?=(?:∠[A-Z]{1,3}|[A-Za-z][0-9]?)\\s*=)`, 'giu'), ', ');
+  // "x = 2, а y = 3": Russian sets a comma before the word that joins two values.
+  if (w.base === 'ru') t = t.replace(/(?<=\d[%°]?),\s+[иа]\s+(?=(?:∠[A-Z]{1,3}|[A-Za-z][0-9]?)\s*=)/giu, ', ');
   return t.replace(/\s+([.,?])/g, '$1').replace(/[ \t]{2,}/g, ' ').trim();
 }
