@@ -237,8 +237,19 @@ function nearlySame(name: string, have: string, mine: string): boolean {
   const a = pairs(have); const b = pairs(mine);
   if (a.size < 8 || b.size < 8) return false;
   const both = [...b].filter((x) => a.has(x)).length;
-  return both / Math.max(a.size, b.size) >= 0.85;
+  if (both / Math.max(a.size, b.size) < 0.85) return false;
+  // The words the two differ in decide it. A card reworded differs in its small words ("a president", "the
+  // President"); a new problem of the same shape differs in a word that carries the task, or in a number. "A
+  // pigment that absorbs only yellow light" stood on the board through three later problems (blue, green,
+  // orange), each refused as already up, while the tutor asked about the new one (embed-1795607331967).
+  const words = (x: string) => new Set(x.toLowerCase().match(/[a-z]+|\d+(?:\.\d+)?/g) ?? []);
+  const wa = words(have); const wb = words(mine);
+  const differ = [...wa].filter((w) => !wb.has(w)).concat([...wb].filter((w) => !wa.has(w)));
+  return differ.every((w) => SMALL_WORDS.has(w));
 }
+
+/** Words a rewording changes without changing the task. */
+const SMALL_WORDS = new Set('a an the this that these those of in on at to for from by with as and or but so then than it its is are was were be been being do does did has have had will would can could should may might must shall your you their his her our my which who whom what when where why how if there here s t'.split(' '));
 
 /** The board, for the facts block: the current page in full, earlier pages by title and item count. */
 export function renderBoard(board: V2Board): string {

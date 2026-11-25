@@ -13,9 +13,10 @@
  */
 import { boardLanguage, taughtIn } from '../voice/lesson-language';
 import type { V2Session } from './types';
+import { v2VoiceGenderLine } from './voice-gender';
 
 /** The session part's section for a lesson taught in another language, or null for an English lesson. */
-export function v2LessonLanguageSection(session: Pick<V2Session, 'languages' | 'mode'>): string | null {
+export function v2LessonLanguageSection(session: Pick<V2Session, 'languages' | 'mode' | 'voiceGender'>): string | null {
   const lang = taughtIn(session.languages);
   if (!lang) return null;
   const L = lang.name;
@@ -30,6 +31,7 @@ export function v2LessonLanguageSection(session: Pick<V2Session, 'languages' | '
     // The plan, the topic and the catalogue's lessons are written in English; read aloud as written they put English in a Chinese lesson.
     `The plan, the topic and everything else in these instructions may be written in English: that is only how they are stored. Teach their content in ${L}, in your own words as a teacher of that language would put it; never read their English wording aloud or copy it to the board. The names of the lesson's parts are said and written in ${L} too.`,
     ...lang.writing,
+    v2VoiceGenderLine(session.voiceGender, L),
     // The engine's fallback first card (the plan's title and objectives, in English) is not written in such a lesson.
     `Your first reply opens the board yourself: a page with a title in ${L} and a short note of what today's lesson covers.`,
     'Mathematical and scientific notation is the same in every language: numbers, variable letters, equations and units in symbols stay as they are on the board.',
@@ -45,12 +47,13 @@ export function v2LessonLanguageSection(session: Pick<V2Session, 'languages' | '
 }
 
 /** The section for a lesson spoken in `L` and written on the board in `B`. */
-function splitSection(session: Pick<V2Session, 'mode'>, L: string, B: string, writing: readonly string[]): string {
+function splitSection(session: Pick<V2Session, 'mode' | 'voiceGender'>, L: string, B: string, writing: readonly string[]): string {
   return [
     'LESSON LANGUAGE',
     `You speak this whole lesson in ${L}, from your first word to your goodbye. Everything you write on the board (page titles, notes, problems, labels, cards, the summary) is in ${B}.`,
     `The plan and the topic are written in ${B}: use their terms as they are on the board, and explain them aloud in ${L}.`,
     ...writing,
+    v2VoiceGenderLine(session.voiceGender, L),
     // Latin letters in speech and in typing alike: it is how Indian students type the mix, many who ask for Hinglish
     // do not want Hindi script on the screen (a typed test, 2026-11-24: "Hindi script mat use karo"), and the Hindi
     // voice reads it as well as it reads Devanagari (a speak-then-transcribe check of fifteen sentences).

@@ -217,6 +217,11 @@ export function v2OpeningOverview(session: V2Session, enabled: boolean = TUTOR_V
   return v2PartOf(first).label ?? null;
 }
 
+/** A topic the student typed into a box is written as they typed it. "Dark phycology" was taught as the algae of
+ *  the deep sea for eleven minutes to a student who had almost surely asked for dark psychology, and answered
+ *  "idk" throughout (marketing demo, embed-1795607331967). */
+export const V2_TYPED_TOPIC = 'The student typed that topic themselves, so it may be misspelt or put loosely. Check its spelling before its meaning: a rare word that is a letter or two from a far better known subject is most likely that subject misspelt, and what a student of this level would ask for counts for more than what the letters say. When the topic may be a misspelling, names nothing you know by that name, or could mean two different things, do not pick one and teach it: your first reply names the likely reading and the other one, and asks which they want. When the topic is plain, say nothing of this and begin.';
+
 /** Which English the tutor writes. The courses are American ones (AP, SAT, ACT, grade-numbered), and a tutor that
  *  wrote "centred" and "colour" in an AP lesson would be noticed sooner or later (Praveen, AP Psychology,
  *  portal-e8640e11). A course named the British way keeps its own spelling. */
@@ -276,7 +281,7 @@ export function v2SessionPart(session: V2Session): string {
     session.background?.length ? `What is known about this student from their course and earlier sessions:\n${session.background.map((l) => `  - ${l}`).join('\n')}` : '',
     tutorFigureLines(session),
     // Homework: the problem and its rules stand in for the plan, which only wraps the problem.
-    session.homework ? `\n${v2HomeworkPart(session.homework)}` : session.homeworkSheet ? `\n${v2SheetPart(session.homeworkSheet)}` : session.plan ? `\n${renderPlanMap(session.plan)}` : session.topic ? `\nThere is no lesson plan. The student asked to learn: ${session.topic}. Teach that, and whatever else they ask for.` : '\nThere is no lesson plan: teach what the student asks for.',
+    session.homework ? `\n${v2HomeworkPart(session.homework)}` : session.homeworkSheet ? `\n${v2SheetPart(session.homeworkSheet)}` : session.plan ? `\n${renderPlanMap(session.plan)}` : session.topic ? `\nThere is no lesson plan. The student asked to learn: ${session.topic}. Teach that, and whatever else they ask for.\n${V2_TYPED_TOPIC}` : '\nThere is no lesson plan: teach what the student asks for.',
   ];
   return lines.filter(Boolean).join('\n');
 }

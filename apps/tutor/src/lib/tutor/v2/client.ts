@@ -10,6 +10,7 @@ export interface V2ClientSession {
   subject: string;
   level: string;
   mode: 'text' | 'voice';
+  voiceGender?: 'female' | 'male';
   /** The session's teaching languages, the lesson's own first (types.ts V2Session). */
   languages?: string[];
   timeBoxMinutes?: number;

@@ -45,7 +45,8 @@ import { decideTutorAudioCapture } from '@/lib/tutor/voice/tutor-audio-capture';
 import { inkTurnEndTimeoutMs } from '@/lib/tutor/voice/ink-turn-end';
 import type { RealtimeHandle } from '@/lib/tutor/orchestrator/types';
 import type { WhiteboardCommand } from '@core/knowledge/types';
-import { ROOM_CHECK_TIMEOUT_MS, ROOM_HAND_TURN_MS, ROOM_LOOK_EVERY_MS, ROOM_LOOK_MIN_WORDS, ROOM_NOISY_AFTER, ROOM_VOICES_ON, afterWords, partialIsConfirmed, partialIsJudged, plainlyTheStudent, sameWords, waitsForCheck } from '@/lib/tutor/v2/room-voices';
+import { v2VoiceGender } from '@/lib/tutor/v2/voice-gender';
+import { ROOM_CHECK_TIMEOUT_MS, ROOM_HAND_TURN_MS, ROOM_LOOK_EVERY_MS, ROOM_LOOK_MIN_WORDS, ROOM_NOISY_AFTER, ROOM_VOICES_ON, afterWords, partialIsConfirmed, saidAgain, partialIsJudged, plainlyTheStudent, sameWords, waitsForCheck } from '@/lib/tutor/v2/room-voices';
 import { type V2ComposerStatus, V2Composer, V2_HANDLE_STUBS } from './TutorClientV2';
 import { V2FlagBar, V2_FLAGS_ON, reviewNotesClaim, type V2FlagState } from './V2FlagBar';
 import { useSessionStrings } from '@/lib/tutor/i18n/SessionStringsContext';
@@ -349,6 +350,7 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
 
   const turns = useV2Turns({
     ...props,
+    voiceGender: v2VoiceGender(props.cartesiaVoiceId),
     mode: 'voice',
     pronunciation: pronunciationOn,
     pronunciationHeard: () => pronRef.current?.take(PRONUNCIATION_NOTE_WAIT_MS) ?? Promise.resolve(null),
@@ -716,6 +718,11 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
     if (early === 'student' || !waitsForCheck({ text: rest, typed: opts?.typed, speaking, suspect: roomHitsRef.current > 0 })) { takeFloor(withThen(rest), opts); return; }
     // Words picked up while the tutor is talking, or in a room where other voices have been heard: only the part
     // said to the tutor takes the floor (room-voices.ts). The tutor stays paused while that is asked.
+    // Said again after being left out: the student, asking again (room-voices.ts saidAgain). Not asked about.
+    if (!opts?.typed && saidAgain(rest, roomEarlierRef.current) && !(speaking && isOwnVoice(rest, spokenRef.current))) {
+      p.current.onDebugEvent?.('v2_room_said_again', `left out before and said again: taken as the student: ${rest.slice(0, 300)}`);
+      roomEarlierRef.current = []; takeFloor(withThen(rest), opts); return;
+    }
     void studentWords(rest).then((found) => {
       const words = found && !(speaking && isOwnVoice(found, spokenRef.current)) ? found : null;
       if (flagRef.current.active) { flagRef.current.words.push(withThen(words ?? rest)); return; }

@@ -79,6 +79,8 @@ export interface V2TurnsConfig {
   tutorLanguages?: string[];
   /** The languages the token lets the lesson change to (`switch_languages`), sent with each turn for the route's rule. */
   switchLanguages?: unknown;
+  /** The gender of the voice that speaks (v2/voice-gender.ts), sent with each turn. */
+  voiceGender?: 'female' | 'male';
   /** The tutor changed the lesson's language at the student's request (v2/language-switch.ts): the page changes its
    *  voice, recogniser, labels and `tutorLanguages` to this code; the hook then asks for the first reply in it. */
   onLanguageSwitch?: (code: string) => void;
@@ -352,6 +354,7 @@ export function useV2Turns(config: V2TurnsConfig): V2Turns {
       studentName: p.current.studentName, subject: p.current.subject, level: p.current.level, mode: p.current.mode,
       ...((p.current.tutorLanguages?.length ?? 0) > 0 ? { languages: p.current.tutorLanguages } : {}),
       ...(p.current.switchLanguages !== undefined ? { switchLanguages: p.current.switchLanguages } : {}),
+      ...(p.current.voiceGender ? { voiceGender: p.current.voiceGender } : {}),
       ...(p.current.sessionMaxMinutes ? { timeBoxMinutes: p.current.sessionMaxMinutes } : {}),
       ...(p.current.sessionMaxMinutes && p.current.sessionWrapMinutes ? { wrapMinutes: p.current.sessionWrapMinutes } : {}),
       // Task 8h (ruling 2): the host's own maximum, so the tutor is told of a margin only where the hard stop below has one.

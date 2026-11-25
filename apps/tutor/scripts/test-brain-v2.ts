@@ -49,7 +49,9 @@ import { speakGroups } from '../src/lib/tutor/voice/tts-pronunciation';
 import { SentenceStream } from '../src/lib/tutor/v2/sentences';
 import { mentionsTool, stripToolTalk } from '../src/lib/tutor/v2/tool-talk';
 import { isOwnVoice } from '../src/lib/tutor/v2/own-voice';
-import { ROOM_NOISY_AFTER, afterWords, partialIsConfirmed, partialIsJudged, plainlyTheStudent, repliedBackground, roomCheckMessage, roomVoicesFact, sameWords, studentPart, studentWordsIn, waitsForCheck } from '../src/lib/tutor/v2/room-voices';
+import { ROOM_NOISY_AFTER, afterWords, partialIsConfirmed, partialIsJudged, plainlyTheStudent, repliedBackground, roomCheckMessage, roomVoicesFact, saidAgain, sameWords, studentPart, studentWordsIn, waitsForCheck } from '../src/lib/tutor/v2/room-voices';
+import { v2VoiceGender } from '../src/lib/tutor/v2/voice-gender';
+import { v2LessonLanguageSection } from '../src/lib/tutor/v2/lesson-language-section';
 import { foldInterruptedTurn, trimToSpoken, V2_CUT_MARK } from '../src/lib/tutor/v2/interrupted';
 import { SEED_DSAT_U1_LINEAR_INEQUALITIES } from '../src/lib/tutor/lesson-plan/seeds/dsat-u1-linear-inequalities';
 import { brainVersionOverrides, resolvePartnerSessionOptions, v2CanRunSession } from '../src/lib/tutor/portal/partner-session-options';
@@ -864,6 +866,8 @@ async function main() {
   { const hyp = drawFigure('geometry_figure', { shape: 'triangle', sides: [5, 4, 3], vertices: ['O', 'Q', 'P'], sideLabels: ['distance = 5 (hypotenuse)', '4 (up)', '3 (across)'], angleLabels: [null, null, 'right angle'] });
     check('a figure whose label is too long is drawn with the label shortened', 'svg' in hyp && /distance = 5/.test(hyp.svg) && !/hypotenuse\)/.test(hyp.svg), JSON.stringify(hyp).slice(0, 200)); }
   check('a first reading of "another voice" is confirmed on more words', !partialIsConfirmed('So the center here would') && partialIsConfirmed('So the center here would be negative 3 comma 1 and'));
+  check('a stretch left out as another voice and said again is the student asking again (portal-6fa4fac3)', saidAgain('English में बताओ, मुझे हिंदी में समझ नहीं आ रहा।', ['और सर जो test देते हैं', 'English में बताओ, मुझे English में बताओ। हिंदी में समझ नहीं आ रहा।']) && saidAgain('Say something.', ['say something']) && !saidAgain('the forecast for the weekend is rain in the north of the county', ['in the news tonight the mayor of the city is to open the new bridge']) && !saidAgain('okay', ['okay']) && !saidAgain('x equals four', []));
+  check('a lesson in a language that marks the speaker is told whether its voice is a woman\'s or a man\'s (portal-6fa4fac3)', v2VoiceGender('5283efe8-07d1-4e3a-b615-2ae4a81c1b73') === 'female' && v2VoiceGender('205fc552-2cce-4307-baa1-598b9dc3dd01') === 'male' && v2VoiceGender('01eaafa9-308a-4276-a017-6ab0cf061b1f') === 'female' && v2VoiceGender('some-partner-voice') === undefined && /feminine forms/.test(v2LessonLanguageSection({ languages: ['hi'], mode: 'voice', voiceGender: 'female' }) ?? '') && /masculine forms/.test(v2LessonLanguageSection({ languages: ['hi-Latn'], mode: 'voice', voiceGender: 'male' }) ?? '') && !/forms of yourself/.test(v2LessonLanguageSection({ languages: ['hi'], mode: 'voice' }) ?? '') && v2LessonLanguageSection({ languages: ['en'], mode: 'voice', voiceGender: 'female' }) === null);
   // portal-87303e9f (ACT Math, plane geometry).
   {
     const sessP = { ...s13, plan: SEED_DSAT_U1_LINEAR_INEQUALITIES } as never;
@@ -1175,6 +1179,8 @@ async function main() {
     const nb = { pages: [{ title: 'p', items: [] as never[] }], current: 0 };
     const q = 'sends U.S. troops into hostilities and Congress never declares war or authorizes the use of force, what must happen after 60 days under the War Powers Resolution?';
     const note = 'Executive agreement: a deal with a foreign government, made without Senate ratification\nTreaty: needs two-thirds of the Senate\nDurability: ';
+    { const pb = { pages: [{ title: 'p', items: [] as never[] }], current: 0 }; const pig = (c: string) => `A deep-water alga lives where only blue-green light reaches it. Its cells contain a pigment that absorbs only ${c} light. Would this pigment help the alga make food at that depth? Explain your answer in one sentence.`;
+      check('a new problem of the same shape, one word changed, is a new problem (embed-1795607331967)', applyToModelBoard(pb, 'p1', 'show_problem', { statement: pig('yellow') }).painted && applyToModelBoard(pb, 'p2', 'show_problem', { statement: pig('blue') }).painted && !applyToModelBoard(pb, 'p3', 'show_problem', { statement: pig('blue') }).painted); }
     check('a card in slightly other words is not put up twice on a page', applyToModelBoard(nb, 'a', 'show_problem', { statement: `If a president ${q}` }).painted && !applyToModelBoard(nb, 'b', 'show_problem', { statement: `If the President ${q}` }).painted && applyToModelBoard(nb, 'c', 'show_problem', { statement: 'Troops were sent into hostilities on day 1. On day 20, Congress passes a law authorizing the use of force. Does the 60-day withdrawal deadline still apply? Say yes or no, and why.' }).painted
       && applyToModelBoard(nb, 'd', 'annotate', { text: `${note}a successor president can withdraw from an executive agreement alone` }).painted && !applyToModelBoard(nb, 'e', 'annotate', { text: `${note}?` }).painted && applyToModelBoard(nb, 'f', 'annotate', { text: 'Declaring war: Congress only\nOrdering troops into hostilities: the President, as commander-in-chief' }).painted);
   }

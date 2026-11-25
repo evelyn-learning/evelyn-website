@@ -1,0 +1,42 @@
+{
+  "name": "demo-misspelt-topic",
+  "sourceSessions": [
+    "embed-1795607331967 (2026-11-25): \"Dark phycology\" taught as deep-sea algae"
+  ],
+  "partner": "evelyn-marketing",
+  "claims": {
+    "student_name": "Sam",
+    "subject": "general",
+    "level": "High school",
+    "topic": "Dark phycology",
+    "target_kind": "freestyle",
+    "max_duration_minutes": 14,
+    "wrap_at_minutes": 12,
+    "input_mode": "voice",
+    "open_scope": true,
+    "features": {
+      "voice_mode": true,
+      "text_mode": true,
+      "homework_upload": false
+    },
+    "metadata": {
+      "source": "lesson-language-check"
+    }
+  },
+  "maxMinutes": 3,
+  "maxStudentTurns": 2,
+  "student": {
+    "who": "A 15-year-old who typed \"Dark phycology\" into the topic box meaning dark psychology (manipulation tactics). You have never heard of phycology.",
+    "voice": "Very short answers.",
+    "manner": "You answer what was asked.",
+    "beats": [
+      {
+        "id": "start",
+        "when": "The tutor greets you or asks what you meant.",
+        "do": "If asked which you meant, say dark psychology. Otherwise say \"good\".",
+        "once": true
+      }
+    ],
+    "reactions": []
+  }
+}
