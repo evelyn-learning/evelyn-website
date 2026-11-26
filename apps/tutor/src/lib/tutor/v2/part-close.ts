@@ -29,9 +29,9 @@ export function namesPart(title: string, text: string): boolean {
 /** The student is steering: asking for something, or asking to go on. */
 // Narrow on purpose: "let's take a look at this" and "how many grams comes from its molar mass" were read as steering,
 // and two new pages opened straight after an answer (chemistry, embed-1794512595935).
-const STEERS = /\b(?:move on|go on|go ahead|carry on|keep going|continue|skip (?:this|that|it)|next (?:one|question|problem|topic|part|section|thing)|another (?:one|problem|question|example|reaction)|some other|something else|a different|(?:can|could|will|would) (?:you|we) (?:give|do|try|move|go|show|have|start)|give me (?:a|an|another|one|some)|let'?s (?:move|go on|do another|try another|start))\b/i;
+const STEERS = /\b(?:move on|go on|go ahead|carry on|keep going|continue|skip (?:this|that|it)|next (?:one|question|problem|topic|part|section|thing)|another (?:one|problem|question|example|reaction)|some other|something else|a different|(?:can|could|will|would) (?:you|we) (?:please )?(?:give|do|try|move|go|show|have|start|write|put|draw)|give me (?:a|an|another|one|some)|let'?s (?:move|go on|do another|try another|start))\b/i;
 /** The tutor's last reply left the way open: it offered what comes next, or checked in. */
-const OFFERS = /\b(?:next is|next up|ready|shall we|any questions?|a question first|make sense|with me|is that clear|all clear|so far|sound good)\b/i;
+const OFFERS = /\b(?:next is|next up|ready|shall we|would you (?:like|rather)|do you want|want to|any questions?|a question first|make sense|with me|is that clear|all clear|so far|sound good)\b/i;
 /** Task 6g (PART_OFFER_ONCE): the same, in Japanese (「次に進みますか、それとも先に質問がありますか？」). */
 // Fix round 1 (I1): the frame's own shape only, not any "…に進みますか" (「プロジェクトはスケジュール通りに進みますか？」).
 // Fix round 2: 次/先 starting a word (not 取引先, 出張先, 目次).
@@ -91,6 +91,14 @@ export function v2QuestionCheckRecent(history: V2State['history']): boolean {
   for (let i = replies.length - 1; i >= 0; i--) if (/<board\s+page\b/.test(replies[i]!)) { page = i; break; }
   if (page < 0) return false;
   return replies.slice(Math.max(0, page - 1)).some((x) => QUESTION_CHECK.test(stripBoardBlocks(x)));
+}
+
+/** The reply has itself said what comes next ("Next, an AND problem where the two pieces might not overlap at all."):
+ *  the offer after it is the ask alone. The part's stored name was said on top of it, "Next is and empty. Shall we
+ *  go on…" (Crimsora Algebra 1, portal-bc333a77). */
+export function announcesNext(saidNow: string): boolean {
+  const sentences = stripBoardBlocks(saidNow).split(/(?<=[.?!])\s+/).map((s) => s.trim()).filter(Boolean);
+  return sentences.slice(-2).some((x) => /^(?:(?:okay|ok|good|great|right|so|and|then|all right|alright)[,.]?\s+)*(?:next|now|after that)\b/i.test(x));
 }
 
 /** What the tutor says in place of the held page. `named`: the reply had already said what the next part is.

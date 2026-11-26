@@ -290,12 +290,25 @@ export function inlineToolCall(b: InlineBlock): { name: string; args: Record<str
     // A short line (a 0-to-1 scale) is drawn as it is; a longer one gets room either side, as before.
     const span = Math.max(0, ...values) - Math.min(0, ...values);
     const pad = span <= 2 ? 0 : 4;
-    const lo = b.attrs.min !== undefined ? num(b.attrs.min) : Math.floor(Math.min(0, ...values) - pad);
-    const hiRaw = b.attrs.max !== undefined ? num(b.attrs.max) : Math.ceil(Math.max(0, ...values) + pad);
-    const hi = hiRaw > lo ? hiRaw : lo + 1;
-    // Ticks fall on the fractions used (halves, quarters, ...) when they fit; whole numbers otherwise.
+    // Values a long way from zero are drawn where they are: bottles at 492, 500 and 508 stood at the far end of a
+    // line from -4 to 512, a poll's 43 and 49 on one from -4 to 53 (Crimsora, portal-e95b6411, portal-6fa4fac3).
+    // Zero stays on the line when the values are near it, or lie either side of it.
+    const least = values.length ? Math.min(...values) : 0; const most = values.length ? Math.max(...values) : 0;
+    const spread = most - least;
+    const far = values.length > 0 && (least > 0 || most < 0) && Math.min(Math.abs(least), Math.abs(most)) > 2 * Math.max(spread, 10);
+    const room = Math.max(4, Math.ceil(spread / 2));
+    const autoLo = far ? Math.floor(least - room) : Math.floor(Math.min(0, ...values) - pad);
+    const autoHi = far ? Math.ceil(most + room) : Math.ceil(Math.max(0, ...values) + pad);
+    // Ticks fall on the fractions used (halves, quarters, ...) when they fit; whole numbers otherwise, and on a
+    // rounder step when whole numbers would be too many to read (13 and 65: seventy-three ticks).
     const den = Math.max(1, ...rows.map((c) => denominator(c[0])));
-    const step = den > 1 && (hi - lo) * den <= 16 ? 1 / den : (hi - lo) <= 2 ? 0.25 : 1;
+    const wide = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find((x) => (autoHi - autoLo) / x <= 24) ?? 1000;
+    const snap = b.attrs.min === undefined && b.attrs.max === undefined && wide > 1;
+    const lo = b.attrs.min !== undefined ? num(b.attrs.min) : snap ? Math.floor(autoLo / wide) * wide : autoLo;
+    const hiRaw = b.attrs.max !== undefined ? num(b.attrs.max) : snap ? Math.ceil(autoHi / wide) * wide : autoHi;
+    const hi = hiRaw > lo ? hiRaw : lo + 1;
+    const coarse = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find((x) => (hi - lo) / x <= 24) ?? 1000;
+    const step = den > 1 && (hi - lo) * den <= 16 ? 1 / den : (hi - lo) <= 2 ? 0.25 : coarse;
     const open = (c: string[]) => /open|hollow|not included|[<>](?!=)/i.test(c[1] ?? '') && !/closed|filled|included\b(?<!not included)/i.test(c[1] ?? '');
     return { name: 'show_number_line', args: {
       ...(b.attrs.title ? { title: b.attrs.title } : {}), min: lo, max: hi, step,

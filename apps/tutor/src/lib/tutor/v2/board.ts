@@ -34,8 +34,11 @@ export function summariseBoardCall(name: string, args: Record<string, unknown>):
 /** A problem card states the task. Sentences after it that tell the student how to begin ("Rewrite it as one
  *  fraction, then check the form.") take the first step away from them, and the model adds them however it
  *  is asked not to (embed-1794345628228). They are cut from the card: a sentence after the first that opens
- *  with a method verb, outside any maths span. Parts "(a) … (b) …" are tasks and stay. */
-const METHOD_LEAD = /^(?:(?:first|start|begin|then|next|now|remember|hint|note|tip)\b[\s,:]*)*(?:rewrite|convert|combine|check|verify|confirm|identify|name|let|take|use|apply|try|recall|think|consider|notice|substitute|plug|factor|rationali[sz]e|simplify|set|write|express|multiply|divide|differentiate|start|begin|remember|hint|note|this (?:is|starts|gives|has)|direct substitution|it (?:is|starts|gives)|you(?:'ll| will| may| can| need| should))\b/i;
+ *  with a method verb, outside any maths span. Parts "(a) … (b) …" are tasks and stay.
+ *  2026-11-25: "Get the bars alone first, then split into two cases." and "Subtract first, then divide all three parts
+ *  by −2, and watch what happens to the signs." stayed on cards, and the first was read out as the card's ask
+ *  (Crimsora Algebra 1, portal-e95b6411, portal-bc333a77). */
+const METHOD_LEAD = /^(?:(?:first|start|begin|then|next|now|remember|hint|note|tip)\b[\s,:]*)*(?:rewrite|convert|combine|check|verify|confirm|identify|name|let|take|use|apply|try|recall|think|consider|notice|substitute|plug|factor|rationali[sz]e|simplify|set|write|express|multiply|divide|subtract|add|isolate|undo|get|do|split|expand|distribute|cancel|move|keep|watch|be careful|make sure|don'?t forget|differentiate|start|begin|remember|hint|note|this (?:is|starts|gives|has)|direct substitution|it (?:is|starts|gives)|you(?:'ll| will| may| can| need| should))\b/i;
 const TASK_LEAD = /^(?:find|solve|evaluate|compute|calculate|classify|determine|give|state|explain|show|prove|sketch|graph|draw|work out|decide|say|tell|describe|compare|list|complete|fill|estimate|predict|build|construct|match)\b/i;
 export function taskOnly(statement: string): { statement: string; cut: string[] } {
   // Split into sentences without breaking $…$ spans.
@@ -52,7 +55,7 @@ export function taskOnly(statement: string): { statement: string; cut: string[] 
   let asked = false;
   parts.forEach((s, i) => {
     const t = s.trim();
-    const method = i > 0 && !/^\(?[a-e]\)/i.test(t) && !/\?$/.test(t) && !/\byour (?:answer|work|working|reasoning)\b/i.test(t) && METHOD_LEAD.test(t);
+    const method = i > 0 && !/^\(?[a-e]\)/i.test(t) && !/\?$/.test(t) && !/\b(?:your|the) (?:answer|work|working|reasoning)\b/i.test(t) && METHOD_LEAD.test(t);
     if (method && asked) cut.push(t); else keep.push(s);
     if (/\?$/.test(t) || METHOD_LEAD.test(t) || TASK_LEAD.test(t)) asked = true;
   });
