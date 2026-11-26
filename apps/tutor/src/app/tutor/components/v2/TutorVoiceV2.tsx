@@ -321,6 +321,8 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
       const rt = realtimeRef.current; const turns = turnsRef.current;
       if (!rt || !turns || turns.isEnding()) return;
       if (rt.isSpeechPending() || flagRef.current.active) { armSilence(soonS); return; }
+      // The quick look after a silent reply is not taken while their microphone is off (see `recheck`): the long wait runs.
+      if (soonS === WAITED_RECHECK_S && micMutedRef.current) { armSilence(); return; }
       // A student murmuring through a problem is not silent, even when no words were recognised.
       // In a room with a television the microphone is never quiet: there the wait is counted from the tutor's last words alone.
       if (roomHitsRef.current < ROOM_NOISY_AFTER && Date.now() - lastSoundAtRef.current < Math.min(QUIET_MIC_MS, wait * 500)) { armSilence(soonS, soonS ? 1 : undefined); return; }
@@ -467,7 +469,10 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
         if (silentReply && !realtimeRef.current?.isSpeechPending()) showState('listening');
         // One early recheck, and only when the silence answered the student's own words: a silent answer
         // to a silence check-in goes back to the ordinary schedule (it looped every 12 s, embed-1794339843244).
-        const recheck = silentReply && lastTurnWasStudentRef.current && !asksToWait(lastStudentSaidRef.current);
+        // A student who has switched their microphone off has gone quiet on purpose, to work: nothing more is coming
+        // for the tutor to take as the end of their sentence. "Okay. Let's see the problem. I will now", the microphone
+        // off, and three seconds later the tutor began the problem for her (Crimsora Algebra 1, portal-bc333a77).
+        const recheck = silentReply && lastTurnWasStudentRef.current && !asksToWait(lastStudentSaidRef.current) && !micMutedRef.current;
         // A reply that asked the student nothing leaves them not knowing whose move it is (the tutor made a
         // statement and waited 44 s, embed-1794355900794). It learns of the silence early, once, and can go on.
         const said = turnSentencesRef.current;

@@ -77,6 +77,10 @@ export function mayOpenPart(t: PartTurn): boolean {
   // Task 7i (PAGE_NEEDS_GO): mic test 3 (embed-1794967959470, flag 2): the learner read a corrected sentence aloud after the part
   // ask, and the model's "Present perfect" page opened on it.
   const answered = t.strict && t.go !== undefined ? t.go : student !== '';
+  // The last reply said what comes next and stopped there, and they answered ("Next is the common-mistake check…",
+  // "Okay."): they have been told and have agreed. Held, the page's problem was said aloud over a board without it
+  // (Crimsora Algebra 1, portal-bc333a77). Not in a part-flow lesson, whose ask is its own (`strict`).
+  if (!t.strict && student && announcesNext(t.lastTutor)) return true;
   return endsAsking(last) && answered && (offers(sentences.slice(-2).join(' '), TUTOR_V2_PART_OFFER_ONCE, !!t.strict) || namesPart(t.title, t.lastTutor));
 }
 const QUESTION_CHECK = /\b(?:a question first|any questions?(?! about)|questions? (?:before|so far))\b/i;
