@@ -68,6 +68,8 @@ export interface V2TurnFacts {
   languageChangedFrom?: string;
   /** The page was reloaded and the session has just been picked up again (resume.ts). */
   resumed?: boolean;
+  /** With `resumed`: the lesson had been closed, its goodbye said, and the student has opened it again. */
+  reopened?: boolean;
   /** A draft of this reply was held back, and why (homework-turn.ts). */
   notSent?: string;
   /** What the person has just said, for the notes on how the last reply landed. */

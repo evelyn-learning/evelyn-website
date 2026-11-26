@@ -286,12 +286,17 @@ export function v2SessionPart(session: V2Session): string {
   return lines.filter(Boolean).join('\n');
 }
 
+/** A lesson that was closed and is opened again. Read as a reload in the middle of a lesson, it went back over
+ *  what was finished (Crimsora Algebra 1, portal-bc333a77). */
+export const V2_REOPENED_BLOCK = '[This lesson was finished earlier: you gave its recap and said goodbye, and the student has now opened it again. Everything above happened. Welcome them back in one short sentence, say that this lesson is complete, and ask what they would like now: more practice, something harder, or a question of their own. Set no problem in this reply. Never set again a problem they have already answered, and do not go back over a part of the plan unless they ask for it. What was on the board before is still on it.]';
+
 /** What goes in the user turn in place of the student's words when they have not spoken. */
-export function v2StudentBlock(studentSaid: string | null, state: V2State, silenceSeconds?: number, resumed?: boolean, session?: V2Session, timeCheck?: boolean, roomVoices?: number): string {
+export function v2StudentBlock(studentSaid: string | null, state: V2State, silenceSeconds?: number, resumed?: boolean, session?: V2Session, timeCheck?: boolean, roomVoices?: number, reopened?: boolean): string {
   if (studentSaid !== null) return studentSaid;
   if (!!discussionOf(session?.plan) && !resumed && state.history.length === 0) return DISCUSSION_OPENING;
   if (state.history.length === 0 && !resumed && session?.homework) return v2HomeworkOpener(session.homework);
   if (state.history.length === 0 && !resumed && session?.homeworkSheet) return v2SheetOpener(session.homeworkSheet);
+  if (resumed && reopened) return V2_REOPENED_BLOCK;
   if (resumed) return '[The student\'s page was reloaded in the middle of the lesson and they have just come back. Welcome them back in one short sentence, say where the lesson stood, and carry on from there. What was on the board before is still on it.]';
   if (state.history.length === 0) return '[The session has just started. The student has joined and is waiting for you to begin the lesson. Greet them, then tell them what this lesson is about and what it will cover, and ask whether that sounds good. Keep all of it short: three sentences at most, the plan as two or three plain things and not a list of every step. If what is known about this student shows an earlier session, add one sentence on where that left off. Wait for their answer before teaching.]';
   // After the tutor chose to wait and nothing more came: read as "has not replied", the tutor answered a student
@@ -499,7 +504,7 @@ export async function runV2Turn(given: V2TurnInput): Promise<V2TurnResult> {
   const discussion = !!discussionOf(session.plan);
   // The first turn after a change of language carries the engine's note of it in place of the student's words.
   const changedFrom = input.studentSaid === null ? lessonLanguageOf(input.facts?.languageChangedFrom) : null;
-  const studentText = changedFrom ? v2LanguageChangedNote(changedFrom, v2CurrentLanguage(session.languages)) : v2StudentBlock(input.studentSaid, state, input.facts?.silenceSeconds, input.facts?.resumed, session, input.facts?.timeCheck, input.facts?.roomVoices);
+  const studentText = changedFrom ? v2LanguageChangedNote(changedFrom, v2CurrentLanguage(session.languages)) : v2StudentBlock(input.studentSaid, state, input.facts?.silenceSeconds, input.facts?.resumed, session, input.facts?.timeCheck, input.facts?.roomVoices, input.facts?.reopened);
   // Task 7f: the time switches for this turn. A taught lesson's time is up at the box plus the overrun margin (F).
   const tf = v2TimeFlags(input.timeFlags, session);
   // Task 7n (PART_ASK_LANGS): the lesson's teaching languages, whose language packs read its part asks and answers.

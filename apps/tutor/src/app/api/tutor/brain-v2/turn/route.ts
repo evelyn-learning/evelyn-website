@@ -38,6 +38,7 @@ interface TurnBody {
   studentSaid?: unknown;
   silenceSeconds?: unknown;
   resumed?: unknown;
+  reopened?: unknown;
   timeCheck?: unknown;
   languageChangedFrom?: unknown;
   roomVoices?: unknown;
@@ -117,7 +118,7 @@ export async function POST(req: NextRequest) {
       // A client that has gone (interrupted turn, closed tab) is not an error: stop writing, stop the model.
       const send = (event: Record<string, unknown>) => { if (req.signal.aborted) return; try { controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`)); } catch { /* stream already closed */ } };
       try {
-        const facts = { ...(silenceSeconds ? { silenceSeconds } : {}), ...(body.resumed === true ? { resumed: true } : {}), ...(body.timeCheck === true ? { timeCheck: true } : {}), ...(typeof body.roomVoices === 'number' && body.roomVoices > 0 ? { roomVoices: Math.min(99, Math.round(body.roomVoices)) } : {}), ...(body.afterNote === true ? { afterNote: true } : {}), ...(typeof body.languageChangedFrom === 'string' && lessonLanguageOf(body.languageChangedFrom) ? { languageChangedFrom: lessonLanguageOf(body.languageChangedFrom)!.code } : {}) };
+        const facts = { ...(silenceSeconds ? { silenceSeconds } : {}), ...(body.resumed === true ? { resumed: true } : {}), ...(body.resumed === true && body.reopened === true ? { reopened: true } : {}), ...(body.timeCheck === true ? { timeCheck: true } : {}), ...(typeof body.roomVoices === 'number' && body.roomVoices > 0 ? { roomVoices: Math.min(99, Math.round(body.roomVoices)) } : {}), ...(body.afterNote === true ? { afterNote: true } : {}), ...(typeof body.languageChangedFrom === 'string' && lessonLanguageOf(body.languageChangedFrom) ? { languageChangedFrom: lessonLanguageOf(body.languageChangedFrom)!.code } : {}) };
         const turnInput = {
           session, state, studentSaid, signal: req.signal,
           ...(Object.keys(facts).length ? { facts } : {}),

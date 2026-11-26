@@ -13,7 +13,7 @@ import type { LessonPlan } from '@/lib/tutor/lesson-plan/types';
 import { homeworkProblemOf, type HomeworkProblemMeta } from '@/lib/tutor/lesson-plan/homework-problem-meta';
 import { homeworkProblemsOf } from '@/lib/tutor/lesson-plan/homework';
 import type { TutorMilestone } from '@/lib/tutor/orchestrator/types';
-import { V2_OPENING_BLOCK_START, clearV2State, loadV2State, saveV2State, v2StateFromCheckpoint } from '@/lib/tutor/v2/resume';
+import { V2_OPENING_BLOCK_START, loadV2ClosedState, loadV2State, v2StateReopened, saveV2State, v2StateFromCheckpoint } from '@/lib/tutor/v2/resume';
 import { v2MemoryLines, v2ProfileCommit } from '@/lib/tutor/v2/memory';
 import { V2_BACKGROUND_MAX_LINES } from '@/lib/tutor/v2/background';
 import { V2PagesHeld, v2ProgressAsPainted } from '@/lib/tutor/v2/progress';
@@ -403,6 +403,7 @@ export function useV2Turns(config: V2TurnsConfig): V2Turns {
         ...(roomVoices ? { roomVoices } : {}),
         ...(afterNote ? { afterNote: true } : {}),
         ...(resumeTurnRef.current ? { resumed: true } : {}),
+        ...(resumeTurnRef.current && reopenedRef.current ? { reopened: true } : {}),
         onText: (delta) => {
           // Typed sessions: once the reply is appearing, the shell's "Thinking…" state is over.
           if (!text && p.current.mode === 'text') p.current.onTutorBusy?.(false);
@@ -477,7 +478,8 @@ export function useV2Turns(config: V2TurnsConfig): V2Turns {
       { const sw = done.state.languageSwitch; if (sw && sw.at !== switchAppliedRef.current) { switchAppliedRef.current = sw.at; switchFromRef.current = currentLanguageCode(p.current.tutorLanguages); p.current.onDebugEvent?.('v2_language_switch', `${switchFromRef.current} -> ${sw.to}`); p.current.onLanguageSwitch?.(sw.to); } }
       keptListeningRef.current = settled.some((c) => c.name === 'keep_listening' && !/^not /.test(c.outcome));
       reportSheet();
-      if (done.state.closed) clearV2State(p.current.sessionId); else saveV2State(p.current.sessionId, done.state);
+      // A closed lesson's state is kept too: opened again, it is picked up as a finished lesson (resume.ts loadV2ClosedState).
+      saveV2State(p.current.sessionId, done.state);
       reportProgress();
       setTutor(done.spoken || text.trim(), false, settled.some((c) => c.name === 'show_problem' && /^painted/.test(c.outcome)));
       p.current.onBrainUsage?.(done.usage);
@@ -737,17 +739,19 @@ export function useV2Turns(config: V2TurnsConfig): V2Turns {
 
   // A resume (resume.ts): the transcript and the board go back up as the page loads, and the state is the one
   // kept in this browser or, failing that, one rebuilt from the host's checkpoint.
-  const resumedRef = useRef(false); const resumeTurnRef = useRef(false);
+  const resumedRef = useRef(false); const resumeTurnRef = useRef(false); const reopenedRef = useRef(false);
   useEffect(() => {
     const cp = p.current.resumeState;
     if (!cp || resumedRef.current || openedRef.current || !cp.transcript.length) return;
-    const kept = loadV2State(p.current.sessionId);
+    const wasClosed = loadV2ClosedState(p.current.sessionId);
+    const kept = loadV2State(p.current.sessionId) ?? (wasClosed ? v2StateReopened(wasClosed, Date.now()) : null);
+    reopenedRef.current = !!wasClosed;
     stateRef.current = kept ?? v2StateFromCheckpoint(cp, Date.now(), `${V2_OPENING_BLOCK_START} The student has joined.]`);
     if (!stateRef.current.history.length) return;
     resumedRef.current = true;
     transcriptRef.current = [...cp.transcript]; publish();
     if (cp.whiteboardCommands.length) p.current.onWhiteboardCommand(cp.whiteboardCommands);
-    p.current.onDebugEvent?.('v2_resume', kept ? 'state kept in this browser' : 'state rebuilt from the checkpoint');
+    p.current.onDebugEvent?.('v2_resume', wasClosed ? 'a closed lesson opened again: its state kept in this browser' : kept ? 'state kept in this browser' : 'state rebuilt from the checkpoint');
     reportProgress();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

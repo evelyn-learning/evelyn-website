@@ -27,8 +27,8 @@ import { SEED_PLANS, getLessonPlan, isPrivatePlan } from '../src/lib/tutor/lesso
 import type { LessonPlan as PlanT } from '../src/lib/tutor/lesson-plan/types';
 import { renderPlanMap } from '../src/lib/tutor/v2/plan-map';
 import { v2Tools } from '../src/lib/tutor/v2/tools';
-import { runV2Turn, v2SessionPart, v2StudentBlock, type V2ModelCall, V2_CHECK_INS } from '../src/lib/tutor/v2/turn';
-import { newV2State, type V2Session } from '../src/lib/tutor/v2/types';
+import { runV2Turn, v2SessionPart, v2StudentBlock, V2_REOPENED_BLOCK, type V2ModelCall, V2_CHECK_INS } from '../src/lib/tutor/v2/turn';
+import { newV2State, type V2Session, type V2State } from '../src/lib/tutor/v2/types';
 import { answeredAsItEnded } from '../src/lib/tutor/v2/interrupted';
 import { paintsOnBoard, streamV2Turn } from '../src/lib/tutor/v2/client';
 import { gradeOfLevel, isMathsSubject, isScienceSubject } from '../src/lib/tutor/v2/session-kind';
@@ -51,6 +51,7 @@ import { mentionsTool, stripToolTalk } from '../src/lib/tutor/v2/tool-talk';
 import { isOwnVoice } from '../src/lib/tutor/v2/own-voice';
 import { ROOM_NOISY_AFTER, afterWords, partialIsConfirmed, partialIsJudged, plainlyTheStudent, repliedBackground, roomCheckMessage, roomVoicesFact, saidAgain, sameWords, studentPart, studentWordsIn, waitsForCheck } from '../src/lib/tutor/v2/room-voices';
 import { announcesNext } from '../src/lib/tutor/v2/part-close';
+import { v2StateReopened } from '../src/lib/tutor/v2/resume';
 import { v2VoiceGender } from '../src/lib/tutor/v2/voice-gender';
 import { v2LessonLanguageSection } from '../src/lib/tutor/v2/lesson-language-section';
 import { foldInterruptedTurn, trimToSpoken, V2_CUT_MARK } from '../src/lib/tutor/v2/interrupted';
@@ -789,6 +790,8 @@ async function main() {
     check('a number line stands where its values are, with ticks that can be read (portal-e95b6411, portal-6fa4fac3)', r('492\n500\n508') === '484..516/2' && r('43\n49') === '39..53/1' && r('13 | open | left\n65 | closed | right') === '-5..70/5' && r('-3 | open\n2') === '-7..6/1' && r('4 | open | right') === '-4..8/1', `${r('492\n500\n508')} ${r('43\n49')} ${r('13 | open | left\n65 | closed | right')} ${r('-3 | open\n2')} ${r('4 | open | right')}`); }
   check('a method sentence is cut from a problem card, a format one stays (portal-e95b6411)', taskOnly('Solve for x: 2|x − 1| + 5 = 13. Get the bars alone first, then split into two cases.').statement === 'Solve for x: 2|x − 1| + 5 = 13.' && taskOnly('Solve $4 \\le 10 - 2x < 16$. Subtract first, then divide all three parts by $-2$, and watch what happens to the signs.').cut.length === 1 && taskOnly('Solve $-4 < 2x - 6 \\le 2$. Do the same operation to all three parts, then write the answer smallest to largest.').cut.length === 0);
   check('a reply that has said what is next gets the ask alone; a request to write opens the page (portal-bc333a77)', announcesNext('Yes, that is right. Next, an AND problem where the two pieces might not overlap at all.') && !announcesNext('Yes, that is right. The next step is to divide.') && mayOpenPart({ title: 'Common mistakes', studentSaid: 'Could you please write the question down?', lastTutor: 'Is that legal, and what is wrong with it?', pagesOpen: 3 }) && mayOpenPart({ title: 'Harder', studentSaid: 'I do not know.', lastTutor: 'Would you like something harder, more practice, a question of your own, or to stop here?', pagesOpen: 3 }) && !mayOpenPart({ title: 'Harder', studentSaid: 'x is 4', lastTutor: 'What is x?', pagesOpen: 3 }));
+  { const closedState = { ...newV2State(1000), history: [{ role: 'user' as const, content: 'hi' }, { role: 'assistant' as const, content: 'bye' }], goals: { a: { status: 'demonstrated' as const, at: 2 } }, board: { pages: [{ title: 'p', items: [] }], current: 0 }, note: 'n', closed: true, closeInvitedAt: 5 } as V2State; const re = v2StateReopened(closedState, 9000);
+    check('a closed lesson opened again keeps what was said and done, on a new clock, and is told it was finished (portal-bc333a77)', !re.closed && re.startedAtMs === 9000 && re.history.length === 2 && !!re.goals.a && re.board.pages.length === 1 && re.closeInvitedAt === undefined && v2StudentBlock(null, re, undefined, true, undefined, undefined, undefined, true) === V2_REOPENED_BLOCK && /reloaded in the middle/.test(v2StudentBlock(null, re, undefined, true))); }
   const nlInt = inlineToolCall(boardBlocksIn('<board numberline>\n-3 | open\n2\n</board>')[0]).args as { min: number; max: number; step: number };
   check('a number line of whole numbers keeps its room either side', nlInt.min === -7 && nlInt.max === 6 && nlInt.step === 1, JSON.stringify(nlInt));
   // portal-02fd8638 (compound inequalities): "-2 < x ≤ 3" was written as two shaded values and went up as two rays,
