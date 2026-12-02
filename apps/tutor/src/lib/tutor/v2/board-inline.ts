@@ -289,7 +289,10 @@ export function inlineToolCall(b: InlineBlock): { name: string; args: Record<str
     const values = rows.map((c) => num(c[0]));
     // A short line (a 0-to-1 scale) is drawn as it is; a longer one gets room either side, as before.
     const span = Math.max(0, ...values) - Math.min(0, ...values);
-    const pad = span <= 2 ? 0 : 4;
+    // The short line is a scale between its own ends (0, a half, 1). One whole number alone is not that: "7 from
+    // −2" was asked over a line from −2 to 0 in quarter steps (Praveen's local test, portal-4d6d6f41).
+    const scale = span <= 2 && (values.length >= 2 || values.some((v) => !Number.isInteger(v)));
+    const pad = scale ? 0 : 4;
     // Values a long way from zero are drawn where they are: bottles at 492, 500 and 508 stood at the far end of a
     // line from -4 to 512, a poll's 43 and 49 on one from -4 to 53 (Crimsora, portal-e95b6411, portal-6fa4fac3).
     // Zero stays on the line when the values are near it, or lie either side of it.
@@ -308,7 +311,7 @@ export function inlineToolCall(b: InlineBlock): { name: string; args: Record<str
     const hiRaw = b.attrs.max !== undefined ? num(b.attrs.max) : snap ? Math.ceil(autoHi / wide) * wide : autoHi;
     const hi = hiRaw > lo ? hiRaw : lo + 1;
     const coarse = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find((x) => (hi - lo) / x <= 24) ?? 1000;
-    const step = den > 1 && (hi - lo) * den <= 16 ? 1 / den : (hi - lo) <= 2 ? 0.25 : coarse;
+    const step = den > 1 && (hi - lo) * den <= 16 ? 1 / den : scale && (hi - lo) <= 2 ? 0.25 : coarse;
     const open = (c: string[]) => /open|hollow|not included|[<>](?!=)/i.test(c[1] ?? '') && !/closed|filled|included\b(?<!not included)/i.test(c[1] ?? '');
     return { name: 'show_number_line', args: {
       ...(b.attrs.title ? { title: b.attrs.title } : {}), min: lo, max: hi, step,
