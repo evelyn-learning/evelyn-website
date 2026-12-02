@@ -26,7 +26,7 @@ import { validateToolCall } from '../whiteboard/validate-tool-call';
 import { catalogueSubjects, figureCatalogueFor, tutorFigureLines } from './figure-catalogue';
 import { applyToModelBoard, boardMisfit, renderBoard, summariseBoardCall, taskOnly, spacedRoman, wordsAsText, stackedRow } from './board';
 import { BoardInlineStream, boardBlocksIn, inlineToolCall, insertBlock, stripBoardBlocks, type InlineBlock, type InlinePart } from './board-inline';
-import { speaksMaths, unwrittenEquations } from './spoken-maths';
+import { speaksMaths, unwrittenEquations, unwrittenTaskValues } from './spoken-maths';
 import { cardQuestion, v2DropSaidLead, saidCovers, sentenceCardToSay, unsaidAsk, unsaidBoardItem, asksAnywhere, noteSentencesToSay, pointsBackAtBoard } from './board-timing';
 import { V2_CONSTITUTION, v2ModeLines } from './constitution';
 import { renderFacts, v2AskEveryOn, v2SummaryBegun, V2_NO_ASK_RECHECK_S, V2_TIME_UP_MIN, V2_WAITED_RECHECK_S, type V2TurnFacts } from './facts';
@@ -2012,7 +2012,9 @@ export async function runV2Turn(given: V2TurnInput): Promise<V2TurnResult> {
     // An answer just confirmed is shown where it can be seen: after "about 22°" the board carried the number and no
     // ray at 22° ("it would have been so much cooler if it had drawn that figure", Praveen, embed-1794593747478).
     const confirmedNoFigure = !drewNow && /^\s*(?:yes|right|correct|exactly|that'?s (?:right|correct|it))\b/i.test(said) && !!catalogue;
+    const taskAloud = !askedOnCard0() && unwrittenTaskValues(said, state.board.pages.flatMap((pg) => pg.items.map((it) => it.summary))).length > 0;
     const missing = [
+      taskAloud ? 'Your reply ends by asking the student to work with values that no one item on the board holds together. If that is a new problem for them (not the next step of one already up), write it now as a problem block, worded as you asked it; a student cannot hold a problem\'s given values by ear.' : '',
       confirmedNoFigure ? 'You confirmed the student\'s answer and drew nothing: if what they found can be seen in a picture (an angle, an image, a point or a crossing on a graph, a length, a position), draw that figure now with the answer marked on it, as the third step.' : '',
       promised ? 'You spoke of a picture or pointed at something as shown ("here is…"), and this reply drew no figure: draw it now, as the third step.' : '',
       cardNoFigure ? 'This reply put up a problem and no figure with it: if the problem describes something that can be drawn (a circuit, a shape, a set-up, a graph, a plot of data it describes in words), draw it now as the third step, with what the student is to find marked by a question mark where the figure can show it, and its value left out.' : '',

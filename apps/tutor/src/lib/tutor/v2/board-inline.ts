@@ -28,6 +28,9 @@ export interface InlineBlock { kind: InlineKind; attrs: Record<string, string>; 
 /** `opening`: a block has begun and its content is still arriving (the client holds the sentence before it). */
 export type InlinePart = { text: string } | { block: InlineBlock } | { opening: true };
 
+/** A point's label that names nothing ("point 1", "known point", "A"-less filler): the point shows its coordinates instead
+ *  ("should it not say (0, 6) and (3, 0)?", Praveen, portal-b854b3d7, twice). */
+const NO_NAME = /^(?:(?:the |a )?(?:first |second |third |other |known |given |new )?point(?: \d+| [a-z])?|p\d)$/i;
 const OPEN = '<board';
 const CLOSE = '</board>';
 const BLOCK_RE = /<board\s+(equation|note|problem|table|timeline|compare|steps|quote|forces|numberline|graph|cycle|web|map|chart|ranks|code|sketch|figure|page|sentence)((?:\s+[a-z_]+="[^"]*")*)\s*>([\s\S]*?)<\/board>/g;
@@ -356,7 +359,7 @@ export function inlineToolCall(b: InlineBlock): { name: string; args: Record<str
         const legend = !label && several && bare ? `$${/=/.test(bare) ? bare : `y = ${bare}`}$` : '';
         return { expr: bare, ...(label ? { label } : {}), ...(legend ? { legend } : {}), ...(/dash|dotted/i.test(how) || /asymptote/i.test(`${label ?? ''} ${how}`) ? { lineStyle: 'dashed', color: '#64748b' } : {}), ...(domain && domain[0] < domain[1] ? { domain } : {}) };
       }).filter((f) => f.expr),
-      ...(lines.some((l) => POINT_RE.test(l)) ? { points: lines.filter((l) => POINT_RE.test(l)).map((l) => { const m = l.replace(/−/g, '-').match(POINT_RE)!; const label = cells(l)[1]; return { x: Number(m[1]), y: Number(m[2]), ...(label ? { label } : {}), ...(/open|hollow/i.test(m[3] ?? '') || (!m[3] && OPEN_POINT.test(label ?? '')) ? { open: true } : {}) }; }) } : {}),
+      ...(lines.some((l) => POINT_RE.test(l)) ? { points: lines.filter((l) => POINT_RE.test(l)).map((l) => { const m = l.replace(/−/g, '-').match(POINT_RE)!; const named = cells(l)[1]; const label = named && !NO_NAME.test(named) ? named : `(${m[1]}, ${m[2]})`; return { x: Number(m[1]), y: Number(m[2]), label, ...(/open|hollow/i.test(m[3] ?? '') || (!m[3] && OPEN_POINT.test(label ?? '')) ? { open: true } : {}) }; }) } : {}),
     } };
   }
   if (b.kind === 'quote') return { name: 'show_passage', args: { text: b.body, ...(b.attrs.source ? { source: b.attrs.source } : {}), ...(b.attrs.title ? { title: b.attrs.title } : {}) } };

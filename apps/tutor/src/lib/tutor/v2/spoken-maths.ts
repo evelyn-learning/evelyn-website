@@ -65,3 +65,15 @@ export function unwrittenEquations(said: string, boardTexts: string[]): string[]
   const have = boardTexts.map(canonMaths);
   return spokenEquations(said).filter((e) => { const c = canonMaths(e); return c.length >= (/[<>≤≥≠]/.test(c) ? 4 : 6) && !have.some((h) => h.includes(c)); });
 }
+
+/** The numbers of the task a reply ends by setting, when no one board item holds them all: a problem given aloud
+ *  only ("Try the next one yourself: the points (0, 5) and (2, 9). What is the slope?" was in the question pin and
+ *  nowhere on the board, Praveen, portal-b854b3d7). Fewer than three numbers is a step asked aloud, not a problem. */
+export function unwrittenTaskValues(said: string, boardTexts: string[]): string[] {
+  const sentences = said.split(/(?<=[.?!])\s+/).filter((x) => x.trim());
+  if (!/\?\s*$/.test(sentences[sentences.length - 1] ?? '')) return [];
+  const nums = (t: string) => [...new Set((t.replace(/−/g, '-').match(/\d+(?:\.\d+)?/g) ?? []))];
+  const asked = nums(sentences.slice(-2).join(' '));
+  if (asked.length < 3) return [];
+  return boardTexts.some((b) => { const have = new Set(nums(b)); return asked.every((n) => have.has(n)); }) ? [] : asked;
+}
