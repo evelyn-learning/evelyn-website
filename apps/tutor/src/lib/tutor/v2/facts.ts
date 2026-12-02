@@ -7,7 +7,7 @@
 import { renderBoard } from './board';
 import { v2WithoutCutBoardNote } from './interrupted';
 import { stripBoardBlocks } from './board-inline';
-import { TUTOR_V2_CLOSE_ONE_QUESTION, TUTOR_V2_OPENER_FACT, TUTOR_V2_PART_ASK_EVERY, TUTOR_V2_PART_OFFER_ONCE } from '../orchestrator/flags';
+import { TUTOR_V2_CLOSE_ONE_QUESTION, TUTOR_V2_OPENER_FACT, TUTOR_V2_PART_ASK_EVERY, TUTOR_V2_PART_OFFER_ONCE, TUTOR_V2_TEACH_LEDGER } from '../orchestrator/flags';
 import { v2PartAskFacts, v2PartOfPage, v2PlanLabelled } from './part-flow';
 import { v2FrameDue } from './part-close';
 import { v2HomeworkFacts, v2HomeworkGuardFacts, v2SheetFacts } from './homework-facts';
@@ -232,6 +232,22 @@ function v2OpenedFirstStep(session: V2Session, title: string, enabled: boolean =
 /** Task 8h (ruling 4): the constitution's former "pick up here next time" line, for a part-flow lesson (time-box.ts v2PartFlowLesson). */
 export const V2_NO_PICK_UP_LINE = 'if they ask to pick up here next time, don\'t promise it: the next lesson does not open where this one stopped';
 
+/** Where the teaching of the page in work stands, while no problem has been set on it: what is shown so far and what comes
+ *  before a first problem. Counted from the board, so it is the same whoever reads it; whether the idea is new to this student
+ *  is the tutor's to judge, and the line says so. Null once a problem card is on the page, on a blank board, and in sessions
+ *  that are not taught lessons (homework, a discussion, a language lesson with its own part flow). */
+export function v2TeachLedgerLine(session: V2Session, state: V2State, enabled: boolean = TUTOR_V2_TEACH_LEDGER): string | null {
+  if (!enabled || state.closed || session.homework || session.homeworkSheet || discussionOf(session.plan) || v2NoteTargetsOn(session) || v2SummaryBegun(state)) return null;
+  const page = state.board.pages[state.board.pages.length - 1];
+  if (!page || page.items.some((it) => it.tool === 'show_problem')) return null;
+  // A note states the idea; anything else the tutor put up is something shown. The student's own working is theirs.
+  const shown = page.items.filter((it) => it.tool !== 'annotate' && !/\bstudent'?s\b/i.test(it.summary)).length;
+  const head = `teaching on the page in work: ${shown === 0 ? 'nothing shown on it yet' : shown === 1 ? 'one thing shown on it' : `${shown} things shown on it`}, and no problem set. If its idea is new to this student`;
+  if (shown === 0) return `${head}, a first problem waits until the idea has been said, two illustrations shown and a check question answered, over several replies`;
+  if (shown === 1) return `${head}, this is not yet the reply for a problem or "your turn": show a second illustration, different in form from the first, carried through to its result on the board`;
+  return `${head}: if you have not yet asked the check question (what the idea means in one more case, nothing to work out), ask it now, alone. Once they have answered it right, tell them the next one is theirs to solve and ask whether they want one more example first; the problem itself comes in the reply after their answer`;
+}
+
 export function renderFacts(session: V2Session, state: V2State, f: V2TurnFacts): string {
   const usedMin = Math.max(0, Math.round((f.nowMs - state.startedAtMs) / 60000));
   const discussion = !!discussionOf(session.plan);
@@ -292,6 +308,8 @@ export function renderFacts(session: V2Session, state: V2State, f: V2TurnFacts):
   if (keyed) lines.push(`the problem on the board that you set yourself ("${keyed.summary.replace(/\s+/g, ' ').slice(0, 70)}…"), worked out apart from the lesson for your checking (the student has not seen this; check each thing they say about it against this before you agree or disagree): ${state.ownKeys![keyed.id]}`);
   // The answer to the question the tutor last asked aloud (turn.ts, askedKey).
   if (state.askedKey?.key) lines.push(`the question you asked last ("${state.askedKey.q.replace(/\s+/g, ' ').slice(0, 120)}"), worked out apart from the lesson for your checking (the student has not seen this; check what they answer against this before you agree or disagree): ${state.askedKey.key}`);
+  const teach = v2TeachLedgerLine(session, state);
+  if (teach) lines.push(teach);
   if ((state.repliesSinceBoard ?? 0) >= 1) lines.push(`board last written on: ${state.repliesSinceBoard} ${state.repliesSinceBoard === 1 ? 'reply' : 'replies'} ago`);
   if (state.boardProblems?.length) lines.push(`not painted in your last reply:\n${state.boardProblems.map((x) => `  - ${x}`).join('\n')}`);
   if (session.homework) lines.push(...v2HomeworkFacts(session.homework, state.homework));

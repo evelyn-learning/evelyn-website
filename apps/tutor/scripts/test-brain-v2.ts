@@ -12,7 +12,7 @@ import { anchorSentenceFinal, anchorSentenceIndex, asksAloud, inlineSentenceInde
 import { TUTOR_V2_CLOSE_BY_CONTENT, TUTOR_V2_OWN_KEY_NOT_LANGUAGE, TUTOR_V2_QUESTION_ONCE, TUTOR_V2_SAY_SENTENCE_CARD, TUTOR_V2_SPEAK_BOARD_ITEM } from '../src/lib/tutor/orchestrator/flags';
 import { SentenceStream } from '../src/lib/tutor/v2/sentences';
 import { speaksMaths, unwrittenEquations } from '../src/lib/tutor/v2/spoken-maths';
-import { renderFacts, V2_NO_ASK_RECHECK_S, V2_WAITED_RECHECK_S } from '../src/lib/tutor/v2/facts';
+import { renderFacts, v2TeachLedgerLine, V2_NO_ASK_RECHECK_S, V2_WAITED_RECHECK_S } from '../src/lib/tutor/v2/facts';
 /// <reference types="node" />
 /**
  * Tutor brain v2 — unit suite for the turn engine (src/lib/tutor/v2). No network.
@@ -135,6 +135,16 @@ async function main() {
   const first = req2.messages[0].content as Array<{ text: string }>;
   const tail2 = req2.messages[req2.messages.length - 1].content as Array<{ text: string; cache_control?: unknown }>;
   const beforeTail = req2.messages[req2.messages.length - 2].content as Array<{ cache_control?: unknown }>;
+  {
+    // Teach-before-test ledger (2026-12-02): counted from the page in work; gone once a problem is set on it.
+    const st = (items: Array<{ tool: string; summary: string }>) => ({ ...newV2State(0), board: { pages: [{ title: 'P', items: items.map((it, i) => ({ id: `i${i}`, ...it })) }], current: 0 } });
+    const eq = { tool: 'show_equation', summary: 'm = 9/3 = 3' };
+    check('ledger: one thing shown asks for a second illustration, not a problem', /one thing shown[\s\S]*second illustration/.test(v2TeachLedgerLine(session, st([{ tool: 'annotate', summary: 'rule' }, eq])) ?? ''));
+    check('ledger: two shown asks for the check, then the hand-over', /2 things shown[\s\S]*check question[\s\S]*one more example/.test(v2TeachLedgerLine(session, st([eq, { tool: 'show_function_graph', summary: '2x' }])) ?? ''));
+    check('ledger: the student\'s own working is not an illustration', /nothing shown/.test(v2TeachLedgerLine(session, st([{ tool: 'show_equation', summary: "student's working m = 2" }])) ?? ''));
+    check('ledger: silent once a problem is on the page, in homework, and when switched off', v2TeachLedgerLine(session, st([eq, { tool: 'show_problem', summary: 'find m' }])) === null && v2TeachLedgerLine({ ...session, homework: {} as never }, st([eq])) === null && v2TeachLedgerLine(session, st([eq]), false) === null);
+    check('ledger: the line is in the turn\'s facts', /teaching on the page in work/.test(renderFacts(session, st([eq]), { nowMs: 60000 })));
+  }
   check('a reply that paints leaves no board-gap fact; a reply that paints nothing is counted', !/board last written on/.test(tail2[tail2.length - 1].text) && r2.state.repliesSinceBoard === 1 && /board last written on: 1 reply ago/.test(renderFacts(session, r2.state, { nowMs: 1_000_000 })));
   {
     const said = ['Yes, two thirds is right.', 'Substituting gave a finite number, so the rule does not apply.', 'Now a different kind of form.', 'Try the limit of x times the natural log of x.'];
