@@ -59,7 +59,7 @@
     "next-auth": "^4.24.12",
     "next-sitemap": "^4.2.3",
     "node-cron": "^4.2.1",
-    "nodemailer": "^9.0.5",
+    "nodemailer": "^10.1.4",
     "openai": "^4.85.0",
     "pdf-parse": "1.1.4",
     "react": "^18.3.1",
@@ -92,13 +92,13 @@
     "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "^15.1.0",
-    "happy-dom": "^20.9.0",
+    "happy-dom": "^21.0.4",
     "playwright": "^1.61.0",
     "postcss": "^8.5.1",
     "tailwindcss": "^3.4.17",
     "ts-node": "^10.9.2",
     "typescript": "^5.7.0",
-    "ws": "^8.21.0"
+    "ws": "^8.23.1"
   },
   "overrides": {
     "fast-xml-parser": "^5.3.6",
@@ -112,6 +112,15 @@
     },
     "next": {
       "postcss": "^8.5.10"
+    },
+    "engine.io-client": {
+      "ws": "^8.23.1"
+    },
+    "dpdm": {
+      "glob": "^14.0.6"
+    },
+    "@tailwindcss/typography": {
+      "postcss-selector-parser": "^6.1.5"
     }
   }
 }
