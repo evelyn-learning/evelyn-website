@@ -26,7 +26,7 @@ import { validateToolCall } from '../whiteboard/validate-tool-call';
 import { catalogueSubjects, figureCatalogueFor, tutorFigureLines } from './figure-catalogue';
 import { applyToModelBoard, boardMisfit, renderBoard, summariseBoardCall, taskOnly, spacedRoman, wordsAsText, stackedRow } from './board';
 import { BoardInlineStream, boardBlocksIn, inlineToolCall, insertBlock, stripBoardBlocks, type InlineBlock, type InlinePart } from './board-inline';
-import { speaksMaths, unwrittenEquations } from './spoken-maths';
+import { speaksMaths, unwrittenEquations, unwrittenTaskValues } from './spoken-maths';
 import { cardQuestion, v2DropSaidLead, saidCovers, sentenceCardToSay, unsaidAsk, unsaidBoardItem, asksAnywhere, noteSentencesToSay, pointsBackAtBoard } from './board-timing';
 import { V2_CONSTITUTION, v2ModeLines } from './constitution';
 import { renderFacts, v2AskEveryOn, v2SummaryBegun, V2_NO_ASK_RECHECK_S, V2_TIME_UP_MIN, V2_WAITED_RECHECK_S, type V2TurnFacts } from './facts';
@@ -36,7 +36,7 @@ import { planGoalIds, renderPlanMap, v2NextTimeAllLine, v2PagePartLabel, v2NextT
 import { ControlTagStream, stripControlTags, stripToolTalk } from './tool-talk';
 import { gradeOfLevel } from './session-kind';
 import { v2HomeworkOpener, v2HomeworkPart, v2SheetOpener, v2SheetPart } from './homework';
-import { V2_CLOSING_PAGE, endsAsking, leftOpen, mayOpenPart, namesPart, partOffer, v2FrameDue } from './part-close';
+import { V2_CLOSING_PAGE, announcesNext, endsAsking, leftOpen, mayOpenPart, namesPart, partOffer, v2FrameDue } from './part-close';
 import { ReplyGate, isGoodbye, isPartFrame } from './reply-gate';
 import { V2_JA_SCRIPT, v2AnswerAsksOrDeclines, v2GoForPart, v2AskedParts, v2OptionalAhead, v2OptionalDeclined, v2SummaryAsked, v2SummaryGo, v2AskRepeats, v2AsksPartChange, v2EndingPartAsk, v2HeldPageOwed, v2HeldPartWaiting, v2IsPartAsk, v2MoveAnswer, v2NextPart, v2PageForPart, v2PartAskLine, v2PartChangeAsked, v2PartInHand, v2PartNamedLate, v2PartOfPage, v2PartViewed, v2PageTurnNote, v2PositionPage, v2PendingPart, v2PlanLabelled, v2SamePartPages, v2TutorReplies, v2UnheardPartAsk } from './part-flow';
 import { heardAsWords } from './heard';
@@ -63,6 +63,7 @@ import { LearnerCardWatch, V2_AS_SAID_REFUSED, V2_REPLY_MISHEARD, v2CardCorrects
 import { V2_SUMMARY_WELL_HEADING, V2_SUMMARY_WELL_HELD, v2SummaryHeadingPlan, v2SummaryHeadingRepeat, v2SummaryWellHeld } from './summary-headings';
 import { v2StopAsked } from './stop-signal';
 import { V2_CLOSE_INVITE_LINE, V2_CLOSE_INVITE_REFUSAL, V2_CLOSE_INVITE_REFUSAL_GIVEN, V2_CLOSE_INVITE_WAIT, v2CloseInviteRefusal, v2InviteOfReply, v2SummaryGiven, V2_CLOSE_MORE_LINE, V2_CLOSE_REOPEN_REFUSAL, v2CloseInviteOn, v2CloseInviteOwed, v2CloseReopened, v2ReplyAsksMoreOrFinish, v2ReplyInvites } from './close-invite';
+import { TUTOR_V2_NO_CHECKIN_AFTER_PROBLEM } from '../orchestrator/flags';
 import { TUTOR_V2_LEVEL_CHECK_PUT, TUTOR_V2_OWN_KEY_NOT_LANGUAGE, TUTOR_V2_ASK_NO_CHECKIN, TUTOR_V2_CLOSE_ONE_QUESTION, TUTOR_V2_CLOSE_OPENS_SUMMARY, TUTOR_V2_CLOSE_REOPENED, TUTOR_V2_FRAME_NAMES_OPENED, TUTOR_V2_HELD_PART_RELEASE, TUTOR_V2_NO_CHECKIN_AFTER_GOODBYE, TUTOR_V2_OPTIONAL_AT_ARRIVAL, TUTOR_V2_PAGE_NEEDS_GO, TUTOR_V2_PART_OFFER_ONCE, TUTOR_V2_PART_POSITION_KEPT, TUTOR_V2_PART_PAGE_CHIP, TUTOR_V2_PASSED_PART_CLOSE, TUTOR_V2_PERSONA_CARD, TUTOR_V2_QUESTION_CARD, TUTOR_V2_SAY_NOTE_SENTENCES, TUTOR_V2_SAY_SENTENCE_CARD, TUTOR_V2_SPEAK_BOARD_ITEM, TUTOR_V2_STOP_SIGNAL, TUTOR_V2_SUMMARY_BEGUN_NEXT_TIME, TUTOR_V2_QUESTION_ONCE, TUTOR_V2_CORRECTION_CARD_NOW, TUTOR_V2_NO_FALSE_SILENCE, TUTOR_V2_NOTE_TARGET_QUOTES, TUTOR_V2_NOTE_TARGET_MARK, TUTOR_V2_NOTE_STRESS_MARK, TUTOR_V2_NO_MARKDOWN_STARS, TUTOR_V2_CARD_GLOSS_SHOW, TUTOR_V2_SUPPORT_STEPS, TUTOR_V2_RETEST_MISTAKE, TUTOR_V2_PART_GO_NAMED, TUTOR_V2_PRONUNCIATION_PAGE, TUTOR_V2_FRAGMENT_CARD, TUTOR_V2_CARD_AT_SENTENCE, TUTOR_V2_OPTIONAL_FIT, TUTOR_V2_RETEST_TARGET_CHANGED, TUTOR_V2_OPENING_PAGE_TITLE, TUTOR_V2_FREE_CONVERSATION, TUTOR_V2_REPEAT_THEN_WAIT, TUTOR_V2_OPENING_PAGE_FIRST, TUTOR_V2_UNHEARD_ASK_OWED, TUTOR_V2_REPEAT_NOT_MISHEARD, TUTOR_V2_OWED_CARD_RIGHT, TUTOR_V2_SUMMARY_HEADINGS, TUTOR_V2_PRON_TARGET_SAID, TUTOR_V2_ANSWER_OVER_ASK, TUTOR_V2_PAIR_PAINTED_ONLY } from '../orchestrator/flags';
 import { v2CardGlossOn, v2CleanGloss, v2GlossLevelOn } from './card-gloss';
 import { v2NoteTargetsOn, v2NoteTargetsSection, v2NoteHasTarget, v2NoteStressWords } from './note-targets';
@@ -217,6 +218,11 @@ export function v2OpeningOverview(session: V2Session, enabled: boolean = TUTOR_V
   return v2PartOf(first).label ?? null;
 }
 
+/** A topic the student typed into a box is written as they typed it. "Dark phycology" was taught as the algae of
+ *  the deep sea for eleven minutes to a student who had almost surely asked for dark psychology, and answered
+ *  "idk" throughout (marketing demo, embed-1795607331967). */
+export const V2_TYPED_TOPIC = 'The student typed that topic themselves, so it may be misspelt or put loosely. Check its spelling before its meaning: a rare word that is a letter or two from a far better known subject is most likely that subject misspelt, and what a student of this level would ask for counts for more than what the letters say. When the topic may be a misspelling, names nothing you know by that name, or could mean two different things, do not pick one and teach it: your first reply names the likely reading and the other one, and asks which they want. When the topic is plain, say nothing of this and begin.';
+
 /** Which English the tutor writes. The courses are American ones (AP, SAT, ACT, grade-numbered), and a tutor that
  *  wrote "centred" and "colour" in an AP lesson would be noticed sooner or later (Praveen, AP Psychology,
  *  portal-e8640e11). A course named the British way keeps its own spelling. */
@@ -276,17 +282,22 @@ export function v2SessionPart(session: V2Session): string {
     session.background?.length ? `What is known about this student from their course and earlier sessions:\n${session.background.map((l) => `  - ${l}`).join('\n')}` : '',
     tutorFigureLines(session),
     // Homework: the problem and its rules stand in for the plan, which only wraps the problem.
-    session.homework ? `\n${v2HomeworkPart(session.homework)}` : session.homeworkSheet ? `\n${v2SheetPart(session.homeworkSheet)}` : session.plan ? `\n${renderPlanMap(session.plan)}` : session.topic ? `\nThere is no lesson plan. The student asked to learn: ${session.topic}. Teach that, and whatever else they ask for.` : '\nThere is no lesson plan: teach what the student asks for.',
+    session.homework ? `\n${v2HomeworkPart(session.homework)}` : session.homeworkSheet ? `\n${v2SheetPart(session.homeworkSheet)}` : session.plan ? `\n${renderPlanMap(session.plan)}` : session.topic ? `\nThere is no lesson plan. The student asked to learn: ${session.topic}. Teach that, and whatever else they ask for.\n${V2_TYPED_TOPIC}` : '\nThere is no lesson plan: teach what the student asks for.',
   ];
   return lines.filter(Boolean).join('\n');
 }
 
+/** A lesson that was closed and is opened again. Read as a reload in the middle of a lesson, it went back over
+ *  what was finished (Crimsora Algebra 1, portal-bc333a77). */
+export const V2_REOPENED_BLOCK = '[This lesson was finished earlier: you gave its recap and said goodbye, and the student has now opened it again. Everything above happened. Welcome them back in one short sentence, say that this lesson is complete, and ask what they would like now: more practice, something harder, or a question of their own. Set no problem in this reply. Never set again a problem they have already answered, and do not go back over a part of the plan unless they ask for it. What was on the board before is still on it.]';
+
 /** What goes in the user turn in place of the student's words when they have not spoken. */
-export function v2StudentBlock(studentSaid: string | null, state: V2State, silenceSeconds?: number, resumed?: boolean, session?: V2Session, timeCheck?: boolean, roomVoices?: number): string {
+export function v2StudentBlock(studentSaid: string | null, state: V2State, silenceSeconds?: number, resumed?: boolean, session?: V2Session, timeCheck?: boolean, roomVoices?: number, reopened?: boolean): string {
   if (studentSaid !== null) return studentSaid;
   if (!!discussionOf(session?.plan) && !resumed && state.history.length === 0) return DISCUSSION_OPENING;
   if (state.history.length === 0 && !resumed && session?.homework) return v2HomeworkOpener(session.homework);
   if (state.history.length === 0 && !resumed && session?.homeworkSheet) return v2SheetOpener(session.homeworkSheet);
+  if (resumed && reopened) return V2_REOPENED_BLOCK;
   if (resumed) return '[The student\'s page was reloaded in the middle of the lesson and they have just come back. Welcome them back in one short sentence, say where the lesson stood, and carry on from there. What was on the board before is still on it.]';
   if (state.history.length === 0) return '[The session has just started. The student has joined and is waiting for you to begin the lesson. Greet them, then tell them what this lesson is about and what it will cover, and ask whether that sounds good. Keep all of it short: three sentences at most, the plan as two or three plain things and not a list of every step. If what is known about this student shows an earlier session, add one sentence on where that left off. Wait for their answer before teaching.]';
   // After the tutor chose to wait and nothing more came: read as "has not replied", the tutor answered a student
@@ -494,7 +505,7 @@ export async function runV2Turn(given: V2TurnInput): Promise<V2TurnResult> {
   const discussion = !!discussionOf(session.plan);
   // The first turn after a change of language carries the engine's note of it in place of the student's words.
   const changedFrom = input.studentSaid === null ? lessonLanguageOf(input.facts?.languageChangedFrom) : null;
-  const studentText = changedFrom ? v2LanguageChangedNote(changedFrom, v2CurrentLanguage(session.languages)) : v2StudentBlock(input.studentSaid, state, input.facts?.silenceSeconds, input.facts?.resumed, session, input.facts?.timeCheck, input.facts?.roomVoices);
+  const studentText = changedFrom ? v2LanguageChangedNote(changedFrom, v2CurrentLanguage(session.languages)) : v2StudentBlock(input.studentSaid, state, input.facts?.silenceSeconds, input.facts?.resumed, session, input.facts?.timeCheck, input.facts?.roomVoices, input.facts?.reopened);
   // Task 7f: the time switches for this turn. A taught lesson's time is up at the box plus the overrun margin (F).
   const tf = v2TimeFlags(input.timeFlags, session);
   // Task 7n (PART_ASK_LANGS): the lesson's teaching languages, whose language packs read its part asks and answers.
@@ -1409,7 +1420,7 @@ export async function runV2Turn(given: V2TurnInput): Promise<V2TurnResult> {
       // of a part not reached; the 7a part ask after the model's own question): the page stays held, unasked, and the ask
       // comes on a later reply.
       const unasked = (oneQuestion && (!!missed || !askedNow) && v2ReplyHandsOver(saidNow)) || (!askedNow && endsOnRepeat(saidNow));
-      const offer = unasked ? '' : missed ?? (askedNow ? '' : nextPart && plan ? v2PartAskLine({ languages: session.languages, mode: session.mode, next: nextPart.title, done: doneLabel, named: v2PartNamedLate(plan.segments[nextPart.index]!, saidNow), history: state.history }) : partOffer(named, namesPart(block.body, saidNow) || namesPart(named, saidNow), true, session.languages, session.mode));
+      const offer = unasked ? '' : missed ?? (askedNow ? '' : nextPart && plan ? v2PartAskLine({ languages: session.languages, mode: session.mode, next: nextPart.title, done: doneLabel, named: v2PartNamedLate(plan.segments[nextPart.index]!, saidNow), history: state.history }) : partOffer(named, namesPart(block.body, saidNow) || namesPart(named, saidNow) || announcesNext(saidNow), true, session.languages, session.mode));
       heldAt = { raw: block.raw, offer, ...(plan && part && partFlow ? { part: { id: plan.segments[part.index]!.id, title: partLabel } } : {}), ...(unasked ? { unasked } : {}) };
       if (offer) { input.onText?.(`\n\n${unstar(offer)}`); saidChars += unstar(offer).length + 2; }
       input.onToolCall?.({ id: `held_${nowMs.toString(36)}`, name: 'new_page', args: { title: block.body.trim() }, outcome: unasked ? 'not opened yet: held until they are asked whether to go on' : 'not opened yet: the student is asked first' });
@@ -2002,7 +2013,9 @@ export async function runV2Turn(given: V2TurnInput): Promise<V2TurnResult> {
     // An answer just confirmed is shown where it can be seen: after "about 22°" the board carried the number and no
     // ray at 22° ("it would have been so much cooler if it had drawn that figure", Praveen, embed-1794593747478).
     const confirmedNoFigure = !drewNow && /^\s*(?:yes|right|correct|exactly|that'?s (?:right|correct|it))\b/i.test(said) && !!catalogue;
+    const taskAloud = !askedOnCard0() && unwrittenTaskValues(said, state.board.pages.flatMap((pg) => pg.items.map((it) => it.summary))).length > 0;
     const missing = [
+      taskAloud ? 'Your reply ends by asking the student to work with values that no one item on the board holds together. If that is a new problem for them (not the next step of one already up), write it now as a problem block, worded as you asked it; a student cannot hold a problem\'s given values by ear.' : '',
       confirmedNoFigure ? 'You confirmed the student\'s answer and drew nothing: if what they found can be seen in a picture (an angle, an image, a point or a crossing on a graph, a length, a position), draw that figure now with the answer marked on it, as the third step.' : '',
       promised ? 'You spoke of a picture or pointed at something as shown ("here is…"), and this reply drew no figure: draw it now, as the third step.' : '',
       cardNoFigure ? 'This reply put up a problem and no figure with it: if the problem describes something that can be drawn (a circuit, a shape, a set-up, a graph, a plot of data it describes in words), draw it now as the third step, with what the student is to find marked by a question mark where the figure can show it, and its value left out.' : '',
@@ -2354,6 +2367,8 @@ export async function runV2Turn(given: V2TurnInput): Promise<V2TurnResult> {
   const replyQuestions = spoken.length > 0 ? v2ReplyQuestions(spoken.join(' ')) : [];
   const pronAsks = TUTOR_V2_PRONUNCIATION_PAGE && noteTargets && spoken.length > 0 && (toolCalls.some((c) => c.name === 'practise_pronunciation' && /^armed/.test(c.outcome)) || (TUTOR_V2_ASK_NO_CHECKIN && (session.languages?.length ?? 0) >= 2 && v2AsksTheLearner(stripBoardBlocks(spoken.join(' ')))));
   if (session.mode === 'voice' && !state.closed && !input.signal?.aborted && spoken.length && !framesDropped && !toolCalls.some((c) => c.name === 'keep_listening' || c.name === 'end_lesson' || c.name === V2_SWITCH_LANGUAGE_TOOL_NAME) && !replyAsks && !pronAsks && !saysGoodbye && !endsOnRepeat(spoken.join(' '))
+    // A reply that put up a problem has asked: the card is the ask ("Now a word problem…" got "Is that clear, or shall I go over it again?", portal-b854b3d7).
+    && !(TUTOR_V2_NO_CHECKIN_AFTER_PROBLEM && toolCalls.some((c) => c.name === 'show_problem' && !/^not /.test(c.outcome)))
     // With the close due the tutor is saying goodbye: "Good work today." was followed by "Are you with me so far?" (portal-84f8660d).
     && !(session.timeBoxMinutes && session.timeBoxMinutes - (nowMs - state.startedAtMs) / 60000 <= closeDueMinutes(session.timeBoxMinutes))) {
     // A lesson taught in another language checks in in that language (lesson-lines.ts).

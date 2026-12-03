@@ -15,7 +15,7 @@ import { withRetryStyle } from './output-budget';
 
 const CJK_RE = /[぀-ヿ㐀-鿿ｦ-ﾟ]/;
 const LATIN_WORD_RE = /[A-Za-z][A-Za-z'’]*/g;
-const LANGUAGE_NAMES: Record<string, string> = { en: 'English', ja: 'Japanese', zh: 'Chinese', ko: 'Korean', es: 'Spanish', fr: 'French', de: 'German', pt: 'Portuguese', ar: 'Arabic' };
+const LANGUAGE_NAMES: Record<string, string> = { en: 'English', ja: 'Japanese', zh: 'Chinese', ko: 'Korean', es: 'Spanish', fr: 'French', ru: 'Russian', de: 'German', pt: 'Portuguese', ar: 'Arabic' };
 
 function latinWords(s: string): number {
   return (s.match(LATIN_WORD_RE) ?? []).length;

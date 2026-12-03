@@ -52,8 +52,9 @@ const revealing = (sentence: string, withheld: ReadonlyArray<WithheldAnswer>) =>
 
 /** A board note written about the student and not to them, in a lesson taught in Chinese or Japanese (學生的答案…, 生徒の答え…). */
 const ABOUT_THE_STUDENT_CJK = /(?:這位|这位|該|该)?(?:學生|学生)(?:的|給|给|說|说|寫|写|回答)|生徒(?:の|は|が)/u;
-/** 2026-11-24: the same in Hindi, French and Spanish (छात्र का उत्तर…, "La réponse de l'élève…", "La respuesta del estudiante…"). */
-const ABOUT_THE_STUDENT_MORE = /(?:छात्रा?|विद्यार्थी|स्टूडेंट|student)\s*(?:का|की|के|ने)(?![\p{L}\p{M}])|(?<![\p{L}])(?:l'élève|l'étudiante?|(?:el|la|del|de\s+la)\s+(?:estudiante|alumn[oa]))(?![\p{L}])/iu;
+/** 2026-11-24: the same in Hindi, French and Spanish (छात्र का उत्तर…, "La réponse de l'élève…", "La respuesta del estudiante…").;
+ *  2026-11-25: and in Russian («Ответ ученика…», «Ученик написал…»). */
+const ABOUT_THE_STUDENT_MORE = /(?:छात्रा?|विद्यार्थी|स्टूडेंट|student)\s*(?:का|की|के|ने)(?![\p{L}\p{M}])|(?<![\p{L}])(?:l'élève|l'étudiante?|(?:el|la|del|de\s+la)\s+(?:estudiante|alumn[oa]))(?![\p{L}])|(?<![\p{L}])(?:(?:ответ|решение|ошибка)\s+(?:ученика|ученицы|школьника|школьницы|студента|студентки)|(?:ученик|ученица|школьник|школьница)\s+(?:ответила?|написала?|сказала?|дала?|решила?|получила?))(?![\p{L}])/iu;
 
 /** What the homework-guards checks read for one turn. */
 interface TurnChecks {

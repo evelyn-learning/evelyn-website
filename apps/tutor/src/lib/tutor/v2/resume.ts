@@ -32,6 +32,25 @@ export function loadV2State(sessionId: string | undefined): V2State | null {
   } catch { return null; }
 }
 
+/** The state of a lesson that was closed, kept so that opening it again finds what was done. Cleared at the close,
+ *  the record was rebuilt from the host's checkpoint as a lesson "reloaded part-way through": the tutor set again
+ *  the problem just solved and named as still to do two parts already done (Crimsora Algebra 1, portal-bc333a77). */
+export function loadV2ClosedState(sessionId: string | undefined): V2State | null {
+  if (!sessionId) return null;
+  try {
+    const raw = window.localStorage.getItem(KEY(sessionId));
+    const s = raw ? (JSON.parse(raw) as V2State) : null;
+    return s && Array.isArray(s.history) && s.history.length > 0 && s.board && Array.isArray(s.board.pages) && typeof s.startedAtMs === 'number' && s.closed === true ? s : null;
+  } catch { return null; }
+}
+
+/** The state a closed lesson is opened again with: what was said, what was done and what is on the board, on a
+ *  clock that starts now. The close's own marks and the old clock are not carried: the box of a lesson begun weeks
+ *  ago is long used up, and the lesson would stop as it opened. */
+export function v2StateReopened(closed: V2State, nowMs: number): V2State {
+  return { ...newV2State(nowMs), history: closed.history, goals: closed.goals, board: closed.board, note: closed.note };
+}
+
 export interface V2Checkpoint { transcript: Array<{ role: string; text?: string }>; completedSegmentIds?: string[] }
 
 /** A state rebuilt from the host's checkpoint. `openingBlock` is what stood in for the student before the

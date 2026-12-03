@@ -12,7 +12,7 @@ import { anchorSentenceFinal, anchorSentenceIndex, asksAloud, inlineSentenceInde
 import { TUTOR_V2_CLOSE_BY_CONTENT, TUTOR_V2_OWN_KEY_NOT_LANGUAGE, TUTOR_V2_QUESTION_ONCE, TUTOR_V2_SAY_SENTENCE_CARD, TUTOR_V2_SPEAK_BOARD_ITEM } from '../src/lib/tutor/orchestrator/flags';
 import { SentenceStream } from '../src/lib/tutor/v2/sentences';
 import { speaksMaths, unwrittenEquations } from '../src/lib/tutor/v2/spoken-maths';
-import { renderFacts, V2_NO_ASK_RECHECK_S, V2_WAITED_RECHECK_S } from '../src/lib/tutor/v2/facts';
+import { renderFacts, v2TeachLedgerLine, V2_NO_ASK_RECHECK_S, V2_WAITED_RECHECK_S } from '../src/lib/tutor/v2/facts';
 /// <reference types="node" />
 /**
  * Tutor brain v2 — unit suite for the turn engine (src/lib/tutor/v2). No network.
@@ -27,8 +27,8 @@ import { SEED_PLANS, getLessonPlan, isPrivatePlan } from '../src/lib/tutor/lesso
 import type { LessonPlan as PlanT } from '../src/lib/tutor/lesson-plan/types';
 import { renderPlanMap } from '../src/lib/tutor/v2/plan-map';
 import { v2Tools } from '../src/lib/tutor/v2/tools';
-import { runV2Turn, v2SessionPart, v2StudentBlock, type V2ModelCall, V2_CHECK_INS } from '../src/lib/tutor/v2/turn';
-import { newV2State, type V2Session } from '../src/lib/tutor/v2/types';
+import { runV2Turn, v2SessionPart, v2StudentBlock, V2_REOPENED_BLOCK, type V2ModelCall, V2_CHECK_INS } from '../src/lib/tutor/v2/turn';
+import { newV2State, type V2Session, type V2State } from '../src/lib/tutor/v2/types';
 import { answeredAsItEnded } from '../src/lib/tutor/v2/interrupted';
 import { paintsOnBoard, streamV2Turn } from '../src/lib/tutor/v2/client';
 import { gradeOfLevel, isMathsSubject, isScienceSubject } from '../src/lib/tutor/v2/session-kind';
@@ -49,7 +49,12 @@ import { speakGroups } from '../src/lib/tutor/voice/tts-pronunciation';
 import { SentenceStream } from '../src/lib/tutor/v2/sentences';
 import { mentionsTool, stripToolTalk } from '../src/lib/tutor/v2/tool-talk';
 import { isOwnVoice } from '../src/lib/tutor/v2/own-voice';
-import { ROOM_NOISY_AFTER, afterWords, partialIsConfirmed, partialIsJudged, plainlyTheStudent, repliedBackground, roomCheckMessage, roomVoicesFact, sameWords, studentPart, studentWordsIn, waitsForCheck } from '../src/lib/tutor/v2/room-voices';
+import { ROOM_NOISY_AFTER, afterWords, partialIsConfirmed, partialIsJudged, plainlyTheStudent, repliedBackground, roomCheckMessage, roomVoicesFact, saidAgain, sameWords, studentPart, studentWordsIn, waitsForCheck } from '../src/lib/tutor/v2/room-voices';
+import { announcesNext } from '../src/lib/tutor/v2/part-close';
+import { v2StateReopened } from '../src/lib/tutor/v2/resume';
+import { rewriteForTTS } from '../src/lib/tutor/voice/tts-pronunciation';
+import { v2VoiceGender } from '../src/lib/tutor/v2/voice-gender';
+import { v2LessonLanguageSection } from '../src/lib/tutor/v2/lesson-language-section';
 import { foldInterruptedTurn, trimToSpoken, V2_CUT_MARK } from '../src/lib/tutor/v2/interrupted';
 import { SEED_DSAT_U1_LINEAR_INEQUALITIES } from '../src/lib/tutor/lesson-plan/seeds/dsat-u1-linear-inequalities';
 import { brainVersionOverrides, resolvePartnerSessionOptions, v2CanRunSession } from '../src/lib/tutor/portal/partner-session-options';
@@ -76,7 +81,7 @@ async function main() {
   const tools = v2Tools('math');
   const toolChars = JSON.stringify(tools).length;
   // 26,000 since 2026-11-13 (three teaching principles, drawing what is pictured, and the session's own figures with their parameters). 18,000 since 2026-11-10: the eleven board forms are listed in the principles (a reference list, not rules).
-  check(`constitution + session part stay small (${sys.length} chars)`, sys.length < 26600, sys.length); // 2026-11-24: +545 for CHANGING LANGUAGE (every session is told its one language; v2/language-switch.ts)
+  check(`constitution + session part stay small (${sys.length} chars)`, sys.length < 28000, sys.length); // 2026-12-02: +1,330 for teaching a new idea before testing it (Praveen, Amisha's Algebra 1 lessons). 2026-11-24: +545 for CHANGING LANGUAGE (every session is told its one language; v2/language-switch.ts)
   check(`a math session gets a handful of tools (${tools.length}, ${toolChars} chars)`, tools.length <= 16 && toolChars < 24000, [tools.length, toolChars]);
   check('the control tools are present', ['update_session_note', 'set_goal_status', 'track_gap', 'end_lesson'].every((n) => tools.some((t) => t.name === n)));
   check('the constitution names no partner, topic or symptom', !/crimsora|greenapple|gdi|l'h[oô]pital|cos\(|streak/i.test(V2_CONSTITUTION));
@@ -130,6 +135,16 @@ async function main() {
   const first = req2.messages[0].content as Array<{ text: string }>;
   const tail2 = req2.messages[req2.messages.length - 1].content as Array<{ text: string; cache_control?: unknown }>;
   const beforeTail = req2.messages[req2.messages.length - 2].content as Array<{ cache_control?: unknown }>;
+  {
+    // Teach-before-test ledger (2026-12-02): counted from the page in work; gone once a problem is set on it.
+    const st = (items: Array<{ tool: string; summary: string }>) => ({ ...newV2State(0), board: { pages: [{ title: 'P', items: items.map((it, i) => ({ id: `i${i}`, ...it })) }], current: 0 } });
+    const eq = { tool: 'show_equation', summary: 'm = 9/3 = 3' };
+    check('ledger: one thing shown asks for a second illustration, not a problem', /one thing shown[\s\S]*second illustration/.test(v2TeachLedgerLine(session, st([{ tool: 'annotate', summary: 'rule' }, eq])) ?? ''));
+    check('ledger: two shown asks for the check, then the hand-over', /2 things shown[\s\S]*check question[\s\S]*one more example/.test(v2TeachLedgerLine(session, st([eq, { tool: 'show_function_graph', summary: '2x' }])) ?? ''));
+    check('ledger: the student\'s own working is not an illustration', /nothing shown/.test(v2TeachLedgerLine(session, st([{ tool: 'show_equation', summary: "student's working m = 2" }])) ?? ''));
+    check('ledger: silent once a problem is on the page, in homework, and when switched off', v2TeachLedgerLine(session, st([eq, { tool: 'show_problem', summary: 'find m' }])) === null && v2TeachLedgerLine({ ...session, homework: {} as never }, st([eq])) === null && v2TeachLedgerLine(session, st([eq]), false) === null);
+    check('ledger: the line is in the turn\'s facts', /teaching on the page in work/.test(renderFacts(session, st([eq]), { nowMs: 60000 })));
+  }
   check('a reply that paints leaves no board-gap fact; a reply that paints nothing is counted', !/board last written on/.test(tail2[tail2.length - 1].text) && r2.state.repliesSinceBoard === 1 && /board last written on: 1 reply ago/.test(renderFacts(session, r2.state, { nowMs: 1_000_000 })));
   {
     const said = ['Yes, two thirds is right.', 'Substituting gave a finite number, so the rule does not apply.', 'Now a different kind of form.', 'Try the limit of x times the natural log of x.'];
@@ -782,6 +797,15 @@ async function main() {
 
   const nlHalf = inlineToolCall(boardBlocksIn('<board numberline title="Probability scale">\n0 | impossible\n1/2 | even chance\n1 | certain\n</board>')[0]).args as { min: number; max: number; step: number; points: Array<{ value: number }> };
   check('a number line reads fractions and keeps a 0-to-1 scale to 0 to 1 (demo check 11-13)', nlHalf.min === 0 && nlHalf.max === 1 && nlHalf.step === 0.5 && nlHalf.points.map((p) => p.value).join() === '0,0.5,1', JSON.stringify(nlHalf));
+  { const r = (body: string) => { const a = inlineToolCall(boardBlocksIn(`<board numberline>\n${body}\n</board>`)[0]).args as { min: number; max: number; step: number }; return `${a.min}..${a.max}/${a.step}`; };
+    check('a number line stands where its values are, with ticks that can be read (portal-e95b6411, portal-6fa4fac3)', r('492\n500\n508') === '484..516/2' && r('43\n49') === '39..53/1' && r('13 | open | left\n65 | closed | right') === '-5..70/5' && r('-3 | open\n2') === '-7..6/1' && r('4 | open | right') === '-4..8/1' && r('-2') === '-6..4/1' && r('0\n1/2\n1') === '0..1/0.5', `${r('492\n500\n508')} ${r('43\n49')} ${r('13 | open | left\n65 | closed | right')} ${r('-3 | open\n2')} ${r('4 | open | right')}`); }
+  check('a method sentence is cut from a problem card, a format one stays (portal-e95b6411)', taskOnly('Solve for x: 2|x − 1| + 5 = 13. Get the bars alone first, then split into two cases.').statement === 'Solve for x: 2|x − 1| + 5 = 13.' && taskOnly('Solve $4 \\le 10 - 2x < 16$. Subtract first, then divide all three parts by $-2$, and watch what happens to the signs.').cut.length === 1 && taskOnly('Solve $-4 < 2x - 6 \\le 2$. Do the same operation to all three parts, then write the answer smallest to largest.').cut.length === 0);
+  check('a reply that has said what is next gets the ask alone; a request to write opens the page (portal-bc333a77)', announcesNext('Yes, that is right. Next, an AND problem where the two pieces might not overlap at all.') && !announcesNext('Yes, that is right. The next step is to divide.') && mayOpenPart({ title: 'Common mistakes', studentSaid: 'Could you please write the question down?', lastTutor: 'Is that legal, and what is wrong with it?', pagesOpen: 3 }) && mayOpenPart({ title: 'Harder', studentSaid: 'I do not know.', lastTutor: 'Would you like something harder, more practice, a question of your own, or to stop here?', pagesOpen: 3 }) && !mayOpenPart({ title: 'Harder', studentSaid: 'x is 4', lastTutor: 'What is x?', pagesOpen: 3 }));
+  check('an inequality said aloud and not on the board is found, as an equation is (portal-bc333a77)', JSON.stringify(unwrittenEquations('Take $-3 < 2x + 1 \\le 7$. Yes, $T < 32$ or $T > 90$. That gives $-4 < 2x \\le 6$.', ['-4 < 2x \\le 6 — Subtract 1 from all three parts'])) === JSON.stringify(['-3 < 2x + 1 \\le 7', 'T < 32', 'T > 90']));
+  check('a three-part chain is said with its middle held together; a number times a bracketed number is a product (portal-bc333a77)', rewriteForTTS('Solve $-7 < 3 - 2x \\le 5$.') === 'Solve minus 7 is less than 3 minus 2x, which is less than or equal to 5.' && /2 times 3 plus 1 equals 7/.test(rewriteForTTS('at $x = 3$, $2(3) + 1 = 7$')) && rewriteForTTS('so $x < 5$ here') === rewriteForTTS('so $x  <  5$ here'), rewriteForTTS('Solve $-7 < 3 - 2x \\le 5$.'));
+  check('told what is next and having answered, the page opens (portal-bc333a77)', mayOpenPart({ title: 'Common mistakes', studentSaid: 'Okay.', lastTutor: 'Yes, that is right. Next is the common-mistake check. Two students made errors, and you will tell me what went wrong in each.', pagesOpen: 3 }) && !mayOpenPart({ title: 'Common mistakes', studentSaid: 'Okay.', lastTutor: 'Next is the common-mistake check.', pagesOpen: 3, strict: true, go: false }));
+  { const closedState = { ...newV2State(1000), history: [{ role: 'user' as const, content: 'hi' }, { role: 'assistant' as const, content: 'bye' }], goals: { a: { status: 'demonstrated' as const, at: 2 } }, board: { pages: [{ title: 'p', items: [] }], current: 0 }, note: 'n', closed: true, closeInvitedAt: 5 } as V2State; const re = v2StateReopened(closedState, 9000);
+    check('a closed lesson opened again keeps what was said and done, on a new clock, and is told it was finished (portal-bc333a77)', !re.closed && re.startedAtMs === 9000 && re.history.length === 2 && !!re.goals.a && re.board.pages.length === 1 && re.closeInvitedAt === undefined && v2StudentBlock(null, re, undefined, true, undefined, undefined, undefined, true) === V2_REOPENED_BLOCK && /reloaded in the middle/.test(v2StudentBlock(null, re, undefined, true))); }
   const nlInt = inlineToolCall(boardBlocksIn('<board numberline>\n-3 | open\n2\n</board>')[0]).args as { min: number; max: number; step: number };
   check('a number line of whole numbers keeps its room either side', nlInt.min === -7 && nlInt.max === 6 && nlInt.step === 1, JSON.stringify(nlInt));
   // portal-02fd8638 (compound inequalities): "-2 < x ≤ 3" was written as two shaded values and went up as two rays,
@@ -864,6 +888,8 @@ async function main() {
   { const hyp = drawFigure('geometry_figure', { shape: 'triangle', sides: [5, 4, 3], vertices: ['O', 'Q', 'P'], sideLabels: ['distance = 5 (hypotenuse)', '4 (up)', '3 (across)'], angleLabels: [null, null, 'right angle'] });
     check('a figure whose label is too long is drawn with the label shortened', 'svg' in hyp && /distance = 5/.test(hyp.svg) && !/hypotenuse\)/.test(hyp.svg), JSON.stringify(hyp).slice(0, 200)); }
   check('a first reading of "another voice" is confirmed on more words', !partialIsConfirmed('So the center here would') && partialIsConfirmed('So the center here would be negative 3 comma 1 and'));
+  check('a stretch left out as another voice and said again is the student asking again (portal-6fa4fac3)', saidAgain('English में बताओ, मुझे हिंदी में समझ नहीं आ रहा।', ['और सर जो test देते हैं', 'English में बताओ, मुझे English में बताओ। हिंदी में समझ नहीं आ रहा।']) && saidAgain('Say something.', ['say something']) && !saidAgain('the forecast for the weekend is rain in the north of the county', ['in the news tonight the mayor of the city is to open the new bridge']) && !saidAgain('okay', ['okay']) && !saidAgain('x equals four', []));
+  check('a lesson in a language that marks the speaker is told whether its voice is a woman\'s or a man\'s (portal-6fa4fac3)', v2VoiceGender('5283efe8-07d1-4e3a-b615-2ae4a81c1b73') === 'female' && v2VoiceGender('205fc552-2cce-4307-baa1-598b9dc3dd01') === 'male' && v2VoiceGender('01eaafa9-308a-4276-a017-6ab0cf061b1f') === 'female' && v2VoiceGender('some-partner-voice') === undefined && /feminine forms/.test(v2LessonLanguageSection({ languages: ['hi'], mode: 'voice', voiceGender: 'female' }) ?? '') && /masculine forms/.test(v2LessonLanguageSection({ languages: ['hi-Latn'], mode: 'voice', voiceGender: 'male' }) ?? '') && !/forms of yourself/.test(v2LessonLanguageSection({ languages: ['hi'], mode: 'voice' }) ?? '') && v2LessonLanguageSection({ languages: ['en'], mode: 'voice', voiceGender: 'female' }) === null);
   // portal-87303e9f (ACT Math, plane geometry).
   {
     const sessP = { ...s13, plan: SEED_DSAT_U1_LINEAR_INEQUALITIES } as never;
@@ -1175,6 +1201,8 @@ async function main() {
     const nb = { pages: [{ title: 'p', items: [] as never[] }], current: 0 };
     const q = 'sends U.S. troops into hostilities and Congress never declares war or authorizes the use of force, what must happen after 60 days under the War Powers Resolution?';
     const note = 'Executive agreement: a deal with a foreign government, made without Senate ratification\nTreaty: needs two-thirds of the Senate\nDurability: ';
+    { const pb = { pages: [{ title: 'p', items: [] as never[] }], current: 0 }; const pig = (c: string) => `A deep-water alga lives where only blue-green light reaches it. Its cells contain a pigment that absorbs only ${c} light. Would this pigment help the alga make food at that depth? Explain your answer in one sentence.`;
+      check('a new problem of the same shape, one word changed, is a new problem (embed-1795607331967)', applyToModelBoard(pb, 'p1', 'show_problem', { statement: pig('yellow') }).painted && applyToModelBoard(pb, 'p2', 'show_problem', { statement: pig('blue') }).painted && !applyToModelBoard(pb, 'p3', 'show_problem', { statement: pig('blue') }).painted); }
     check('a card in slightly other words is not put up twice on a page', applyToModelBoard(nb, 'a', 'show_problem', { statement: `If a president ${q}` }).painted && !applyToModelBoard(nb, 'b', 'show_problem', { statement: `If the President ${q}` }).painted && applyToModelBoard(nb, 'c', 'show_problem', { statement: 'Troops were sent into hostilities on day 1. On day 20, Congress passes a law authorizing the use of force. Does the 60-day withdrawal deadline still apply? Say yes or no, and why.' }).painted
       && applyToModelBoard(nb, 'd', 'annotate', { text: `${note}a successor president can withdraw from an executive agreement alone` }).painted && !applyToModelBoard(nb, 'e', 'annotate', { text: `${note}?` }).painted && applyToModelBoard(nb, 'f', 'annotate', { text: 'Declaring war: Congress only\nOrdering troops into hostilities: the President, as commander-in-chief' }).painted);
   }

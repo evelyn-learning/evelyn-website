@@ -56,7 +56,7 @@ async function main() {
   const sheet = plan && !homework ? await v2SheetFor(plan as never, fixture.partner) : null;
   const session = {
     studentName: String(fixture.claims.student_name ?? ''), subject: String(fixture.claims.subject), level: String(fixture.claims.level),
-    mode, timeBoxMinutes: fixture.maxMinutes, ...(plan ? { plan } : {}), ...(homework ? { homework: homework.problem } : {}), ...(sheet ? { homeworkSheet: sheet.sheet } : {}),
+    mode, timeBoxMinutes: fixture.maxMinutes, ...(plan ? { plan } : {}), ...(!plan && typeof fixture.claims.topic === 'string' && fixture.claims.topic ? { topic: fixture.claims.topic } : {}), ...(homework ? { homework: homework.problem } : {}), ...(sheet ? { homeworkSheet: sheet.sheet } : {}),
   };
 
   const log: string[] = [];

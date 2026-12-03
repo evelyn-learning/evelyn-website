@@ -33,11 +33,12 @@ const SSE_HEADERS = { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-
 const MAX_STUDENT_CHARS = 8000;
 
 interface TurnBody {
-  session?: { studentName?: unknown; subject?: unknown; level?: unknown; mode?: unknown; languages?: unknown; switchLanguages?: unknown; timeBoxMinutes?: unknown; wrapMinutes?: unknown; stopCeilingMinutes?: unknown; lessonPlanId?: unknown; topic?: unknown; background?: unknown; teacher?: unknown; trial?: unknown; levelCheck?: unknown; pronunciation?: unknown };
+  session?: { studentName?: unknown; subject?: unknown; level?: unknown; mode?: unknown; languages?: unknown; switchLanguages?: unknown; voiceGender?: unknown; timeBoxMinutes?: unknown; wrapMinutes?: unknown; stopCeilingMinutes?: unknown; lessonPlanId?: unknown; topic?: unknown; background?: unknown; teacher?: unknown; trial?: unknown; levelCheck?: unknown; pronunciation?: unknown };
   state?: unknown;
   studentSaid?: unknown;
   silenceSeconds?: unknown;
   resumed?: unknown;
+  reopened?: unknown;
   timeCheck?: unknown;
   languageChangedFrom?: unknown;
   roomVoices?: unknown;
@@ -86,6 +87,7 @@ export async function POST(req: NextRequest) {
     mode: cfg.mode === 'voice' ? 'voice' : 'text',
     ...(languages ? { languages: [...languages] } : {}),
     ...(switchLanguages.length ? { switchLanguages } : {}),
+    ...(cfg.voiceGender === 'female' || cfg.voiceGender === 'male' ? { voiceGender: cfg.voiceGender } : {}),
     ...(typeof cfg.timeBoxMinutes === 'number' && cfg.timeBoxMinutes > 0 ? { timeBoxMinutes: Math.min(180, Math.round(cfg.timeBoxMinutes)) } : {}),
     // The wrap minute counts only inside a box (time-box.ts).
     ...(typeof cfg.timeBoxMinutes === 'number' && typeof cfg.wrapMinutes === 'number' && cfg.wrapMinutes > 0 && cfg.wrapMinutes < cfg.timeBoxMinutes ? { wrapMinutes: Math.round(cfg.wrapMinutes) } : {}),
@@ -116,7 +118,7 @@ export async function POST(req: NextRequest) {
       // A client that has gone (interrupted turn, closed tab) is not an error: stop writing, stop the model.
       const send = (event: Record<string, unknown>) => { if (req.signal.aborted) return; try { controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`)); } catch { /* stream already closed */ } };
       try {
-        const facts = { ...(silenceSeconds ? { silenceSeconds } : {}), ...(body.resumed === true ? { resumed: true } : {}), ...(body.timeCheck === true ? { timeCheck: true } : {}), ...(typeof body.roomVoices === 'number' && body.roomVoices > 0 ? { roomVoices: Math.min(99, Math.round(body.roomVoices)) } : {}), ...(body.afterNote === true ? { afterNote: true } : {}), ...(typeof body.languageChangedFrom === 'string' && lessonLanguageOf(body.languageChangedFrom) ? { languageChangedFrom: lessonLanguageOf(body.languageChangedFrom)!.code } : {}) };
+        const facts = { ...(silenceSeconds ? { silenceSeconds } : {}), ...(body.resumed === true ? { resumed: true } : {}), ...(body.resumed === true && body.reopened === true ? { reopened: true } : {}), ...(body.timeCheck === true ? { timeCheck: true } : {}), ...(typeof body.roomVoices === 'number' && body.roomVoices > 0 ? { roomVoices: Math.min(99, Math.round(body.roomVoices)) } : {}), ...(body.afterNote === true ? { afterNote: true } : {}), ...(typeof body.languageChangedFrom === 'string' && lessonLanguageOf(body.languageChangedFrom) ? { languageChangedFrom: lessonLanguageOf(body.languageChangedFrom)!.code } : {}) };
         const turnInput = {
           session, state, studentSaid, signal: req.signal,
           ...(Object.keys(facts).length ? { facts } : {}),

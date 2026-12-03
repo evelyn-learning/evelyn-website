@@ -31,6 +31,7 @@ BUNDLED_LANGUAGES: Tuple[Language, ...] = (
     {"code": "hi-Latn", "label": "Hinglish", "english": "Hinglish", "firstTopic": "Solving linear equations"},
     {"code": "fr", "label": "Français", "english": "French", "firstTopic": "Les équations du premier degré"},
     {"code": "es", "label": "Español", "english": "Spanish", "firstTopic": "Ecuaciones de primer grado"},
+    {"code": "ru", "label": "Русский", "english": "Russian", "firstTopic": "Линейные уравнения"},
 )
 """The languages as they were when this version was released. :func:`fetch_languages` returns the service's
 current list and falls back to this one when the network fails."""

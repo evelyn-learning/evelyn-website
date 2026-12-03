@@ -2540,8 +2540,27 @@ export function speakTypedMaths(text: string): string {
   return t;
 }
 
+/** Two things in a maths span the voice reads badly as written (Crimsora Algebra 1, portal-bc333a77).
+ *  A three-part chain: "minus 7 less than 3 minus 2x less than or equal to 5" ran together, the middle heard as two
+ *  things. It is said as people say it, the middle held together by the pause after it: "minus 7 is less than
+ *  3 minus 2x, which is less than or equal to 5".
+ *  A number times a number in brackets: "2(3) + 1 = 7" was read "two, three plus one". It is "2 times 3 plus 1". */
+const CHAIN_REL = /\s*(\\leqslant|\\geqslant|\\leq|\\geq|\\le|\\ge|\\lt|\\gt|≤|≥|<|>)(?![a-zA-Z])\s*/;
+const CHAIN_WORDS: Record<string, string> = { '<': 'less than', '\\lt': 'less than', '>': 'greater than', '\\gt': 'greater than', '≤': 'less than or equal to', '\\le': 'less than or equal to', '\\leq': 'less than or equal to', '\\leqslant': 'less than or equal to', '≥': 'greater than or equal to', '\\ge': 'greater than or equal to', '\\geq': 'greater than or equal to', '\\geqslant': 'greater than or equal to' };
+export function speakChainsAndProducts(text: string): string {
+  return text.replace(/\$([^$\n]+)\$/g, (whole, inner: string) => {
+    const body = inner.replace(/(\d)\(\s*([-−]?\d+(?:\.\d+)?)\s*\)/g, '$1 \\times $2');
+    const parts = body.split(CHAIN_REL);
+    // a, rel, b, rel, c: each part with something in it, and no equals sign or text among them.
+    if (parts.length === 5 && parts[0]!.trim() && parts[2]!.trim() && parts[4]!.trim() && !/=|\\text|\\begin/.test(body)) {
+      return `$${parts[0]!.trim()}$ is ${CHAIN_WORDS[parts[1]!]} $${parts[2]!.trim()}$, which is ${CHAIN_WORDS[parts[3]!]} $${parts[4]!.trim()}$`;
+    }
+    return body === inner ? whole : `$${body}$`;
+  });
+}
+
 export function rewriteForTTS(raw: string, opts?: RewriteForTTSOptions): string {
-  let t = raw;
+  let t = speakChainsAndProducts(raw);
   t = speakTypedMaths(t);
   // "No. 51" is "number 51": the voice read "Federalist No. 51" as "Federalist no 51" (AP US Government,
   // portal-ddf273bf). Only before a numeral, and not at the start of a sentence, where "No." is the answer no.

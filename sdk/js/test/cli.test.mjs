@@ -140,7 +140,7 @@ test('token explains missing input and missing keys', async () => {
   assert.match(unknown.stderr, /Unknown command/);
   const notOffered = await cli(['token', '--student', 's', '--language', 'tlh'], { cwd: dir, env: KEYS });
   assert.equal(notOffered.code, 1);
-  assert.match(notOffered.stderr, /--language: "tlh" is not a lesson language\. The codes: en, ja, zh-TW, zh-CN, hi, hi-Latn, fr, es\./);
+  assert.match(notOffered.stderr, /--language: "tlh" is not a lesson language\. The codes: en, ja, zh-TW, zh-CN, hi, hi-Latn, fr, es, ru\./);
   assert.match((await cli(['token', '--student', 's', '--switch', 'hi,xx'], { cwd: dir, env: KEYS })).stderr, /--switch: "xx" is not a lesson language/);
   const misspelt = await cli(['token', '--student', 's', '--langauge', 'zh-TW'], { cwd: dir, env: KEYS });
   assert.equal(misspelt.code, 1);
@@ -175,9 +175,10 @@ test('token --language takes any offered code and --switch sets switch_languages
 test('languages lists the bundled languages when the portal cannot be reached, and the live list when it can', async () => {
   const offline = await cli(['languages'], { cwd: project() });
   assert.equal(offline.code, 0, offline.stderr);
-  assert.deepEqual(offline.stdout.trim().split('\n').map((line) => line.split(/\s+/)[0]), ['en', 'ja', 'zh-TW', 'zh-CN', 'hi', 'hi-Latn', 'fr', 'es']);
+  assert.deepEqual(offline.stdout.trim().split('\n').map((line) => line.split(/\s+/)[0]), ['en', 'ja', 'zh-TW', 'zh-CN', 'hi', 'hi-Latn', 'fr', 'es', 'ru']);
   assert.match(offline.stdout, /^hi-Latn {2}Hinglish$/m);
   assert.match(offline.stdout, /^fr {7}French \(Français\)$/m);
+  assert.match(offline.stdout, /^ru {7}Russian \(Русский\)$/m);
 
   const live = [{ code: 'en', label: 'English', english: 'English', firstTopic: 'Fractions' }, { code: 'pt-BR', label: 'Português', english: 'Portuguese', firstTopic: 'Frações' }];
   const portal = (req, res) => res.writeHead(req.url === '/api/tutor-portal/languages' ? 200 : 404, { 'content-type': 'application/json' }).end(JSON.stringify({ languages: live }));

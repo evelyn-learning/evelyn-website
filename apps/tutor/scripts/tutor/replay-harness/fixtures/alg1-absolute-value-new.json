@@ -1,0 +1,43 @@
+{
+  "name": "alg1-absolute-value-new",
+  "sourceSessions": [
+    "portal-e95b6411 (2026-11-22): the less-than rule was put up and a problem set in the same breath"
+  ],
+  "partner": "crimsora",
+  "claims": {
+    "student_name": "Amisha",
+    "subject": "math",
+    "level": "9-10",
+    "topic": "algebra-1",
+    "target_kind": "freestyle",
+    "max_duration_minutes": 14,
+    "wrap_at_minutes": 12,
+    "input_mode": "voice",
+    "open_scope": false,
+    "features": {
+      "voice_mode": true,
+      "text_mode": true,
+      "homework_upload": false
+    },
+    "metadata": {
+      "source": "lesson-language-check"
+    },
+    "curriculum_module": "evelyn.hs.alg1.absolute-value.v1"
+  },
+  "maxMinutes": 14,
+  "maxStudentTurns": 16,
+  "student": {
+    "who": "A 9th grader. You know compound inequalities (AND bands, OR pairs) and solving equations. Absolute value bars are new to you: you have never solved an equation or an inequality with them.",
+    "voice": "Short spoken answers, numbers as words.",
+    "manner": "You answer what was asked. You get things right once something has been shown to you; on something never shown you guess, and the guess is wrong.",
+    "beats": [
+      {
+        "id": "start",
+        "when": "The tutor greets you or asks if the plan sounds good.",
+        "do": "Say okay.",
+        "once": true
+      }
+    ],
+    "reactions": []
+  }
+}

@@ -45,7 +45,8 @@ import { decideTutorAudioCapture } from '@/lib/tutor/voice/tutor-audio-capture';
 import { inkTurnEndTimeoutMs } from '@/lib/tutor/voice/ink-turn-end';
 import type { RealtimeHandle } from '@/lib/tutor/orchestrator/types';
 import type { WhiteboardCommand } from '@core/knowledge/types';
-import { ROOM_CHECK_TIMEOUT_MS, ROOM_HAND_TURN_MS, ROOM_LOOK_EVERY_MS, ROOM_LOOK_MIN_WORDS, ROOM_NOISY_AFTER, ROOM_VOICES_ON, afterWords, partialIsConfirmed, partialIsJudged, plainlyTheStudent, sameWords, waitsForCheck } from '@/lib/tutor/v2/room-voices';
+import { v2VoiceGender } from '@/lib/tutor/v2/voice-gender';
+import { ROOM_CHECK_TIMEOUT_MS, ROOM_HAND_TURN_MS, ROOM_LOOK_EVERY_MS, ROOM_LOOK_MIN_WORDS, ROOM_NOISY_AFTER, ROOM_VOICES_ON, afterWords, partialIsConfirmed, saidAgain, partialIsJudged, plainlyTheStudent, sameWords, waitsForCheck } from '@/lib/tutor/v2/room-voices';
 import { type V2ComposerStatus, V2Composer, V2_HANDLE_STUBS } from './TutorClientV2';
 import { V2FlagBar, V2_FLAGS_ON, reviewNotesClaim, type V2FlagState } from './V2FlagBar';
 import { useSessionStrings } from '@/lib/tutor/i18n/SessionStringsContext';
@@ -320,6 +321,8 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
       const rt = realtimeRef.current; const turns = turnsRef.current;
       if (!rt || !turns || turns.isEnding()) return;
       if (rt.isSpeechPending() || flagRef.current.active) { armSilence(soonS); return; }
+      // The quick look after a silent reply is not taken while their microphone is off (see `recheck`): the long wait runs.
+      if (soonS === WAITED_RECHECK_S && micMutedRef.current) { armSilence(); return; }
       // A student murmuring through a problem is not silent, even when no words were recognised.
       // In a room with a television the microphone is never quiet: there the wait is counted from the tutor's last words alone.
       if (roomHitsRef.current < ROOM_NOISY_AFTER && Date.now() - lastSoundAtRef.current < Math.min(QUIET_MIC_MS, wait * 500)) { armSilence(soonS, soonS ? 1 : undefined); return; }
@@ -349,6 +352,7 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
 
   const turns = useV2Turns({
     ...props,
+    voiceGender: v2VoiceGender(props.cartesiaVoiceId),
     mode: 'voice',
     pronunciation: pronunciationOn,
     pronunciationHeard: () => pronRef.current?.take(PRONUNCIATION_NOTE_WAIT_MS) ?? Promise.resolve(null),
@@ -465,7 +469,10 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
         if (silentReply && !realtimeRef.current?.isSpeechPending()) showState('listening');
         // One early recheck, and only when the silence answered the student's own words: a silent answer
         // to a silence check-in goes back to the ordinary schedule (it looped every 12 s, embed-1794339843244).
-        const recheck = silentReply && lastTurnWasStudentRef.current && !asksToWait(lastStudentSaidRef.current);
+        // A student who has switched their microphone off has gone quiet on purpose, to work: nothing more is coming
+        // for the tutor to take as the end of their sentence. "Okay. Let's see the problem. I will now", the microphone
+        // off, and three seconds later the tutor began the problem for her (Crimsora Algebra 1, portal-bc333a77).
+        const recheck = silentReply && lastTurnWasStudentRef.current && !asksToWait(lastStudentSaidRef.current) && !micMutedRef.current;
         // A reply that asked the student nothing leaves them not knowing whose move it is (the tutor made a
         // statement and waited 44 s, embed-1794355900794). It learns of the silence early, once, and can go on.
         const said = turnSentencesRef.current;
@@ -716,6 +723,11 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
     if (early === 'student' || !waitsForCheck({ text: rest, typed: opts?.typed, speaking, suspect: roomHitsRef.current > 0 })) { takeFloor(withThen(rest), opts); return; }
     // Words picked up while the tutor is talking, or in a room where other voices have been heard: only the part
     // said to the tutor takes the floor (room-voices.ts). The tutor stays paused while that is asked.
+    // Said again after being left out: the student, asking again (room-voices.ts saidAgain). Not asked about.
+    if (!opts?.typed && saidAgain(rest, roomEarlierRef.current) && !(speaking && isOwnVoice(rest, spokenRef.current))) {
+      p.current.onDebugEvent?.('v2_room_said_again', `left out before and said again: taken as the student: ${rest.slice(0, 300)}`);
+      roomEarlierRef.current = []; takeFloor(withThen(rest), opts); return;
+    }
     void studentWords(rest).then((found) => {
       const words = found && !(speaking && isOwnVoice(found, spokenRef.current)) ? found : null;
       if (flagRef.current.active) { flagRef.current.words.push(withThen(words ?? rest)); return; }

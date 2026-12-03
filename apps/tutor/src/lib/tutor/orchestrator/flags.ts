@@ -2646,3 +2646,11 @@ export const TUTOR_V2_WELL_WITH_CARD = process.env.NEXT_PUBLIC_TUTOR_V2_WELL_WIT
  *  card with one fix: as before (every target phrase; missed on a correction of the same phrase). Task 8l fix round 1 (review I1, the
  *  controller's ruling; mic test 14, embed-1795467413823 T36). Default ON; NEXT_PUBLIC_TUTOR_V2_RETEST_SEVERAL_FIXES=off ⇒ as before. */
 export const TUTOR_V2_RETEST_SEVERAL_FIXES = process.env.NEXT_PUBLIC_TUTOR_V2_RETEST_SEVERAL_FIXES !== 'off';
+
+/** Teach-before-test ledger (2026-12-02, Praveen's local lessons portal-4d6d6f41 and portal-b854b3d7): each turn's facts say how many
+ *  illustrations the page in work holds while no problem has been set on it, and what comes before a first problem. The standing
+ *  rule alone gave one illustration and then "try the next one yourself". Off: NEXT_PUBLIC_TUTOR_V2_TEACH_LEDGER=off. */
+export const TUTOR_V2_TEACH_LEDGER = process.env.NEXT_PUBLIC_TUTOR_V2_TEACH_LEDGER !== 'off';
+/** No runtime check-in ("Is that clear, or shall I go over it again?") after a reply that put up a problem card: the card is the
+ *  ask (portal-b854b3d7, the word problem). Off: NEXT_PUBLIC_TUTOR_V2_NO_CHECKIN_AFTER_PROBLEM=off. */
+export const TUTOR_V2_NO_CHECKIN_AFTER_PROBLEM = process.env.NEXT_PUBLIC_TUTOR_V2_NO_CHECKIN_AFTER_PROBLEM !== 'off';

@@ -26,7 +26,7 @@ export function heardNeedsConversion(languages: readonly string[] | null | undef
 
 /** How the numbers they say are written as digits, by the lesson's language: Chinese and Japanese numerals
  *  (voice/heard-numerals.ts); 2026-11-24: Hindi, French and Spanish number words, and English ones said in those
- *  lessons (voice/heard-number-words.ts). None for an English lesson. */
+ *  lessons (voice/heard-number-words.ts); 2026-11-25: Russian ones. None for an English lesson. */
 export function heardDigits(languages: readonly string[] | null | undefined): HeardConverter {
   const b = taughtIn(languages)?.base;
   if (b === 'zh' || b === 'ja') return heardNumerals;

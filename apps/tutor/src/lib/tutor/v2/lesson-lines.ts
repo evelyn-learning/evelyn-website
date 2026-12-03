@@ -108,6 +108,18 @@ const LINES: Readonly<Record<string, V2LessonLines>> = {
     unreachable: 'No pude comunicarme con el tutor en este momento. Envía tu mensaje otra vez, por favor.',
     nextStep: '¿Cuál crees que es el siguiente paso?',
   },
+  // Russian (2026-11-25): «ты». Nothing that takes the student's gender (no past-tense verb about them: «молодец»
+  // praises a boy and a girl alike).
+  ru: {
+    checkIns: ['Пока всё понятно?', 'Успеваешь за мной?', 'Это понятно, или объяснить ещё раз?', 'Всё ясно?'],
+    goOn: 'Идём дальше?',
+    goOnOrQuestion: 'Идём дальше, или сначала есть вопросы?',
+    timeUp: (first) => (first ? `${first}, на сегодня наше время вышло. Ты молодец! До встречи.` : 'На сегодня наше время вышло. Ты молодец! До встречи.'),
+    lookAtBoard: 'Посмотри на задание на доске и скажи, что ты думаешь.',
+    correction: (fix) => `Небольшая поправка: ${fix}`,
+    unreachable: 'Сейчас не получилось связаться с репетитором. Отправь, пожалуйста, сообщение ещё раз.',
+    nextStep: 'Как ты думаешь, какой следующий шаг?',
+  },
 };
 
 /** The engine's lines for a lesson taught in another language; null for an English lesson (the caller's own

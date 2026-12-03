@@ -28,6 +28,8 @@ export const DEMO_LANGUAGES: readonly DemoLanguage[] = [
   { code: 'hi-Latn', label: 'Hinglish', english: 'Hinglish', firstTopic: 'Solving linear equations' },
   { code: 'fr', label: 'Français', english: 'French', firstTopic: 'Les équations du premier degré' },
   { code: 'es', label: 'Español', english: 'Spanish', firstTopic: 'Ecuaciones de primer grado' },
+  // 2026-11-25.
+  { code: 'ru', label: 'Русский', english: 'Russian', firstTopic: 'Линейные уравнения' },
 ];
 
 /** What a demo's session config adds for a picked language: nothing for English (the session every demo was

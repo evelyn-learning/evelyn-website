@@ -97,6 +97,7 @@ const WHO = `STUDENT: one person speaking to the tutor, about anything at all.
 - The recogniser mishears. Speech that picks up the tutor's own words or numbers, even turned into soundalikes that make no sense as written, is the student answering.
 - Anything a person says to whoever they are talking with: a request (stop, wait, repeat, slower, something else), a remark about themselves or what is happening around them ("I need a minute", "my dog just got sick", "the TV is on"), small talk or a question on another subject ("do you know who won last night?"), saying they are distracted, tired or done.
 - Speech in any language.
+- The same thing said again. A person who was not answered says it again, in the same words, other words or another language; a broadcast moves on and does not. Speech that repeats what the microphone picked up a moment ago is the student, even when that earlier stretch was read as another voice.
 Being off the lesson's topic never makes speech BACKGROUND by itself: students change the subject, and the tutor must hear them when they do. A short question put straight to a listener ("do you…", "can you…", "have you…", "what do you think…") is the student whatever it is about, sport and the news included: a broadcast reports, it does not stop to ask the listener.
 
 BACKGROUND: speech that is not a person talking to their tutor.
@@ -131,7 +132,7 @@ export function roomCheckMessage(i: { tutorSaid: string; heard: string; earlier?
   const earlier = (i.earlier ?? []).filter(Boolean).slice(-2);
   return [
     `The tutor has just been saying:\n${i.tutorSaid.trim().slice(-700) || '(nothing yet)'}`,
-    ...(earlier.length ? [`Earlier in this session the microphone picked up these, which were not the student:\n${earlier.map((x) => `- ${x.slice(0, 160)}`).join('\n')}`] : []),
+    ...(earlier.length ? [`Earlier in this session the microphone picked up these, which were read as another voice and got no answer from the tutor:\n${earlier.map((x) => `- ${x.slice(0, 160)}`).join('\n')}`] : []),
     `The microphone picked up:\n${i.heard.trim().slice(0, 600)}`,
   ].join('\n\n');
 }
@@ -143,6 +144,19 @@ const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' 
 export function afterWords(text: string, n: number): string {
   return n > 0 ? text.trim().split(/\s+/).slice(n).join(' ') : text.trim();
 }
+/** A stretch that says again what was left out as another voice. A person the tutor did not answer repeats
+ *  themselves; a television does not. Once "English में बताओ" had been read as another voice it was shown to the
+ *  judge as one, and the same request was left out again, and a third time: 33 seconds without a reply, then 32
+ *  more over "you are boring" said three times (Crimsora, portal-6fa4fac3). Counted in pairs of neighbouring
+ *  words, since two stretches of any speech share its small words by chance: the same words outright (two or
+ *  more), or three pairs in common that make up half of the shorter stretch. */
+export function saidAgain(heard: string, leftOut: readonly string[]): boolean {
+  const pairs = (x: string) => { const t = norm(x); return { n: t.length, set: new Set(t.slice(0, -1).map((w, i) => `${w} ${t[i + 1]}`)), text: t.join(' ') }; };
+  const mine = pairs(heard);
+  if (mine.n < 2) return false;
+  return leftOut.some((x) => { const theirs = pairs(x); if (theirs.text === mine.text) return true; const both = [...mine.set].filter((w) => theirs.set.has(w)).length; return both >= 3 && both / Math.min(mine.set.size, theirs.set.size) >= 0.5; });
+}
+
 export const sameWords = (a: string, b: string) => norm(a).join(' ') === norm(b).join(' ');
 
 /** What the extraction returned, as the student's words. Null: none of the run was the student's.

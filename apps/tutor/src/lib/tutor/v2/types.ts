@@ -29,6 +29,9 @@ export interface V2Session {
   /** The languages this lesson may change to when the student asks (language-switch.ts): codes of the
    *  lesson-language table, never the current one. Absent or empty: it cannot change. */
   switchLanguages?: string[];
+  /** Whether the voice the student hears is a woman's or a man's (voice-gender.ts): a lesson in a language that
+   *  marks the speaker's gender is told which forms the tutor uses of itself. Absent: not known. */
+  voiceGender?: 'female' | 'male';
   /** Minutes the session is meant to last, when there is a box. */
   timeBoxMinutes?: number;
   /** The minute the host's wrap starts, two before the box (partner-pool.ts `poolTimeBox`, the embed page's

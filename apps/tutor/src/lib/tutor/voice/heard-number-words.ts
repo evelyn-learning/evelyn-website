@@ -1,5 +1,5 @@
 /**
- * Numbers a learner SAYS in Hindi, French, Spanish or English words, written as digits.
+ * Numbers a learner SAYS in Hindi, French, Spanish, Russian or English words, written as digits.
  *
  * 2026-11-24, with the Hindi, Hinglish, French and Spanish lessons. The recogniser writes a spoken number as a
  * word as often as a digit ("x बराबर चार", "ça fait douze", "la respuesta es treinta y dos", "answer four है"), and
@@ -13,10 +13,15 @@
  * another number, or as the whole of a short reply. "मुझे hint दो", "एक मिनट", "c'est un problème", "es una
  * ecuación", "this one" stay as they are.
  *
+ * 2026-11-25, Russian: the recogniser writes a spoken number as a word ("два икс плюс три равно одиннадцать"). A
+ * number is said in the case its sentence asks for ("икс равен четырём", "больше пяти"), so the forms a learner
+ * says after "равен", "больше" and "из" are listed beside the plain one. один is a number and "a / one" ("один
+ * вопрос", "одну минуту").
+ *
  * One table per language; nothing here names a subject. Pure. Client-safe.
  */
 
-export type NumberWordLanguage = 'hi' | 'fr' | 'es' | 'en';
+export type NumberWordLanguage = 'hi' | 'fr' | 'es' | 'ru' | 'en';
 
 /** A word as the tables key it: lower case, Latin accents and the Devanagari nukta dropped, ँ read as ं
  *  (पाँच / पांच, हज़ार / हजार, dieciséis / dieciseis). */
@@ -106,6 +111,24 @@ const TABLES: Readonly<Record<NumberWordLanguage, NumberWords>> = {
     close: setOf('creo no'),
     small: setOf('sí eh pues es son la creo que pienso da me sale dio entonces ok no sería tal vez quizás mmm'),
     notVariable: new Set(['a', 'y', 'e', 'o', 'u']),
+  },
+  ru: {
+    // ё and е are one letter to the key (трём / трем), as the recogniser writes either.
+    value: valueMap('ноль|нуль|нулю|нуля один|одна|одно|одну|одного|одной|одному два|две|двум|двух три|трём|трёх четыре|четырём|четырёх пять|пяти шесть|шести семь|семи восемь|восьми девять|девяти десять|десяти '
+      + 'одиннадцать|одиннадцати двенадцать|двенадцати тринадцать|тринадцати четырнадцать|четырнадцати пятнадцать|пятнадцати шестнадцать|шестнадцати семнадцать|семнадцати восемнадцать|восемнадцати девятнадцать|девятнадцати двадцать|двадцати', {
+      'тридцать|тридцати': 30, 'сорок': 40, 'пятьдесят|пятидесяти': 50, 'шестьдесят|шестидесяти': 60, 'семьдесят|семидесяти': 70, 'восемьдесят|восьмидесяти': 80, 'девяносто|девяноста': 90, 'сто|ста': 100,
+      'двести': 200, 'триста': 300, 'четыреста': 400, 'пятьсот': 500, 'шестьсот': 600, 'семьсот': 700, 'восемьсот': 800, 'девятьсот': 900, 'тысяча|тысячи|тысяч': 1000, 'полтора|полторы': 1.5,
+    }),
+    weak: setOf('один одна одно одну одного одной одному'),
+    point: setOf('запятая точка'),
+    before: setOf('равно равен равна равняется будет получается получится получилось получил получила выходит плюс минус это ответ наверное'),
+    beforePair: new Set(['умножить на', 'разделить на', 'делить на', 'поделить на', 'может быть'].map((p) => p.split(' ').map(norm).join(' '))),
+    after: setOf('плюс минус умножить разделить делить поделить равно равен'),
+    unit: setOf('процент процента процентов градус градуса градусов целая целых вторая вторых третья третьих четвёртая четвёртых пятая пятых шестая шестых седьмая седьмых восьмая восьмых девятая девятых десятая десятых сотая сотых'),
+    lead: new Set(),
+    close: setOf('наверное кажется вроде'),
+    small: setOf('да ну а э эм хм так значит тогда это ответ будет получается получится получилось выходит наверное кажется вроде думаю я мне что нет может быть'),
+    notVariable: new Set(),
   },
   en: {
     value: valueMap('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen', { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100, thousand: 1000 }),
@@ -325,5 +348,5 @@ export function heardNumberWords(text: string, langs: readonly NumberWordLanguag
 /** The number-word languages of a lesson taught in `base` (voice/lesson-language.ts): its own and English. None for
  *  an English lesson (the recogniser writes English numbers as digits already) and for a language with no table. */
 export function numberWordLanguages(base: string | null | undefined): NumberWordLanguage[] {
-  return base === 'hi' || base === 'fr' || base === 'es' ? [base, 'en'] : [];
+  return base === 'hi' || base === 'fr' || base === 'es' || base === 'ru' ? [base, 'en'] : [];
 }

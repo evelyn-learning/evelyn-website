@@ -10,6 +10,7 @@ export interface V2ClientSession {
   subject: string;
   level: string;
   mode: 'text' | 'voice';
+  voiceGender?: 'female' | 'male';
   /** The session's teaching languages, the lesson's own first (types.ts V2Session). */
   languages?: string[];
   timeBoxMinutes?: number;
@@ -52,6 +53,7 @@ export interface V2TurnRequest {
   studentSaid: string | null;
   silenceSeconds?: number;
   resumed?: boolean;
+  reopened?: boolean;
   timeCheck?: boolean;
   /** The lesson's language was changed after the last reply (v2/language-switch.ts): the code it was in. */
   languageChangedFrom?: string;
@@ -76,7 +78,7 @@ export async function streamV2Turn(req: V2TurnRequest): Promise<V2TurnDone> {
   const res = await doFetch('/api/tutor/brain-v2/turn', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(req.embedToken ? { 'x-embed-token': req.embedToken } : {}) },
-    body: JSON.stringify({ session: req.session, state: req.state, studentSaid: req.studentSaid, ...(req.silenceSeconds ? { silenceSeconds: req.silenceSeconds } : {}), ...(req.resumed ? { resumed: true } : {}), ...(req.timeCheck ? { timeCheck: true } : {}), ...(req.roomVoices ? { roomVoices: req.roomVoices } : {}), ...(req.afterNote ? { afterNote: true } : {}), ...(req.languageChangedFrom ? { languageChangedFrom: req.languageChangedFrom } : {}) }),
+    body: JSON.stringify({ session: req.session, state: req.state, studentSaid: req.studentSaid, ...(req.silenceSeconds ? { silenceSeconds: req.silenceSeconds } : {}), ...(req.resumed ? { resumed: true } : {}), ...(req.reopened ? { reopened: true } : {}), ...(req.timeCheck ? { timeCheck: true } : {}), ...(req.roomVoices ? { roomVoices: req.roomVoices } : {}), ...(req.afterNote ? { afterNote: true } : {}), ...(req.languageChangedFrom ? { languageChangedFrom: req.languageChangedFrom } : {}) }),
     signal: req.signal,
   });
   if (!res.ok || !res.body) {

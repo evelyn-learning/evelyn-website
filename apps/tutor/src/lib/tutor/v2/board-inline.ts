@@ -28,6 +28,9 @@ export interface InlineBlock { kind: InlineKind; attrs: Record<string, string>; 
 /** `opening`: a block has begun and its content is still arriving (the client holds the sentence before it). */
 export type InlinePart = { text: string } | { block: InlineBlock } | { opening: true };
 
+/** A point's label that names nothing ("point 1", "known point", "A"-less filler): the point shows its coordinates instead
+ *  ("should it not say (0, 6) and (3, 0)?", Praveen, portal-b854b3d7, twice). */
+const NO_NAME = /^(?:(?:the |a )?(?:first |second |third |other |known |given |new )?point(?: \d+| [a-z])?|p\d)$/i;
 const OPEN = '<board';
 const CLOSE = '</board>';
 const BLOCK_RE = /<board\s+(equation|note|problem|table|timeline|compare|steps|quote|forces|numberline|graph|cycle|web|map|chart|ranks|code|sketch|figure|page|sentence)((?:\s+[a-z_]+="[^"]*")*)\s*>([\s\S]*?)<\/board>/g;
@@ -289,13 +292,29 @@ export function inlineToolCall(b: InlineBlock): { name: string; args: Record<str
     const values = rows.map((c) => num(c[0]));
     // A short line (a 0-to-1 scale) is drawn as it is; a longer one gets room either side, as before.
     const span = Math.max(0, ...values) - Math.min(0, ...values);
-    const pad = span <= 2 ? 0 : 4;
-    const lo = b.attrs.min !== undefined ? num(b.attrs.min) : Math.floor(Math.min(0, ...values) - pad);
-    const hiRaw = b.attrs.max !== undefined ? num(b.attrs.max) : Math.ceil(Math.max(0, ...values) + pad);
-    const hi = hiRaw > lo ? hiRaw : lo + 1;
-    // Ticks fall on the fractions used (halves, quarters, ...) when they fit; whole numbers otherwise.
+    // The short line is a scale between its own ends (0, a half, 1). One whole number alone is not that: "7 from
+    // −2" was asked over a line from −2 to 0 in quarter steps (Praveen's local test, portal-4d6d6f41).
+    const scale = span <= 2 && (values.length >= 2 || values.some((v) => !Number.isInteger(v)));
+    const pad = scale ? 0 : 4;
+    // Values a long way from zero are drawn where they are: bottles at 492, 500 and 508 stood at the far end of a
+    // line from -4 to 512, a poll's 43 and 49 on one from -4 to 53 (Crimsora, portal-e95b6411, portal-6fa4fac3).
+    // Zero stays on the line when the values are near it, or lie either side of it.
+    const least = values.length ? Math.min(...values) : 0; const most = values.length ? Math.max(...values) : 0;
+    const spread = most - least;
+    const far = values.length > 0 && (least > 0 || most < 0) && Math.min(Math.abs(least), Math.abs(most)) > 2 * Math.max(spread, 10);
+    const room = Math.max(4, Math.ceil(spread / 2));
+    const autoLo = far ? Math.floor(least - room) : Math.floor(Math.min(0, ...values) - pad);
+    const autoHi = far ? Math.ceil(most + room) : Math.ceil(Math.max(0, ...values) + pad);
+    // Ticks fall on the fractions used (halves, quarters, ...) when they fit; whole numbers otherwise, and on a
+    // rounder step when whole numbers would be too many to read (13 and 65: seventy-three ticks).
     const den = Math.max(1, ...rows.map((c) => denominator(c[0])));
-    const step = den > 1 && (hi - lo) * den <= 16 ? 1 / den : (hi - lo) <= 2 ? 0.25 : 1;
+    const wide = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find((x) => (autoHi - autoLo) / x <= 24) ?? 1000;
+    const snap = b.attrs.min === undefined && b.attrs.max === undefined && wide > 1;
+    const lo = b.attrs.min !== undefined ? num(b.attrs.min) : snap ? Math.floor(autoLo / wide) * wide : autoLo;
+    const hiRaw = b.attrs.max !== undefined ? num(b.attrs.max) : snap ? Math.ceil(autoHi / wide) * wide : autoHi;
+    const hi = hiRaw > lo ? hiRaw : lo + 1;
+    const coarse = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find((x) => (hi - lo) / x <= 24) ?? 1000;
+    const step = den > 1 && (hi - lo) * den <= 16 ? 1 / den : scale && (hi - lo) <= 2 ? 0.25 : coarse;
     const open = (c: string[]) => /open|hollow|not included|[<>](?!=)/i.test(c[1] ?? '') && !/closed|filled|included\b(?<!not included)/i.test(c[1] ?? '');
     return { name: 'show_number_line', args: {
       ...(b.attrs.title ? { title: b.attrs.title } : {}), min: lo, max: hi, step,
@@ -340,7 +359,7 @@ export function inlineToolCall(b: InlineBlock): { name: string; args: Record<str
         const legend = !label && several && bare ? `$${/=/.test(bare) ? bare : `y = ${bare}`}$` : '';
         return { expr: bare, ...(label ? { label } : {}), ...(legend ? { legend } : {}), ...(/dash|dotted/i.test(how) || /asymptote/i.test(`${label ?? ''} ${how}`) ? { lineStyle: 'dashed', color: '#64748b' } : {}), ...(domain && domain[0] < domain[1] ? { domain } : {}) };
       }).filter((f) => f.expr),
-      ...(lines.some((l) => POINT_RE.test(l)) ? { points: lines.filter((l) => POINT_RE.test(l)).map((l) => { const m = l.replace(/−/g, '-').match(POINT_RE)!; const label = cells(l)[1]; return { x: Number(m[1]), y: Number(m[2]), ...(label ? { label } : {}), ...(/open|hollow/i.test(m[3] ?? '') || (!m[3] && OPEN_POINT.test(label ?? '')) ? { open: true } : {}) }; }) } : {}),
+      ...(lines.some((l) => POINT_RE.test(l)) ? { points: lines.filter((l) => POINT_RE.test(l)).map((l) => { const m = l.replace(/−/g, '-').match(POINT_RE)!; const named = cells(l)[1]; const label = named && !NO_NAME.test(named) ? named : `(${m[1]}, ${m[2]})`; return { x: Number(m[1]), y: Number(m[2]), label, ...(/open|hollow/i.test(m[3] ?? '') || (!m[3] && OPEN_POINT.test(label ?? '')) ? { open: true } : {}) }; }) } : {}),
     } };
   }
   if (b.kind === 'quote') return { name: 'show_passage', args: { text: b.body, ...(b.attrs.source ? { source: b.attrs.source } : {}), ...(b.attrs.title ? { title: b.attrs.title } : {}) } };

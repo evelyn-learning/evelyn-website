@@ -276,7 +276,7 @@ function runCurated(): void {
   // ── 5. Equations & inequalities ──────────────────────────────────
   tts('Solve $2x + 5 = 11$ for $x$.', 'Solve 2x plus 5 equals 11 for x.', 'linear-eq');
   tts('We need $x \\le 5$ and $x \\ne 2$ both.', 'We need x less than or equal to 5 and x not equal to 2 both.', 'short-ineq-commands');
-  tts('So $-3 < x \\leq 5$ overall.', 'So minus 3 less than x less than or equal to 5 overall.', 'compound-ineq');
+  tts('So $-3 < x \\leq 5$ overall.', 'So minus 3 is less than x, which is less than or equal to 5 overall.', 'compound-ineq');
   tts('Thus $x > 0$ strictly.', 'Thus x greater than 0 strictly.', 'gt-in-span');
 
   // ── 6. Absolute value ────────────────────────────────────────────
