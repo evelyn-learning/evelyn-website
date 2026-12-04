@@ -277,6 +277,8 @@ export interface TutorSessionProps {
   toolsLow?: boolean;
   /** Embed UI option (demo-polish 2026-10-29): render the board tool cluster at all. */
   toolCluster?: boolean;
+  /** Embed UI option: the tool cluster starts folded to its wrench and folds again after use. */
+  toolsCollapsed?: boolean;
 
   /** Share the parent's RealtimeHandle ref instead of an internal one. The
    *  standalone /tutor page needs this: its auto-start injection, end-session
@@ -342,7 +344,7 @@ export default function TutorSession(props: TutorSessionProps) {
     onPracticeStatsChange,
     humorControl = true, voiceMuteControl = false, paceChip = true, mobileFinish,
     standby = false, videoHost, getLessonNow, onStudentWake, onResumeLesson, getOpeningNote, videoControl,
-    sessionTimer = true, endControlVisible = true, toolsLow = false, toolCluster = false,
+    sessionTimer = true, endControlVisible = true, toolsLow = false, toolCluster = false, toolsCollapsed = false,
   } = props;
   // The chrome wording of this session's language. TutorSession renders the provider, so it asks the table itself.
   const S = sessionStrings(tutorLanguages);
@@ -2377,6 +2379,7 @@ export default function TutorSession(props: TutorSessionProps) {
         controls={controlsEl}
         toolsLow={toolsLow}
         toolCluster={toolCluster}
+        toolsCollapsed={toolsCollapsed}
         headerClock={!sessionTimer ? undefined : (
           <HeaderClock
             startedAtMs={voiceStartedAtMs}

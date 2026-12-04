@@ -73,7 +73,9 @@ export function legacyTextColumnGeometry({ hasRail }: { hasRail: boolean }): { t
  *  nothing persisted) — the open strip overlays the transcript. Legacy text
  *  mode (rail flag 'off'): open at md+ (its own slot), collapsed on phones
  *  where the open row would cover the board card's top strip. */
-export function toolsRowDefaultOpen({ sessionMode, isMdUp, textToolRail }: { sessionMode: string; isMdUp: boolean; textToolRail: boolean }): boolean {
+export function toolsRowDefaultOpen({ sessionMode, isMdUp, textToolRail, collapsed = false }: { sessionMode: string; isMdUp: boolean; textToolRail: boolean; collapsed?: boolean }): boolean {
+  // Embed option `toolsCollapsed`: the host asked for the wrench alone, in every mode and width.
+  if (collapsed) return false;
   if (sessionMode === 'voice') return true;
   return sessionMode === 'text' && !textToolRail && isMdUp;
 }

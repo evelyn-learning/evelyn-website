@@ -109,7 +109,7 @@ import { useDrawOn, drawOnEnabled } from './useDrawOn';
 import { strokeOutline, tickSpine, highlightBand } from '@/lib/tutor/whiteboard/hand-stroke';
 import { InkNotesOverlay, AMBER } from './InkNotesOverlay';
 import { inkNotesEnabled, linksEnabled } from '../../hooks/toolDefinitions';
-import { shouldFollowNewRender, trailingNavSuppressesFollow, pageTargetedCardHoldsView, isPageTargetedSentence } from '@/lib/tutor/whiteboard/view-follow';
+import { shouldFollowNewRender, trailingNavSuppressesFollow, pageTargetedCardHoldsView, isPageTargetedSentence, revealScrollTop, revealRoomPx } from '@/lib/tutor/whiteboard/view-follow';
 import { INK_NOTE_DRAG, TUTOR_V2_NOTE_ITEM_LINES, TUTOR_V2_QUESTION_NOT_NOTE, TUTOR_V2_SUMMARY_GROUPS } from '@/lib/tutor/orchestrator/flags';
 import { stripLatexForTitle } from '@/lib/tutor/whiteboard/board-title';
 
@@ -406,6 +406,22 @@ function glideTo(container: HTMLElement, top: number): void {
   glides.set(container, requestAnimationFrame(step));
 }
 
+// A new item is revealed ABOVE whatever floats over the pane's bottom (the
+// voice dock, marked `data-wb-bottom-cover` in SessionStage), not behind it.
+// Measured, not assumed: in text mode the pane ends above the composer and
+// the overlap is 0. Kill switch: NEXT_PUBLIC_TUTOR_WB_REVEAL_CLEAR_DOCK=off.
+export const WB_REVEAL_CLEAR_DOCK = process.env.NEXT_PUBLIC_TUTOR_WB_REVEAL_CLEAR_DOCK !== 'off';
+function bottomCoverPx(container: HTMLElement): number {
+  if (!WB_REVEAL_CLEAR_DOCK || typeof document === 'undefined') return 0;
+  const c = container.getBoundingClientRect();
+  let cover = 0;
+  document.querySelectorAll<HTMLElement>('[data-wb-bottom-cover]').forEach((n) => {
+    const r = n.getBoundingClientRect();
+    if (r.height > 0 && r.top < c.bottom && r.bottom > c.top && r.left < c.right && r.right > c.left) cover = Math.max(cover, c.bottom - r.top);
+  });
+  return Math.max(0, cover);
+}
+
 export function scrollElementIntoContainer(
   container: HTMLElement,
   el: HTMLElement,
@@ -441,12 +457,10 @@ export function scrollElementIntoContainer(
   if (block === 'reveal' && WB_SOFT_MOTION) {
     // Move only as far as needed. An item that fits is brought wholly into view with a little room under
     // it; one taller than the pane is shown from its top (its heading must not be cut off).
-    const room = 28;
-    const fits = el.offsetHeight + scrollMt + pinCover + room <= container.clientHeight;
-    const topAligned = top - scrollMt - pinCover;
-    const bottomAligned = top + el.offsetHeight + room - container.clientHeight;
-    const now = container.scrollTop;
-    const target = !fits ? topAligned : now > topAligned ? topAligned : now < bottomAligned ? bottomAligned : now;
+    const target = revealScrollTop({
+      top, height: el.offsetHeight, scrollMt, pinCover,
+      clientHeight: container.clientHeight, scrollTop: container.scrollTop, bottomCover: bottomCoverPx(container),
+    });
     glideTo(container, Math.max(0, Math.min(target, maxScrollTop)));
     return;
   }
@@ -1043,6 +1057,8 @@ export function WhiteboardCanvas({
   // Auto-scroll to the latest item when a new command is added to the current page
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const prevCommandCountRef = useRef(commands.length);
+  const revealWatchRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => { revealWatchRef.current?.(); }, []);
   useEffect(() => {
     if (commands.length <= prevCommandCountRef.current) {
       prevCommandCountRef.current = commands.length;
@@ -1082,6 +1098,33 @@ export function WhiteboardCanvas({
       if (id) { newestId = id; break; }
     }
 
+    // A figure, a picture or text written in after the item was placed makes
+    // it taller AFTER the reveal measured it, and the added part hangs below
+    // the view. For a few seconds the item is revealed again as it grows.
+    // The student's own scroll, tap or key ends the watch at once (the board
+    // is theirs), and so does the next new item.
+    revealWatchRef.current?.();
+    revealWatchRef.current = null;
+    const watchGrowth = (container: HTMLElement, el: HTMLElement) => {
+      if (!WB_REVEAL_CLEAR_DOCK || typeof ResizeObserver !== 'function') return;
+      let h = el.offsetHeight;
+      const ro = new ResizeObserver(() => {
+        const now = el.offsetHeight;
+        if (now > h + 4) scrollElementIntoContainer(container, el, 'reveal');
+        h = now;
+      });
+      const stop = () => {
+        ro.disconnect();
+        clearTimeout(timer);
+        for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const) container.removeEventListener(ev, stop);
+        if (revealWatchRef.current === stop) revealWatchRef.current = null;
+      };
+      const timer = setTimeout(stop, 6000);
+      for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const) container.addEventListener(ev, stop, { passive: true });
+      ro.observe(el);
+      revealWatchRef.current = stop;
+    };
+
     const scrollToNewest = () => {
       const container = scrollContainerRef.current;
       if (!container) return;
@@ -1101,11 +1144,11 @@ export function WhiteboardCanvas({
           const box = container.getBoundingClientRect();
           const top = el.getBoundingClientRect().top - box.top + container.scrollTop;
           const bottom = pushed.getBoundingClientRect().bottom - box.top + container.scrollTop;
-          const want = Math.min(top - 12, Math.max(container.scrollTop, bottom + 16 - container.clientHeight));
+          const want = Math.min(top - 12, Math.max(container.scrollTop, bottom + (WB_REVEAL_CLEAR_DOCK ? revealRoomPx(bottomCoverPx(container)) : 16) - container.clientHeight));
           container.scrollTo({ top: Math.max(0, want), behavior: 'smooth' });
           return;
         }
-        if (el) { scrollElementIntoContainer(container, el, 'reveal'); return; }
+        if (el) { scrollElementIntoContainer(container, el, 'reveal'); watchGrowth(container, el); return; }
       }
       // Fallback (render carried no id): newest item by position, else bottom.
       const refs = itemRefsRef.current.filter(Boolean) as HTMLElement[];

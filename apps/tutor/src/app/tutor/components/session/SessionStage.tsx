@@ -97,6 +97,9 @@ export interface SessionStageProps {
    *  replaces it; GAC / GameClass partner rows keep it. Ignored (cluster
    *  always shown) when NEXT_PUBLIC_TUTOR_HEADER_FULLSCREEN=off. */
   toolCluster?: boolean;
+  /** Embed option `toolsCollapsed`: the cluster starts folded to its wrench
+   *  and folds again after a tool is chosen or a tap elsewhere. */
+  toolsCollapsed?: boolean;
   /** Demo-polish (2026-10-29): receives the stage's fullscreen machinery
    *  (native API or iframe expand) so the header can draw a Full screen
    *  button; called again whenever availability / active state changes. */
@@ -278,7 +281,7 @@ const TITLE_REVEAL_MS = 4000;
 export default function SessionStage(props: SessionStageProps) {
   const {
     sessionMode = 'voice',
-    lessonTitle, subtitle, headerBrand, hasPlan, isFreePractice, objective, startCard, beats, agendaRail, agendaRailVertical, controls, adaptiveMenu, headerClock, toolsLow = false, toolCluster = false, onFullscreenApi, endControl, questionPin, questionPinKey, hiccupPin, actionPin,
+    lessonTitle, subtitle, headerBrand, hasPlan, isFreePractice, objective, startCard, beats, agendaRail, agendaRailVertical, controls, adaptiveMenu, headerClock, toolsLow = false, toolCluster = false, toolsCollapsed = false, onFullscreenApi, endControl, questionPin, questionPinKey, hiccupPin, actionPin,
     voiceState, thinkingCueText = null, warmupOverlay = false, micLevelRef, listeningHint, started = false, liveCaption, boardEmpty, board, boardPages, hideQuickStarts, voiceInput, transcript, transcriptCount = 0,
     quickActions, onStudentInput, onControlMessage,
     mockAgenda, mockAgendaRemaining, mockDrawer, mockCorrectDrawer, onPickAgendaItem, agendaEngaged = false,
@@ -458,7 +461,7 @@ export default function SessionStage(props: SessionStageProps) {
   // re-applied by the effect next to `isMdUp` until the student toggles the
   // wrench themselves — after that their choice holds for the session.
   const textToolRail = sessionMode === 'text' && process.env.NEXT_PUBLIC_TUTOR_TEXT_TOOL_RAIL !== 'off';
-  const [toolsOpen, setToolsOpen] = useState(() => toolsRowDefaultOpen({ sessionMode, isMdUp: true, textToolRail }));
+  const [toolsOpen, setToolsOpen] = useState(() => toolsRowDefaultOpen({ sessionMode, isMdUp: true, textToolRail, collapsed: toolsCollapsed }));
   const toolsUserToggledRef = useRef(false);
   const isMdUpRef = useRef(true);
   // R57 (user call, 2026-08-26): the cluster must STAY expanded unless the
@@ -483,7 +486,10 @@ export default function SessionStage(props: SessionStageProps) {
   // Flag `NEXT_PUBLIC_TUTOR_TOOLS_ALWAYS_OPEN`, default ON per the standing
   // rule (`!== 'off'`), so a revert is an env change rather than a redeploy.
   // With it OFF every dismisser below behaves exactly as it did before.
-  const toolsAlwaysOpen = process.env.NEXT_PUBLIC_TUTOR_TOOLS_ALWAYS_OPEN !== 'off';
+  // A host that asks for the cluster folded (`toolsCollapsed`) gets the
+  // dismissers back too: an open row left open would cover its lesson text
+  // again. The blur dismiss stays off for it (see the effect below).
+  const toolsAlwaysOpen = process.env.NEXT_PUBLIC_TUTOR_TOOLS_ALWAYS_OPEN !== 'off' && !toolsCollapsed;
   // Demo-polish (2026-10-29): the cluster is a partner option; the header
   // carries Full screen for everyone else (flag off ⇒ cluster for all).
   const showToolCluster = !TUTOR_HEADER_FULLSCREEN || toolCluster;
@@ -498,7 +504,7 @@ export default function SessionStage(props: SessionStageProps) {
   // (`toolsRowDefaultOpen` — collapsed for the text-mode rail), and a
   // student's own wrench toggle is respected.
   useEffect(() => {
-    if (started && !toolsUserToggledRef.current) setToolsOpen(toolsRowDefaultOpen({ sessionMode, isMdUp: isMdUpRef.current, textToolRail }));
+    if (started && !toolsUserToggledRef.current) setToolsOpen(toolsRowDefaultOpen({ sessionMode, isMdUp: isMdUpRef.current, textToolRail, collapsed: toolsCollapsed }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [started]);
   /** Auto-collapse after launching a tool — suppressed while always-open.
@@ -595,8 +601,8 @@ export default function SessionStage(props: SessionStageProps) {
   // known, and again if the width class or mode changes — never over a
   // student's own wrench toggle.
   useEffect(() => {
-    if (!toolsUserToggledRef.current) setToolsOpen(toolsRowDefaultOpen({ sessionMode, isMdUp, textToolRail }));
-  }, [sessionMode, isMdUp, textToolRail]);
+    if (!toolsUserToggledRef.current) setToolsOpen(toolsRowDefaultOpen({ sessionMode, isMdUp, textToolRail, collapsed: toolsCollapsed }));
+  }, [sessionMode, isMdUp, textToolRail, toolsCollapsed]);
   // Text mode, <md: the sheet's top offset as one dvh number, shared by
   // both the sheet's own (necessarily static-literal) Tailwind class and
   // the board column's inline-style bottom-clearance `calc()` below — a
@@ -648,7 +654,11 @@ export default function SessionStage(props: SessionStageProps) {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setToolsOpen(false);
     };
-    const onBlur = () => setToolsOpen(false);
+    // `toolsCollapsed` hosts: no blur dismiss. The frame sits beside the
+    // host's video, so a click on the host page would fold a row the student
+    // has just opened (the R57 fault). A tap in the frame, a tool choice and
+    // Escape still fold it.
+    const onBlur = () => { if (!toolsCollapsed) setToolsOpen(false); };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
     window.addEventListener('blur', onBlur);
@@ -657,7 +667,7 @@ export default function SessionStage(props: SessionStageProps) {
       document.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('blur', onBlur);
     };
-  }, [toolsOpen, toolsAlwaysOpen]);
+  }, [toolsOpen, toolsAlwaysOpen, toolsCollapsed]);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const animate = voiceState === 'speaking' || voiceState === 'listening' || voiceState === 'hearing';
   // 2026-07-26 pre-start redesign: is the center orb the live start button
@@ -1985,7 +1995,7 @@ export default function SessionStage(props: SessionStageProps) {
               board text behind the 65% bar merged with the dock caption and
               read as garbage. Solid white; board ink can always be scrolled
               fully above the bar (WhiteboardCanvas scroll headroom). */}
-          <div ref={dockRef} className="rounded-[24px] bg-white border border-slate-200/80 shadow-lg overflow-hidden">
+          <div ref={dockRef} data-wb-bottom-cover className="rounded-[24px] bg-white border border-slate-200/80 shadow-lg overflow-hidden">
           <div className="px-2 sm:px-3 py-0.5">
             {voiceInput}
             {/* Quick-Actions chips (Skip / I'm stuck / quick answers) — HIDDEN

@@ -58,9 +58,15 @@ export interface EmbedUiOptions {
    *  (Skyler's tools-low review) keep it.
    *  Token field: `features.tool_cluster` (boolean). Default false. */
   toolCluster: boolean;
+  /** Start the tool cluster folded to its wrench, and fold it again after a
+   *  tool is chosen or the student taps elsewhere. For a host whose panel is
+   *  narrow: the open row covered lesson text on phones and desktop alike
+   *  (Skyler, 2026-12-04). The student's own wrench tap still opens it.
+   *  Token field: `features.tools_collapsed` (boolean). Default false. */
+  toolsCollapsed: boolean;
 }
 
-export const DEFAULT_EMBED_UI_OPTIONS: EmbedUiOptions = { humorControl: true, mobileFinish: false, voiceMute: false, paceChip: true, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: false };
+export const DEFAULT_EMBED_UI_OPTIONS: EmbedUiOptions = { humorControl: true, mobileFinish: false, voiceMute: false, paceChip: true, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: false, toolsCollapsed: false };
 
 /** Partner defaults — applied when the token does not say. A partner absent
  *  from this table gets `DEFAULT_EMBED_UI_OPTIONS`. */
@@ -74,7 +80,9 @@ const PARTNER_UI_DEFAULTS: Readonly<Record<string, Partial<EmbedUiOptions>>> = {
   // Tools low (Skyler's review 2026-10-09). The timer and End control stay
   // ON by default: they move to the host's header only once the host page
   // draws them, which it signals per token (session_timer / end_control).
-  gameclass: { voiceMute: true, paceChip: false, videoControl: true, toolsLow: true, toolCluster: true },
+  // Wrench folded by default (Skyler, 2026-12-04): the open row covered
+  // lesson text.
+  gameclass: { voiceMute: true, paceChip: false, videoControl: true, toolsLow: true, toolCluster: true, toolsCollapsed: true },
 };
 
 interface EmbedUiConfigLike {
@@ -100,5 +108,6 @@ export function resolveEmbedUiOptions(config: EmbedUiConfigLike | null | undefin
     endControl: pick(features.end_control, 'endControl'),
     toolsLow: pick(features.tools_low, 'toolsLow'),
     toolCluster: pick(features.tool_cluster, 'toolCluster'),
+    toolsCollapsed: pick(features.tools_collapsed, 'toolsCollapsed'),
   };
 }
