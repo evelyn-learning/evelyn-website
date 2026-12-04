@@ -22,6 +22,7 @@ import type { WhiteboardCommand } from '@core/knowledge/types';
 import { mapFunctionCallToCommand } from '@/app/tutor/hooks/toolDefinitions';
 import type { TranscriptEntry } from '@/lib/tutor/types';
 import { paintsOnBoard, streamV2Turn, type V2ClientSession } from '@/lib/tutor/v2/client';
+import { hasBoardTouch, onBoardTouch, takeBoardTouch } from '@/lib/tutor/v2/board-touch-store';
 import { foldInterruptedTurn, v2CutWordsCarried, v2WithCarried } from '@/lib/tutor/v2/interrupted';
 import { closeDueMinutes } from '@/lib/tutor/v2/close-heard';
 import { KEYED_VERDICT_DEBUG_TYPE, formatKeyedVerdictDebug } from '@/lib/tutor/voice/keyed-verdict';
@@ -132,6 +133,8 @@ export interface V2TurnsConfig {
   roomVoices?: () => number | undefined;
   /** A reviewer's note was closed just before this turn (asked once per note). */
   afterNote?: () => boolean;
+  /** Voice: the tutor is speaking or about to, so a slider the student moved waits for the next turn of its own. */
+  touchWaits?: () => boolean;
   /** How long after the closing words the session ends. Voice passes a function that waits for the speech to finish. */
   closeDelayMs?: number | (() => Promise<void>);
   /** Voice, at the box: resolves once the tutor's speech under way has finished (true), or at `maxMs` with it still
@@ -391,6 +394,8 @@ export function useV2Turns(config: V2TurnsConfig): V2Turns {
     const pageShown = () => { if (pagesHeldRef.current.painted(turnNo)) reportProgress(); };
     const roomVoices = p.current.roomVoices?.();
     const afterNote = studentSaid !== null && !!p.current.afterNote?.();
+    // What the student set on a movable graph since the last turn goes with this one (graph-explore.ts).
+    const boardTouch = takeBoardTouch();
     // The first turn after a change of language (below): sent once, with no words of the student's.
     const languageChangedFrom = studentSaid === null ? changedFromRef.current : null;
     if (languageChangedFrom) changedFromRef.current = null;
@@ -402,6 +407,7 @@ export function useV2Turns(config: V2TurnsConfig): V2Turns {
         ...(languageChangedFrom ? { languageChangedFrom } : {}),
         ...(roomVoices ? { roomVoices } : {}),
         ...(afterNote ? { afterNote: true } : {}),
+        ...(boardTouch ? { boardTouch } : {}),
         ...(resumeTurnRef.current ? { resumed: true } : {}),
         ...(resumeTurnRef.current && reopenedRef.current ? { reopened: true } : {}),
         onText: (delta) => {
@@ -788,6 +794,21 @@ export function useV2Turns(config: V2TurnsConfig): V2Turns {
   }, [languagesKey, runTurn]);
 
   const nudge = useCallback((silenceSeconds: number) => { if (openedRef.current && !busyRef.current) void runTurn(null, silenceSeconds); }, [runTurn]);
+  // A slider moved and then left alone: the tutor answers the move without being asked (Praveen, 2026-12-03:
+  // "the tutor noticed what I did"). Words of the student's that come first take the move with them instead.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const settle = () => {
+      timer = null;
+      if (!hasBoardTouch() || !openedRef.current || stateRef.current.closed || endingRef.current) return;
+      if (busyRef.current || p.current.touchWaits?.()) { timer = setTimeout(settle, 1200); return; }
+      p.current.onDebugEvent?.('v2_board_touch_turn', 'the student moved a slider and stopped');
+      void runTurn(null);
+    };
+    const off = onBoardTouch(() => { if (timer) clearTimeout(timer); timer = setTimeout(settle, 1800); });
+    return () => { off(); if (timer) clearTimeout(timer); };
+  }, [runTurn]);
+
   const abort = useCallback(() => { abortRef.current?.abort(); }, []);
   // The host's end carries a line for the student ("Saved — pick this up from your list…", host-end.ts): it is
   // the tutor's last words before the session closes.

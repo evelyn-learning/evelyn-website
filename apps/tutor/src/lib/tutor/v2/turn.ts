@@ -292,7 +292,7 @@ export function v2SessionPart(session: V2Session): string {
 export const V2_REOPENED_BLOCK = '[This lesson was finished earlier: you gave its recap and said goodbye, and the student has now opened it again. Everything above happened. Welcome them back in one short sentence, say that this lesson is complete, and ask what they would like now: more practice, something harder, or a question of their own. Set no problem in this reply. Never set again a problem they have already answered, and do not go back over a part of the plan unless they ask for it. What was on the board before is still on it.]';
 
 /** What goes in the user turn in place of the student's words when they have not spoken. */
-export function v2StudentBlock(studentSaid: string | null, state: V2State, silenceSeconds?: number, resumed?: boolean, session?: V2Session, timeCheck?: boolean, roomVoices?: number, reopened?: boolean): string {
+export function v2StudentBlock(studentSaid: string | null, state: V2State, silenceSeconds?: number, resumed?: boolean, session?: V2Session, timeCheck?: boolean, roomVoices?: number, reopened?: boolean, touched?: boolean): string {
   if (studentSaid !== null) return studentSaid;
   if (!!discussionOf(session?.plan) && !resumed && state.history.length === 0) return DISCUSSION_OPENING;
   if (state.history.length === 0 && !resumed && session?.homework) return v2HomeworkOpener(session.homework);
@@ -304,6 +304,7 @@ export function v2StudentBlock(studentSaid: string | null, state: V2State, silen
   // it had kept waiting with "I'm here." (algebra, portal-02fd8638).
   if (timeCheck && state.history.length > 0) return '[No one has spoken. The session is nearly out of time: see the time below.]';
   if (roomVoices && state.history.length > 0) return '[The student has not spoken to you. The microphone has been picking up other voices in their room: see below.]';
+  if (touched && state.history.length > 0 && !silenceSeconds) return '[The student has not spoken. They have just moved a slider on the graph on the board: see below. Say in a sentence or two what their move shows, or ask them what they notice; do not start a new topic.]';
   if (Math.round(silenceSeconds ?? 0) === V2_WAITED_RECHECK_S) return '[The student has said nothing more: they had finished.]';
   return silenceSeconds ? '[The student has not replied.]' : '[The student sent nothing.]';
 }
@@ -505,7 +506,7 @@ export async function runV2Turn(given: V2TurnInput): Promise<V2TurnResult> {
   const discussion = !!discussionOf(session.plan);
   // The first turn after a change of language carries the engine's note of it in place of the student's words.
   const changedFrom = input.studentSaid === null ? lessonLanguageOf(input.facts?.languageChangedFrom) : null;
-  const studentText = changedFrom ? v2LanguageChangedNote(changedFrom, v2CurrentLanguage(session.languages)) : v2StudentBlock(input.studentSaid, state, input.facts?.silenceSeconds, input.facts?.resumed, session, input.facts?.timeCheck, input.facts?.roomVoices, input.facts?.reopened);
+  const studentText = changedFrom ? v2LanguageChangedNote(changedFrom, v2CurrentLanguage(session.languages)) : v2StudentBlock(input.studentSaid, state, input.facts?.silenceSeconds, input.facts?.resumed, session, input.facts?.timeCheck, input.facts?.roomVoices, input.facts?.reopened, !!input.facts?.boardTouch);
   // Task 7f: the time switches for this turn. A taught lesson's time is up at the box plus the overrun margin (F).
   const tf = v2TimeFlags(input.timeFlags, session);
   // Task 7n (PART_ASK_LANGS): the lesson's teaching languages, whose language packs read its part asks and answers.
@@ -842,7 +843,7 @@ export async function runV2Turn(given: V2TurnInput): Promise<V2TurnResult> {
       const old = lastGraphAt >= 0 && !page.items.slice(lastGraphAt + 1).some((it) => it.tool === 'show_problem') ? page.items[lastGraphAt] : undefined;
       const fns = (v: unknown) => (Array.isArray(v) ? (v as Array<Record<string, unknown>>) : []);
       const key = (f: Record<string, unknown>) => String(f.expr ?? f.expression ?? f.latex ?? '').replace(/\s+/g, '');
-      if (old?.args) {
+      if (old?.args && !old.args.explore && !args.explore) {
         const mine = fns(args.functions); const theirs = fns(old.args.functions);
         // Regions are curves of the picture too: a point tested against a shaded region is drawn in that region.
         const myRegions = fns(args.inequalities); const theirRegions = fns(old.args.inequalities);

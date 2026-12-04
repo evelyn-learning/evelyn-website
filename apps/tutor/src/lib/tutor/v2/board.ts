@@ -199,6 +199,14 @@ export function applyToModelBoard(board: V2Board, id: string, name: string, args
   // the same words stand in a note or an example on the page ("I work with international clients." in the "Your job" page's
   // example note was refused as up already, mic test 2 flag 3). Only another sentence card of it is a repeat.
   const sentenceOwnForm = name === 'show_sentence' && TUTOR_V2_CARD_EVERY_SENTENCE;
+  // A graph with sliders is the student's to move (graph-explore.ts): written again on its page with another
+  // value put in, it would do their move for them. The one on the page stands, and the board points at it.
+  if (name === 'show_function_graph' && board.current >= 0) {
+    const fnsOf = (x: unknown) => JSON.stringify(((x as { explore?: { functions?: string[] } } | undefined)?.explore?.functions ?? []).map((f) => f.replace(/\s+/g, '')));
+    const mine = fnsOf(args);
+    const up = mine !== '[]' ? board.pages[board.current].items.find((it) => it.tool === 'show_function_graph' && fnsOf(it.args) === mine) : undefined;
+    if (up) return { painted: false, detail: 'this graph with its sliders is already on the page, and the student moves it: ask them to drag the slider to the value you mean and to tell you what happened', pointAt: up.id };
+  }
   for (let p = 0; p < board.pages.length; p++) {
     // The same thing in another form is not a repeat: a cycle drawn from stages already listed as steps was
     // refused, and the tutor said "here is the loop" over nothing (browser run, 2026-11-11).
@@ -224,7 +232,7 @@ export function applyToModelBoard(board: V2Board, id: string, name: string, args
   // Taken back to the one-variable page for one more problem, the student worked it there and the board jumped to
   // the last page to write their working (Digital SAT, portal-b0efc3c2).
   if (name === 'show_problem') delete board.look;
-  board.pages[board.current].items.push({ id, tool: name, summary, core, ...(name === 'show_function_graph' ? { args: { functions: args.functions, inequalities: args.inequalities, points: args.points, segments: args.segments, xRange: args.xRange, yRange: args.yRange, title: args.title } } : {}) });
+  board.pages[board.current].items.push({ id, tool: name, summary, core, ...(name === 'show_function_graph' ? { args: { functions: args.functions, inequalities: args.inequalities, points: args.points, segments: args.segments, xRange: args.xRange, yRange: args.yRange, title: args.title, ...(args.explore ? { explore: args.explore } : {}) } } : {}) });
   return { painted: true, detail: `painted on page ${board.current + 1}` };
 }
 

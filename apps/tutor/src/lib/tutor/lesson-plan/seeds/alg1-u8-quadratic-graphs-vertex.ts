@@ -57,6 +57,8 @@ export const SEED_ALG1_U8_QUADRATIC_GRAPHS_VERTEX: LessonPlan = {
         { term: 'vertex', definition: 'the single turning point of a parabola — its highest or lowest point; (h, k) in vertex form.' },
         { term: 'axis of symmetry', definition: 'the vertical line x = h that folds the parabola onto itself, so every point has a mirror twin.' },
       ],
+      teacherNote:
+        'Teach the anatomy and what each letter does on ONE movable graph: put up y = a(x − h)² + k with a slider for each of a, h and k (a from −3 to 3, h and k from −4 to 4, starting at a = 1, h = 0, k = 0). The student makes each discovery by moving one slider at a time while you ask: first a (have them predict, then make it negative, then say what happened to the curve and to the vertex), then h (which way did the curve go when h went positive? that is the sign-of-h trap, seen and not told), then k. One slider per exchange, a prediction before each move.',
       suggestedTools: ['show_function_graph', 'show_equation'],
       estimatedMinutes: 5,
     },
@@ -167,6 +169,15 @@ export const SEED_ALG1_U8_QUADRATIC_GRAPHS_VERTEX: LessonPlan = {
   ],
   source: HS_SOURCE,
   schemaVersion: 1,
-  metadata: { cedUnit: '8', cedTopic: '8.1', cedTitle: 'Quadratic Functions: Graphs & Vertex Form' },
+  metadata: {
+    cedUnit: '8', cedTopic: '8.1', cedTitle: 'Quadratic Functions: Graphs & Vertex Form',
+    // Showcase lesson (Praveen, 2026-12-03): opens on a cover, and its graphs carry sliders the student moves.
+    boardForms: ['graph-sliders'],
+    cover: {
+      eyebrow: 'Algebra 1 · Quadratic functions',
+      goal: 'Read a parabola\'s turning point and direction straight from its equation.',
+      figure: { name: 'show_function_graph', args: { xRange: [-4, 6], yRange: [-2, 8], functions: [{ expr: '(x - 1)^2 + 1' }], points: [{ x: 1, y: 1, label: 'vertex (1, 1)' }] } },
+    },
+  },
   pacingThresholds: HS_PACING_THRESHOLDS,
 };

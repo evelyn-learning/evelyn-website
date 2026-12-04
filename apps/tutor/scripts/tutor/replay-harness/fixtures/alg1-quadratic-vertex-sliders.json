@@ -1,0 +1,43 @@
+{
+  "name": "alg1-quadratic-vertex-sliders",
+  "sourceSessions": [
+    "showcase lesson 1 (2026-12-03): cover + a graph with sliders"
+  ],
+  "partner": "crimsora",
+  "claims": {
+    "student_name": "Maya",
+    "subject": "math",
+    "level": "9-10",
+    "topic": "algebra-1",
+    "target_kind": "freestyle",
+    "max_duration_minutes": 20,
+    "wrap_at_minutes": 18,
+    "input_mode": "voice",
+    "open_scope": false,
+    "features": {
+      "voice_mode": true,
+      "text_mode": true,
+      "homework_upload": false
+    },
+    "metadata": {
+      "source": "showcase-check"
+    },
+    "curriculum_module": "evelyn.hs.alg1.quadratic-graphs-vertex.v1"
+  },
+  "maxMinutes": 5,
+  "maxStudentTurns": 12,
+  "student": {
+    "who": "A 9th grader. You can factor quadratics and graph straight lines. You have never graphed a parabola.",
+    "voice": "Short spoken answers.",
+    "manner": "You answer what was asked. The board has a graph with sliders named a, h and k that you can drag. Whenever the tutor asks you to move, drag, set or try a slider, you MUST begin your line with the move written exactly like [[set a=-2]] (letter = the value you chose; a between -3 and 3, h and k between -4 and 4), then say in a few words what you saw happen. Once in the lesson, move a slider without being asked and say nothing: that whole line is just [[set k=3]].",
+    "beats": [
+      {
+        "id": "start",
+        "when": "The tutor greets you or asks if the plan sounds good.",
+        "do": "Say okay.",
+        "once": true
+      }
+    ],
+    "reactions": []
+  }
+}

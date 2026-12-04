@@ -18,6 +18,8 @@
  * (onTranscriptUpdate / onWhiteboardCommand / onMilestone / onEndSession).
  */
 
+import { readLessonCover, type LessonCoverData } from './LessonCover';
+import { TUTOR_LESSON_COVER } from '@/lib/tutor/orchestrator/flags';
 import type { FullscreenApi } from './HeaderFullscreenButton';
 import { useState, useCallback, useEffect, useMemo, useRef, type ComponentProps, type MutableRefObject, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -490,13 +492,17 @@ export default function TutorSession(props: TutorSessionProps) {
   const [selectedLessonPlanId, setSelectedLessonPlanId] = useState<string | undefined>(lessonPlanId);
   // A plan may carry its own introduction for the start screen (plan metadata `startCard`).
   const [startCard, setStartCard] = useState<{ title?: string; lines: string[] } | undefined>(undefined);
+  // A plan may carry a cover for the start screen (plan metadata `cover`, LessonCover.tsx).
+  const [cover, setCover] = useState<{ data: LessonCoverData; minutes?: number } | undefined>(undefined);
   useEffect(() => {
-    if (!selectedLessonPlanId) { setStartCard(undefined); return; }
+    if (!selectedLessonPlanId) { setStartCard(undefined); setCover(undefined); return; }
     let gone = false;
     fetch(`/api/tutor/lesson-plans/${encodeURIComponent(selectedLessonPlanId)}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { plan?: { metadata?: { startCard?: { title?: string; lines?: string[] } } } } | null) => {
+      .then((data: { plan?: { estimatedMinutes?: number; metadata?: { cover?: unknown; startCard?: { title?: string; lines?: string[] } } } } | null) => {
         const card = data?.plan?.metadata?.startCard;
+        const c = TUTOR_LESSON_COVER ? readLessonCover(data?.plan?.metadata?.cover) : undefined;
+        if (!gone) setCover(c ? { data: c, ...(typeof data?.plan?.estimatedMinutes === 'number' ? { minutes: data.plan.estimatedMinutes } : {}) } : undefined);
         if (!gone) setStartCard(card && Array.isArray(card.lines) && card.lines.length ? { ...(card.title ? { title: card.title } : {}), lines: card.lines } : undefined);
       })
       .catch(() => { /* the generic start lines stand */ });
@@ -2371,6 +2377,7 @@ export default function TutorSession(props: TutorSessionProps) {
         isFreePractice={!lessonProgress.plan}
         objective={objective}
         startCard={startCard}
+        cover={cover ? { ...cover, teacherName: teacherPersona?.name } : undefined}
         beats={beatsEl}
         agendaRail={agendaRailEl}
         agendaRailVertical={agendaRailVerticalEl}

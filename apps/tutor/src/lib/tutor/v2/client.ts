@@ -3,6 +3,7 @@
  * SSE events (api/tutor/brain-v2/turn). No React and no DOM beyond fetch, so
  * it is unit-tested with a stub fetch.
  */
+import type { V2BoardTouch } from './graph-explore';
 import type { V2State, V2ToolCall } from './types';
 
 export interface V2ClientSession {
@@ -61,6 +62,8 @@ export interface V2TurnRequest {
   roomVoices?: number;
   /** The person has just closed a reviewer's note (V2FlagBar). */
   afterNote?: boolean;
+  /** What the student has set on a movable graph since the last turn (v2/graph-explore.ts). */
+  boardTouch?: V2BoardTouch;
   embedToken?: string;
   signal?: AbortSignal;
   onText?: (delta: string) => void;
@@ -78,7 +81,7 @@ export async function streamV2Turn(req: V2TurnRequest): Promise<V2TurnDone> {
   const res = await doFetch('/api/tutor/brain-v2/turn', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(req.embedToken ? { 'x-embed-token': req.embedToken } : {}) },
-    body: JSON.stringify({ session: req.session, state: req.state, studentSaid: req.studentSaid, ...(req.silenceSeconds ? { silenceSeconds: req.silenceSeconds } : {}), ...(req.resumed ? { resumed: true } : {}), ...(req.reopened ? { reopened: true } : {}), ...(req.timeCheck ? { timeCheck: true } : {}), ...(req.roomVoices ? { roomVoices: req.roomVoices } : {}), ...(req.afterNote ? { afterNote: true } : {}), ...(req.languageChangedFrom ? { languageChangedFrom: req.languageChangedFrom } : {}) }),
+    body: JSON.stringify({ session: req.session, state: req.state, studentSaid: req.studentSaid, ...(req.silenceSeconds ? { silenceSeconds: req.silenceSeconds } : {}), ...(req.resumed ? { resumed: true } : {}), ...(req.reopened ? { reopened: true } : {}), ...(req.timeCheck ? { timeCheck: true } : {}), ...(req.roomVoices ? { roomVoices: req.roomVoices } : {}), ...(req.afterNote ? { afterNote: true } : {}), ...(req.boardTouch ? { boardTouch: req.boardTouch } : {}), ...(req.languageChangedFrom ? { languageChangedFrom: req.languageChangedFrom } : {}) }),
     signal: req.signal,
   });
   if (!res.ok || !res.body) {

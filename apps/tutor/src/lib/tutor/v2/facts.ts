@@ -14,6 +14,8 @@ import { v2HomeworkFacts, v2HomeworkGuardFacts, v2SheetFacts } from './homework-
 import { renderGoalStatus, v2PartOfferFacts, v2PassedPartFact, v2UnreachedAtCloseFact } from './plan-map';
 import type { V2Session, V2State } from './types';
 import { roomVoicesFact } from './room-voices';
+import { boardTouchFact, GRAPH_ON_PAGE_FACT, GRAPH_SLIDERS_FACT, type V2BoardTouch } from './graph-explore';
+import { TUTOR_V2_GRAPH_SLIDERS } from '../orchestrator/flags';
 import { leftOpen } from './part-close';
 import { addressFact, discussionOf, effectiveMinutes, lastReplyNotes, offSubject, reflectAsked, reflectAtMinutes, renderThinking, stagePace, untoldCases } from './discussion';
 import { v2NoteTargetsOn } from './note-targets';
@@ -80,6 +82,8 @@ export interface V2TurnFacts {
   /** They have just come back from a pause they made to leave a reviewer's note (V2FlagBar): words about carrying
    *  on are not an answer. */
   afterNote?: boolean;
+  /** What the student has set on a movable graph since the last turn (graph-explore.ts). */
+  boardTouch?: V2BoardTouch;
   /** Their words just now end the session (stop-signal.ts). */
   stopAsked?: boolean;
   /** Their words just now said the level remembered from an earlier lesson does not fit (working-level.ts v2ReopenLevelCheck). */
@@ -456,6 +460,10 @@ export function renderFacts(session: V2Session, state: V2State, f: V2TurnFacts):
   if (TUTOR_V2_STAY_IN_PART && !discussion && state.unheard?.length && !state.closed) lines.push(`not heard: they spoke over your last reply, and these sentences of it did not reach them: ${state.unheard.map((x) => `"${x}"`).join(' ')}. If it still fits after what they said, say again what they need of it (a question they did not hear is asked again)`);
   if (f.stopAsked) lines.push('the student\'s words just now asked to end the session');
   if (f.roomVoices && session.mode === 'voice') lines.push(roomVoicesFact(f.roomVoices));
+  if (TUTOR_V2_GRAPH_SLIDERS && planUsesSliders(session) && !state.closed) lines.push(GRAPH_SLIDERS_FACT);
+  const movable = TUTOR_V2_GRAPH_SLIDERS && !state.closed ? (state.board.pages[state.board.current]?.items ?? []).map((it) => (it.args as { explore?: { params?: Array<{ name: string }> } } | undefined)?.explore).filter(Boolean).pop() : undefined;
+  if (movable?.params?.length) lines.push(GRAPH_ON_PAGE_FACT(movable.params.map((q) => q.name)));
+  if (TUTOR_V2_GRAPH_SLIDERS && f.boardTouch) lines.push(boardTouchFact(f.boardTouch));
   // The student has said yes to what the last reply named as coming next. Told nothing, the tutor named it again in
   // the same words: "Next is parallel lines cut by a transversal, where…", "Uh, yes", "Next is parallel lines cut by a
   // transversal, the line that…" (ACT Math, portal-87303e9f: "sounding a little robotic").
@@ -488,4 +496,10 @@ export function renderFacts(session: V2Session, state: V2State, f: V2TurnFacts):
     ? `you kept listening after the student's last words, and they have said nothing more for ${V2_WAITED_RECHECK_S} seconds: they had finished. Take what they said as their answer and reply to it now, as you would have straight away: no remark about the wait, and no telling them you are here`
     : `the student has said nothing for ${Math.round(f.silenceSeconds)} seconds`);
   return `<facts>\n${lines.join('\n')}\n</facts>`;
+}
+
+/** A lesson plan says it uses movable graphs with `metadata.boardForms: ['graph-sliders']`. */
+function planUsesSliders(session: V2Session): boolean {
+  const forms = (session.plan as { metadata?: { boardForms?: unknown } } | null | undefined)?.metadata?.boardForms;
+  return Array.isArray(forms) && forms.includes('graph-sliders');
 }

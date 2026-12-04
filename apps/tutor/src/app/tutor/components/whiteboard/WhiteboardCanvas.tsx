@@ -50,6 +50,8 @@ import {
   ProblemDiagram,
 } from './DiagramRenderer';
 import DesmosGraphRenderer from './DesmosGraphRenderer';
+import ExploreGraphRenderer from './ExploreGraphRenderer';
+import type { GraphExplore } from '@/lib/tutor/v2/graph-explore';
 import NumberLineRenderer from './NumberLineRenderer';
 import { CatalogDispatch } from './CatalogDispatch';
 import { solveDiagram, isImplementedKind, DiagramSolverError } from '@/lib/tutor/diagrams/catalog/manifest';
@@ -3034,6 +3036,12 @@ function CommandRendererInner({ command }: CommandRendererProps) {
     case 'showGraph': {
       // Use Desmos if available (better rendering, handles LaTeX/implicit equations)
       // Fall back to legacy Mafs-based renderer if Desmos hasn't loaded
+      // A graph the student can move is drawn by the board itself, sliders and all (v2/graph-explore.ts).
+      const explore = (command.data as { explore?: GraphExplore }).explore;
+      if (explore?.params?.length && explore.functions?.length) {
+        const d = command.data as { title?: string; xRange?: [number, number]; yRange?: [number, number]; xLabel?: string; yLabel?: string };
+        return <ExploreGraphRenderer title={d.title} xRange={d.xRange} yRange={d.yRange} xLabel={d.xLabel} yLabel={d.yLabel} explore={explore} />;
+      }
       const useDemos = typeof window !== 'undefined' && !!window.Desmos;
       if (useDemos) {
         return (

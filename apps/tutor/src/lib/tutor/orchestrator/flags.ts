@@ -2654,3 +2654,9 @@ export const TUTOR_V2_TEACH_LEDGER = process.env.NEXT_PUBLIC_TUTOR_V2_TEACH_LEDG
 /** No runtime check-in ("Is that clear, or shall I go over it again?") after a reply that put up a problem card: the card is the
  *  ask (portal-b854b3d7, the word problem). Off: NEXT_PUBLIC_TUTOR_V2_NO_CHECKIN_AFTER_PROBLEM=off. */
 export const TUTOR_V2_NO_CHECKIN_AFTER_PROBLEM = process.env.NEXT_PUBLIC_TUTOR_V2_NO_CHECKIN_AFTER_PROBLEM !== 'off';
+
+/** Tutor v2: a graph block may name its curve's letters as sliders the student moves, and what they set travels
+ *  with the next turn (v2/graph-explore.ts). Default ON. */
+export const TUTOR_V2_GRAPH_SLIDERS = process.env.NEXT_PUBLIC_TUTOR_V2_GRAPH_SLIDERS !== 'off';
+/** Tutor: a lesson whose plan carries a cover opens on it (title, goal and its figure) instead of an empty board. Default ON. */
+export const TUTOR_LESSON_COVER = process.env.NEXT_PUBLIC_TUTOR_LESSON_COVER !== 'off';

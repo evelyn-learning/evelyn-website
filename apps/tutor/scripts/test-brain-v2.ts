@@ -1322,6 +1322,27 @@ async function main() {
     const fs = require('fs') as typeof import('fs'); const path = require('path') as typeof import('path');
     check('the endpoint reads it', /body\.roomVoices/.test(fs.readFileSync(path.join(__dirname, '../src/app/api/tutor/brain-v2/turn/route.ts'), 'utf8')));
   }
+  {
+    // A graph the student can move (v2/graph-explore.ts).
+    const { parseParamLine, substituteParams, boardTouchFact, readBoardTouch } = await import('../src/lib/tutor/v2/graph-explore');
+    const { inlineToolCall } = await import('../src/lib/tutor/v2/board-inline');
+    const { paintOnBoard } = await import('../src/lib/tutor/v2/board') as unknown as { paintOnBoard?: unknown };
+    void paintOnBoard;
+    check('sliders: a slider line is read', JSON.stringify(parseParamLine('a = 1 | -3 to 3')) === JSON.stringify({ name: 'a', value: 1, min: -3, max: 3, step: 0.5 }));
+    check('sliders: x, y and e are never sliders', !parseParamLine('x = 2') && !parseParamLine('y = 2') && !parseParamLine('e = 2'));
+    check('sliders: letters are replaced where they stand alone', substituteParams('a\\sin(x - h) + k', { a: 2, h: 1, k: -1 }) === '(2)\\sin(x - (1)) + (-1)', substituteParams('a\\sin(x - h) + k', { a: 2, h: 1, k: -1 }));
+    const call = inlineToolCall({ kind: 'graph', attrs: { title: 'Vertex form' }, body: 'y = a(x - h)^2 + k\na = 1 | -3 to 3\nh = 0 | -4 to 4\nk = 0 | -4 to 4' } as never);
+    const ex = call.args.explore as { functions: string[]; params: Array<{ name: string }> } | undefined;
+    check('sliders: the graph call carries the curve with its letters', ex?.functions[0] === 'a(x - h)^2 + k' && ex.params.map((q) => q.name).join('') === 'ahk', ex);
+    check('sliders: and the ordinary curve for the starting values', /\(1\)\(x - \(0\)\)\^2 \+ \(0\)/.test(JSON.stringify(call.args.functions)), call.args.functions);
+    check('sliders: a graph with no slider line is as before', inlineToolCall({ kind: 'graph', attrs: {}, body: 'x^2' } as never).args.explore === undefined);
+    const fact = boardTouchFact({ title: 'Vertex form', values: { a: -2, h: 0, k: 0 }, moved: ['a'] });
+    check('sliders: the fact says what they set and what they changed', /a = −2, h = 0, k = 0/.test(fact) && /they changed a\)/.test(fact), fact);
+    check('sliders: a touch from the client is read, junk is not', readBoardTouch({ values: { a: 2, zz: 1, h: 'x' }, moved: ['a', 'q'] })?.moved.join() === 'a' && readBoardTouch({ values: {} }) === null);
+    const voiceT = { studentName: 'M', subject: 'math', level: '9-10', mode: 'voice' } as never;
+    check('sliders: the move is in the turn\'s facts', /moved the slider on the graph/.test(renderFacts(voiceT, newV2State(1_000_000), { nowMs: 1_060_000, boardTouch: { values: { a: -2 }, moved: ['a'] } })));
+    check('sliders: a move with no words opens the turn as a move', /moved a slider/.test(v2StudentBlock(null, { ...newV2State(0), history: [{ role: 'user', content: 'x' }] } as never, undefined, undefined, undefined, undefined, undefined, undefined, true)));
+  }
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed) process.exit(1);
 }

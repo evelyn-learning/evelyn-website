@@ -28,6 +28,7 @@ import type { SpokenCaption } from '@/lib/tutor/voice/caption-sync';
 import type { MockReviewAgendaItem, MockReviewDrawerRow } from '@/lib/tutor/mock-exam/review-focus';
 import { stripLatexForTitle } from '@/lib/tutor/whiteboard/board-title';
 import { InlineMathText } from '../whiteboard/InlineMathText';
+import { LessonCover, type LessonCoverData } from './LessonCover';
 import { useSessionStrings } from '@/lib/tutor/i18n/SessionStringsContext';
 import { BoardLeadPinContext } from '../whiteboard/board-lead-pin-context';
 import {
@@ -75,6 +76,8 @@ export interface SessionStageProps {
   /** A plan's own introduction, shown before a spoken session starts in place of the generic lines (a partner's
    *  standard welcome and practical points; plan metadata `startCard`). */
   startCard?: { title?: string; lines: string[] };
+  /** The lesson's cover (plan metadata `cover`, LessonCover.tsx): a voice lesson opens on it instead of the orb. */
+  cover?: { data: LessonCoverData; teacherName?: string; minutes?: number };
   beats?: ReactNode;             // practice meter; legacy plan strip (<LessonPlanProgress/>) only when the agenda rail is off
   /** Agenda rail (2026-08-10): persistent content-labeled progress rail,
    *  horizontal orientation, rendered above the board when not fullscreen.
@@ -278,7 +281,7 @@ const TITLE_REVEAL_MS = 4000;
 export default function SessionStage(props: SessionStageProps) {
   const {
     sessionMode = 'voice',
-    lessonTitle, subtitle, headerBrand, hasPlan, isFreePractice, objective, startCard, beats, agendaRail, agendaRailVertical, controls, adaptiveMenu, headerClock, toolsLow = false, toolCluster = false, onFullscreenApi, endControl, questionPin, questionPinKey, hiccupPin, actionPin,
+    lessonTitle, subtitle, headerBrand, hasPlan, isFreePractice, objective, startCard, cover, beats, agendaRail, agendaRailVertical, controls, adaptiveMenu, headerClock, toolsLow = false, toolCluster = false, onFullscreenApi, endControl, questionPin, questionPinKey, hiccupPin, actionPin,
     voiceState, thinkingCueText = null, warmupOverlay = false, micLevelRef, listeningHint, started = false, liveCaption, boardEmpty, board, boardPages, hideQuickStarts, voiceInput, transcript, transcriptCount = 0,
     quickActions, onStudentInput, onControlMessage,
     mockAgenda, mockAgendaRemaining, mockDrawer, mockCorrectDrawer, onPickAgendaItem, agendaEngaged = false,
@@ -1330,6 +1333,9 @@ export default function SessionStage(props: SessionStageProps) {
 
         {/* presence overlay when the board is empty. pb clears the floating
             caption+dock bar so the starter chips never sit under it. */}
+        {boardEmpty && cover && sessionMode !== 'text' && !agendaEngaged && (orbStarts || started) && (
+          <LessonCover cover={cover.data} title={titleTooltip ?? ''} teacherName={cover.teacherName} minutes={cover.minutes} started={started} onStart={onOrbStart} startLabel={S.startLesson} startingLabel={S.voiceState.thinking ?? ''} />
+        )}
         {boardEmpty && (
           // `m-auto` on the inner wrapper (not `justify-center` on the scroll
           // container) so a TALL cluster — the mock-review agenda pushed the

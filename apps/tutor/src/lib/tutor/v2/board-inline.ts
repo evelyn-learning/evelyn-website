@@ -22,6 +22,8 @@ import { isCodeBody, typesetMaths, unfoldCode } from './rich-text';
 import { toolFigureCall } from './figure-catalogue';
 import { TUTOR_V2_CARD_GLOSS_SHOW, TUTOR_V2_SENTENCE_CARDS } from '../orchestrator/flags';
 import { parseXYRelation } from '../whiteboard/graph-inequalities';
+import { paramsUsed, splitExplore, startValues, substituteParams } from './graph-explore';
+import { TUTOR_V2_GRAPH_SLIDERS } from '../orchestrator/flags';
 
 export type InlineKind = 'equation' | 'note' | 'problem' | 'table' | 'timeline' | 'compare' | 'steps' | 'quote' | 'forces' | 'numberline' | 'graph' | 'cycle' | 'web' | 'map' | 'chart' | 'ranks' | 'code' | 'sketch' | 'figure' | 'page' | 'sentence';
 export interface InlineBlock { kind: InlineKind; attrs: Record<string, string>; body: string; raw: string }
@@ -323,6 +325,16 @@ export function inlineToolCall(b: InlineBlock): { name: string; args: Record<str
     } };
   }
   if (b.kind === 'graph') {
+    // A graph the student can move (graph-explore.ts): its slider lines come out, the ordinary call is built for
+    // the starting values, and the curve with its letters rides beside it for the board to redraw.
+    const explore = TUTOR_V2_GRAPH_SLIDERS ? splitExplore(lines) : null;
+    if (explore) {
+      const start = startValues(explore.params);
+      const curve = (l: string) => !POINT_RE.test(l) && !SEGMENT_RE.test(l) && !SHADE_RE.test(l);
+      const plain = inlineToolCall({ ...b, body: explore.rest.map((l) => (curve(l) ? [substituteParams(cells(l)[0], start), ...cells(l).slice(1)].join(' | ') : l)).join('\n') });
+      const raw = explore.rest.filter(curve).map((l) => cells(l)[0].replace(/^\$|\$$/g, '').replace(/^\s*(?:y|f\s*\(\s*x\s*\))\s*=\s*(?![^=]*=)/i, '').trim()).filter((e) => paramsUsed(e, explore.params).length);
+      return raw.length ? { name: plain.name, args: { ...plain.args, explore: { functions: raw, params: explore.params } } } : plain;
+    }
     const range = (v: string | undefined) => { const m = String(v ?? '').replace(/−/g, '-').match(/(-?\d+(?:\.\d+)?)\s*(?:\.\.|to|,)\s*(-?\d+(?:\.\d+)?)/); return m ? [Number(m[1]), Number(m[2])] : undefined; };
     const x = range(b.attrs.x); const y = range(b.attrs.y);
     const curveLines = lines.filter((l) => !POINT_RE.test(l) && !SEGMENT_RE.test(l) && !SHADE_RE.test(l));

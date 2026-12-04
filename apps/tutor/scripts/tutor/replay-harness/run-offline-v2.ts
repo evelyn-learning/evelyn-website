@@ -71,6 +71,7 @@ async function main() {
   const events: RunBundle['events'] = [];
   let endedBy: RunBundle['endedBy'] = 'cap';
   let studentSaid: string | null = null;
+  let touch: { values: Record<string, number>; moved: string[] } | null = null; const touchValues: Record<string, number> = { a: 1, h: 0, k: 0 };
   let studentTurns = 0;
   say(`offline v2 fixture=${fixture.name} arm=${arm} mode=${mode} effort=${effort ?? 'engine default'}`);
 
@@ -87,7 +88,7 @@ async function main() {
           if (f.type === 'homework-sheet-solved') events.push({ type: 'homework_problem_solved', message: `pos=${f.position} solved=[${f.solved.join(',')}] total=${f.total}` });
           else if (f.type === 'homework-keyed-verdict') events.push({ type: 'homework_keyed_verdict', message: formatKeyedVerdictDebug(f.part, f.verdict, f.value) });
         } })
-        : await runV2Turn({ session, state, studentSaid, effort, nowMs: clockMs });
+        : await runV2Turn({ session, state, studentSaid, effort, nowMs: clockMs, ...(touch ? { facts: { boardTouch: touch } } : {}) });
     }
     catch (e) { say(`TUTOR ERROR ${(e as Error).message.slice(0, 200)}`); endedBy = 'error'; break; }
     state = r.state;
@@ -106,6 +107,14 @@ async function main() {
     if (reply.tag === 'end' || !reply.say) { say('STUDENT(end)'); endedBy = 'student_end'; break; }
     turns.push({ role: 'student', text: reply.say, tag: reply.tag });
     studentTurns += 1; studentSaid = reply.say;
+    // A scripted student moves a slider by writing "[[set a=-2, h=0]]" in their line (v2/graph-explore.ts).
+    const setM = (studentSaid ?? '').match(/\[\[set ([^\]]+)\]\]/);
+    if (setM && studentSaid) {
+      const moved: string[] = [];
+      for (const part of setM[1].split(',')) { const m = part.trim().match(/^([A-Za-z])\s*=\s*(-?\d+(?:\.\d+)?)$/); if (m) { touchValues[m[1]] = Number(m[2]); moved.push(m[1]); } }
+      touch = moved.length ? { values: { ...touchValues }, moved } : null;
+      studentSaid = studentSaid.replace(setM[0], '').trim() || null;
+    } else touch = null;
     speak(reply.say, 4000);
     say(`STUDENT(${reply.tag}) ${reply.say.slice(0, 400)}`);
   }
