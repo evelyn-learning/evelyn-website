@@ -781,6 +781,7 @@ export function useV2Turns(config: V2TurnsConfig): V2Turns {
     // Bracketed strings are v1 runtime markers ("[start lesson]"); v2 has no use for them.
     if (!text || /^\[/.test(text)) return;
     if (!openedRef.current) { openedRef.current = true; if (!resumedRef.current) stateRef.current = v2StartClock(stateRef.current, Date.now()); p.current.onSessionStarted?.(); armHardStop(); }
+    touchTurnRef.current = false;
     void runTurn(text);
   }, [runTurn, armHardStop]);
 
@@ -796,16 +797,30 @@ export function useV2Turns(config: V2TurnsConfig): V2Turns {
   const nudge = useCallback((silenceSeconds: number) => { if (openedRef.current && !busyRef.current) void runTurn(null, silenceSeconds); }, [runTurn]);
   // A slider moved and then left alone: the tutor answers the move without being asked (Praveen, 2026-12-03:
   // "the tutor noticed what I did"). Words of the student's that come first take the move with them instead.
+  //  - After a question of the tutor's the wait is long: the move is on the way to their answer, and a turn at two
+  //    seconds gave the answer for them ("move k to 4 and tell me the vertex", portal-ea5b42f3 flag 4).
+  //  - A move made while the tutor is answering an earlier move stops that answer: it was about a curve that is
+  //    no longer on the board (moved a, then h; the tutor went on about a, flag 3).
+  const touchTurnRef = useRef(false);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
+    const asked = () => { const h = stateRef.current.history; const last = [...h].reverse().find((m) => m.role === 'assistant'); const text = typeof last?.content === 'string' ? last.content.replace(/<board\b[\s\S]*?<\/board>/g, '').trim() : ''; return /\?\s*$/.test(text); };
     const settle = () => {
       timer = null;
       if (!hasBoardTouch() || !openedRef.current || stateRef.current.closed || endingRef.current) return;
       if (busyRef.current || p.current.touchWaits?.()) { timer = setTimeout(settle, 1200); return; }
       p.current.onDebugEvent?.('v2_board_touch_turn', 'the student moved a slider and stopped');
+      touchTurnRef.current = true;
       void runTurn(null);
     };
-    const off = onBoardTouch(() => { if (timer) clearTimeout(timer); timer = setTimeout(settle, 1800); });
+    const off = onBoardTouch(() => {
+      if (touchTurnRef.current && (busyRef.current || p.current.touchWaits?.())) {
+        p.current.onDebugEvent?.('v2_board_touch_cut', 'a slider moved while the tutor was answering the last move');
+        p.current.onCut?.(); abortRef.current?.abort();
+      }
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(settle, asked() ? 7000 : 2500);
+    });
     return () => { off(); if (timer) clearTimeout(timer); };
   }, [runTurn]);
 

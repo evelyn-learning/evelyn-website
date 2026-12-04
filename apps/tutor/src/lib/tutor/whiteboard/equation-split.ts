@@ -149,6 +149,19 @@ function lineText(line: Segment[]): string {
  *    max(single row) — the renderer's fallback when the columns layout
  *    still overflows.
  */
+/** Index just after a top-level comma that is followed by words (`\text{…}`); -1 when there is none. */
+function topLevelClause(s: string): number {
+  let brace = 0; let paren = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '\\') { i++; continue; }
+    if (ch === '{') brace++; else if (ch === '}') brace--;
+    else if (ch === '(' || ch === '[') paren++; else if (ch === ')' || ch === ']') paren--;
+    else if (ch === ',' && brace === 0 && paren === 0 && /^(?:\\[ ,;:!]|\\quad|\s)*\\text\{/.test(s.slice(i + 1))) return i + 1;
+  }
+  return -1;
+}
+
 export type SplitLayout = 'columns' | 'left';
 
 export function splitLatexToLines(latex: string, budget: number, layout: SplitLayout = 'columns'): string | null {
@@ -158,6 +171,15 @@ export function splitLatexToLines(latex: string, budget: number, layout: SplitLa
   // Environments and explicit breaks are handled by the renderer's
   // existing aligned auto-wrap — never restructure those.
   if (/\\begin\{/.test(s) || /\\\\/.test(s)) return null;
+
+  // Working, then a clause in words: "y = (x + 3)^2 + 4 = (x - (-3))^2 + 4, so h = -3 and the vertex is (-3, 4)".
+  // The clause is one thought and goes on a line of its own. Broken at its "=" like the working, a board read
+  // "…+ 4, so h" on one line and "= −3 and the vertex is (−3, 4)" on the next (quadratics, portal-ea5b42f3).
+  const clauseAt = topLevelClause(s);
+  if (clauseAt > 0) {
+    const head = s.slice(0, clauseAt).trim(); const tail = s.slice(clauseAt).replace(/^(?:\\[ ,;:!]|\\quad|\s)+/, '').trim();
+    if (head && tail) return `\\begin{gathered}${splitLatexToLines(head, b, layout) ?? head} \\\\ ${tail}\\end{gathered}`;
+  }
 
   const points = findTopLevelPoints(s);
   if (points.length === 0) return null;

@@ -30,9 +30,9 @@ export function parseParamLine(line: string): GraphParam | null {
   let max = m[4] !== undefined ? n(m[4]) : Math.max(5, value + 5);
   if (min > max) [min, max] = [max, min];
   if (min === max || value < min || value > max) return null;
-  const whole = [value, min, max].every(Number.isInteger);
-  const step = m[5] ? Number(m[5]) : whole && max - min >= 4 ? 0.5 : (max - min) / 20;
-  return { name: m[1], value, min, max, step: step > 0 ? step : 0.5 };
+  // Small steps: at 0.5 a drag moved the curve in jumps (Praveen, portal-ea5b42f3).
+  const step = m[5] ? Number(m[5]) : max - min <= 20 ? 0.1 : (max - min) / 200;
+  return { name: m[1], value, min, max, step: step > 0 ? step : 0.1 };
 }
 
 /** The expression with each slider letter replaced by its value: `a(x - h)^2 + k` → `(2)(x - (3))^2 + (-1)`. */

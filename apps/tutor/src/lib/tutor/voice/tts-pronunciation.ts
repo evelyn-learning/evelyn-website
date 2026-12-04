@@ -2872,5 +2872,22 @@ export function rewriteForTTS(raw: string, opts?: RewriteForTTSOptions): string 
   // capital + lowercase after the period so decimals ("3.14") and
   // abbreviations ("U.S." — uppercase follows) stay untouched.
   t = t.replace(/(\w)\.([A-Z][a-z])/g, '$1. $2');
-  return t;
+  return speakBracketProducts(t);
+}
+
+/**
+ * A bracket that holds a sum is said as one thing. Brackets are silent, so "3(x minus 2) squared" was heard as
+ * "three x, minus two squared" and "a(x minus h) squared" as "a x minus h squared": the listener could not tell
+ * what was multiplied or what was squared (Praveen, quadratics, portal-ea5b42f3). Said as "3 times the quantity
+ * x minus 2, squared". Only a bracket with a plus or a minus inside: f(x) and a point (2, 3) are left alone.
+ */
+export function speakBracketProducts(t: string): string {
+  const inner = String.raw`\(([^()]*\b(?:plus|minus)\b[^()]*)\)`;
+  const power = String.raw`(\s+(?:squared|cubed|to the (?:power of \S+|\S+ power)))?`;
+  // A number or a single letter standing right against the bracket multiplies it (f, g and h name functions).
+  const led = new RegExp(String.raw`(?<![A-Za-z])(\d+(?:\.\d+)?|[A-EI-Za-eik-z])${inner}${power}`, 'g');
+  let out = t.replace(led, (_m, k: string, body: string, pw?: string) => `${k === 'a' ? 'A' : k} times the quantity ${body.trim()}${pw ? `,${pw},` : ''}`);
+  const bare = new RegExp(String.raw`${inner}(\s+(?:squared|cubed|to the (?:power of \S+|\S+ power)))`, 'g');
+  out = out.replace(bare, (_m, body: string, pw: string) => `the quantity ${body.trim()},${pw},`);
+  return out.replace(/,\s*,/g, ',').replace(/,\s*([.?!])/g, '$1');
 }

@@ -45,38 +45,46 @@ export default function ExploreGraphRenderer({ title, xRange, yRange, xLabel, yL
     recordBoardTouch(title, next, name);
   };
 
+  // The equation as it now stands, each slider's value in its own colour: y = (−0.5)(x − (3))² + (4).
+  const now = explore.params.reduce((expr, p, i) => expr.replace(new RegExp(String.raw`(?<![A-Za-z\\])${p.name}(?![A-Za-z}])`, 'g'), () => `\\textcolor{${SLIDER[i % SLIDER.length]}}{${(values[p.name] ?? p.value) < 0 ? `(${show(values[p.name] ?? p.value)})` : show(values[p.name] ?? p.value)}}`), explore.functions[0]);
+
   return (
+    // Sliders beside the plot, not above it: stacked, the card was taller than the lesson's frame and the student
+    // had to scroll between the slider and the curve it moves (Praveen, portal-ea5b42f3).
     <div className="graph-container" data-testid="explore-graph">
-      {title && <h4 className="mb-2 text-center font-medium text-gray-800"><InlineMathText text={title} /></h4>}
-      <div className="mb-1 text-center text-lg text-slate-800">
-        <InlineMathText text={`$y = ${explore.functions[0]}$`} />
+      {title && <h4 className="mb-1 text-center font-medium text-gray-800"><InlineMathText text={title} /></h4>}
+      <div className="mx-auto flex max-w-3xl flex-col items-center gap-x-6 gap-y-2 sm:flex-row sm:items-center">
+        <div className="w-full shrink-0 sm:w-[17rem]">
+          <div className="text-center text-lg text-slate-800"><InlineMathText text={`$y = ${explore.functions[0]}$`} /></div>
+          <div className="mb-2 min-h-[1.75rem] text-center text-base text-slate-700"><InlineMathText text={`$y = ${now}$`} /></div>
+          <div className="grid gap-2">
+            {explore.params.map((p, i) => (
+              <label key={p.name} className="flex items-center gap-2 text-sm text-slate-700">
+                <span className="w-[4.75rem] shrink-0 rounded-lg px-2 py-1 text-center font-semibold tabular-nums text-white" style={{ background: SLIDER[i % SLIDER.length] }}>
+                  <i className="font-serif">{p.name}</i> = {show(values[p.name] ?? p.value)}
+                </span>
+                <input
+                  type="range" min={p.min} max={p.max} step={p.step} value={values[p.name] ?? p.value}
+                  aria-label={`${p.name}, from ${p.min} to ${p.max}`}
+                  onChange={(e) => set(p.name, Number(e.target.value))}
+                  className="h-2 min-w-0 flex-1 cursor-pointer"
+                  style={{ accentColor: SLIDER[i % SLIDER.length] }}
+                />
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-center text-xs text-slate-400">
+            {moved ? <>Dashed: where it began. <button type="button" className="underline" onClick={() => { setValues(start); explore.params.forEach((p) => recordBoardTouch(title, start, p.name)); }}>Put it back</button></> : 'Drag a slider.'}
+          </p>
+        </div>
+        <div className="w-full min-w-0 flex-1 overflow-hidden rounded-lg">
+          <Mafs viewBox={viewBox} preserveAspectRatio={false} height={236}>
+            <Coordinates.Cartesian />
+            {moved && first.map((f, i) => <Plot.OfX key={`s${i}`} y={f} color="#94a3b8" style="dashed" weight={1.5} />)}
+            {live.map((f, i) => <Plot.OfX key={`l${i}`} y={f} color={CURVE[i % CURVE.length]} weight={3} />)}
+          </Mafs>
+        </div>
       </div>
-      <div className="mx-auto mb-3 mt-2 grid max-w-xl gap-2">
-        {explore.params.map((p, i) => (
-          <label key={p.name} className="flex items-center gap-3 text-sm text-slate-700">
-            <span className="w-24 shrink-0 rounded-lg px-2 py-1 text-center font-semibold tabular-nums text-white" style={{ background: SLIDER[i % SLIDER.length] }}>
-              <i className="font-serif">{p.name}</i> = {show(values[p.name] ?? p.value)}
-            </span>
-            <span className="w-8 text-right text-xs tabular-nums text-slate-400">{show(p.min)}</span>
-            <input
-              type="range" min={p.min} max={p.max} step={p.step} value={values[p.name] ?? p.value}
-              aria-label={`${p.name}, from ${p.min} to ${p.max}`}
-              onChange={(e) => set(p.name, Number(e.target.value))}
-              className="h-2 flex-1 cursor-pointer"
-              style={{ accentColor: SLIDER[i % SLIDER.length] }}
-            />
-            <span className="w-8 text-xs tabular-nums text-slate-400">{show(p.max)}</span>
-          </label>
-        ))}
-        <p className="text-center text-xs text-slate-400">
-          Drag a slider.{moved && <> The dashed line is where the curve began. <button type="button" className="underline" onClick={() => { setValues(start); explore.params.forEach((p) => recordBoardTouch(title, start, p.name)); }}>Put it back</button></>}
-        </p>
-      </div>
-      <Mafs viewBox={viewBox} preserveAspectRatio={false} height={260}>
-        <Coordinates.Cartesian />
-        {moved && first.map((f, i) => <Plot.OfX key={`s${i}`} y={f} color="#94a3b8" style="dashed" weight={1.5} />)}
-        {live.map((f, i) => <Plot.OfX key={`l${i}`} y={f} color={CURVE[i % CURVE.length]} weight={3} />)}
-      </Mafs>
       {((xLabel && xLabel !== 'x') || (yLabel && yLabel !== 'y')) && <p className="mt-1 text-center text-xs text-slate-500">{[xLabel && `across: ${xLabel}`, yLabel && `up: ${yLabel}`].filter(Boolean).join(' · ')}</p>}
     </div>
   );

@@ -26,7 +26,7 @@ import { validateToolCall } from '../whiteboard/validate-tool-call';
 import { catalogueSubjects, figureCatalogueFor, tutorFigureLines } from './figure-catalogue';
 import { applyToModelBoard, boardMisfit, renderBoard, summariseBoardCall, taskOnly, spacedRoman, wordsAsText, stackedRow } from './board';
 import { BoardInlineStream, boardBlocksIn, inlineToolCall, insertBlock, stripBoardBlocks, type InlineBlock, type InlinePart } from './board-inline';
-import { speaksMaths, unwrittenEquations, unwrittenTaskValues } from './spoken-maths';
+import { canonMaths, speaksMaths, unwrittenEquations, unwrittenTaskValues } from './spoken-maths';
 import { cardQuestion, v2DropSaidLead, saidCovers, sentenceCardToSay, unsaidAsk, unsaidBoardItem, asksAnywhere, noteSentencesToSay, pointsBackAtBoard } from './board-timing';
 import { V2_CONSTITUTION, v2ModeLines } from './constitution';
 import { renderFacts, v2AskEveryOn, v2SummaryBegun, V2_NO_ASK_RECHECK_S, V2_TIME_UP_MIN, V2_WAITED_RECHECK_S, type V2TurnFacts } from './facts';
@@ -304,7 +304,7 @@ export function v2StudentBlock(studentSaid: string | null, state: V2State, silen
   // it had kept waiting with "I'm here." (algebra, portal-02fd8638).
   if (timeCheck && state.history.length > 0) return '[No one has spoken. The session is nearly out of time: see the time below.]';
   if (roomVoices && state.history.length > 0) return '[The student has not spoken to you. The microphone has been picking up other voices in their room: see below.]';
-  if (touched && state.history.length > 0 && !silenceSeconds) return '[The student has not spoken. They have just moved a slider on the graph on the board: see below. Say in a sentence or two what their move shows, or ask them what they notice; do not start a new topic.]';
+  if (touched && state.history.length > 0 && !silenceSeconds) return '[The student has not spoken. They have just moved a slider on the graph on the board: see below. If your last words asked them what they would see or find, that is still theirs to say: ask for it in a few words and do not give it. Otherwise say in one short sentence what the graph shows as it now stands, or ask what they notice. They may be trying the sliders freely: do not set a new task on top of the one in hand, and do not start a new topic.]';
   if (Math.round(silenceSeconds ?? 0) === V2_WAITED_RECHECK_S) return '[The student has said nothing more: they had finished.]';
   return silenceSeconds ? '[The student has not replied.]' : '[The student sent nothing.]';
 }
@@ -2015,7 +2015,13 @@ export async function runV2Turn(given: V2TurnInput): Promise<V2TurnResult> {
     // ray at 22° ("it would have been so much cooler if it had drawn that figure", Praveen, embed-1794593747478).
     const confirmedNoFigure = !drewNow && /^\s*(?:yes|right|correct|exactly|that'?s (?:right|correct|it))\b/i.test(said) && !!catalogue;
     const taskAloud = !askedOnCard0() && unwrittenTaskValues(said, state.board.pages.flatMap((pg) => pg.items.map((it) => it.summary))).length > 0;
+    // A question about an expression that is nowhere on the board: "Here's a new one: for y = (x − 5)², what is h?" was
+    // in the question pin and not on the board (Praveen, quadratics, portal-ea5b42f3). One number in it, so not a
+    // "task with values" above; found by the equation it asks about.
+    const closing = said.split(/(?<=[.?!])\s+/).filter((x) => x.trim()).slice(-2).join(' ');
+    const askedUnwritten = !askedOnCard0() && !taskAloud && /\?\s*$/.test(closing) && unwritten.some((e) => canonMaths(closing).includes(canonMaths(e)));
     const missing = [
+      askedUnwritten ? 'Your reply ends by asking the student about an expression that is not on the board. Write what you asked now, as a problem block worded as you asked it, so they are looking at the thing they are to answer about.' : '',
       taskAloud ? 'Your reply ends by asking the student to work with values that no one item on the board holds together. If that is a new problem for them (not the next step of one already up), write it now as a problem block, worded as you asked it; a student cannot hold a problem\'s given values by ear.' : '',
       confirmedNoFigure ? 'You confirmed the student\'s answer and drew nothing: if what they found can be seen in a picture (an angle, an image, a point or a crossing on a graph, a length, a position), draw that figure now with the answer marked on it, as the third step.' : '',
       promised ? 'You spoke of a picture or pointed at something as shown ("here is…"), and this reply drew no figure: draw it now, as the third step.' : '',

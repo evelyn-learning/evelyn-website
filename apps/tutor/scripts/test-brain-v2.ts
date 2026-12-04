@@ -1328,7 +1328,7 @@ async function main() {
     const { inlineToolCall } = await import('../src/lib/tutor/v2/board-inline');
     const { paintOnBoard } = await import('../src/lib/tutor/v2/board') as unknown as { paintOnBoard?: unknown };
     void paintOnBoard;
-    check('sliders: a slider line is read', JSON.stringify(parseParamLine('a = 1 | -3 to 3')) === JSON.stringify({ name: 'a', value: 1, min: -3, max: 3, step: 0.5 }));
+    check('sliders: a slider line is read', JSON.stringify(parseParamLine('a = 1 | -3 to 3')) === JSON.stringify({ name: 'a', value: 1, min: -3, max: 3, step: 0.1 }));
     check('sliders: x, y and e are never sliders', !parseParamLine('x = 2') && !parseParamLine('y = 2') && !parseParamLine('e = 2'));
     check('sliders: letters are replaced where they stand alone', substituteParams('a\\sin(x - h) + k', { a: 2, h: 1, k: -1 }) === '(2)\\sin(x - (1)) + (-1)', substituteParams('a\\sin(x - h) + k', { a: 2, h: 1, k: -1 }));
     const call = inlineToolCall({ kind: 'graph', attrs: { title: 'Vertex form' }, body: 'y = a(x - h)^2 + k\na = 1 | -3 to 3\nh = 0 | -4 to 4\nk = 0 | -4 to 4' } as never);
@@ -1342,6 +1342,22 @@ async function main() {
     const voiceT = { studentName: 'M', subject: 'math', level: '9-10', mode: 'voice' } as never;
     check('sliders: the move is in the turn\'s facts', /moved the slider on the graph/.test(renderFacts(voiceT, newV2State(1_000_000), { nowMs: 1_060_000, boardTouch: { values: { a: -2 }, moved: ['a'] } })));
     check('sliders: a move with no words opens the turn as a move', /moved a slider/.test(v2StudentBlock(null, { ...newV2State(0), history: [{ role: 'user', content: 'x' }] } as never, undefined, undefined, undefined, undefined, undefined, undefined, true)));
+  }
+  {
+    // Session portal-ea5b42f3 (quadratics with sliders).
+    const { rewriteForTTS } = await import('../src/lib/tutor/voice/tts-pronunciation');
+    const { splitLatexToLines } = await import('../src/lib/tutor/whiteboard/equation-split');
+    const { v2BareProblemLine } = await import('../src/lib/tutor/v2/facts');
+    check('speech: a number against a bracket multiplies it, and the square is the bracket\'s', /3 times the quantity x minus 2, squared, plus 6/.test(rewriteForTTS('Find the vertex of $y = 3(x - 2)^2 + 6$.')), rewriteForTTS('Find the vertex of $y = 3(x - 2)^2 + 6$.'));
+    check('speech: the letter a against a bracket is said as the letter', /A times the quantity x minus h, squared/.test(rewriteForTTS('This graph is $y = a(x - h)^2 + k$.')));
+    check('speech: f(x) and a point are left alone', /f of x/.test(rewriteForTTS('$f(x) = x^2$')) && !/quantity/.test(rewriteForTTS('the point (2, 3) and $f(x+1)$')), rewriteForTTS('the point (2, 3) and $f(x+1)$'));
+    check('speech: a letter named in plain words is the letter', /starting with A\./.test(rewriteForTTS('what each letter does, starting with a.')) && /if A becomes negative/.test(rewriteForTTS('if a becomes negative, what happens?')) && /a parabola/.test(rewriteForTTS('This is a parabola.')));
+    const wide = String.raw`y = (x + 3)^2 + 4 = (x - (-3))^2 + 4, \text{ so } h = -3 \text{ and the vertex is } (-3, 4)`;
+    check('board: a clause in words after the working takes a line of its own', /4, \\\\ \\text\{ so \} h = -3/.test(splitLatexToLines(wide, 48) ?? ''), splitLatexToLines(wide, 48));
+    const pg = (items: Array<{ tool: string }>) => ({ ...newV2State(0), board: { pages: [{ title: 'p', items: items.map((it, i) => ({ id: `i${i}`, summary: 's', ...it })) }], current: 0 } }) as never;
+    const sess = { studentName: 'M', subject: 'math', level: '9-10', mode: 'voice' } as never;
+    check('board: a problem with nothing under it is named when the student has spoken', /nothing written under it/.test(v2BareProblemLine(sess, pg([{ tool: 'show_problem' }]), '(-5, -7)') ?? ''));
+    check('board: not once something stands under it, and not on a silence', v2BareProblemLine(sess, pg([{ tool: 'show_problem' }, { tool: 'show_equation' }]), 'x') === null && v2BareProblemLine(sess, pg([{ tool: 'show_problem' }]), null) === null);
   }
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed) process.exit(1);

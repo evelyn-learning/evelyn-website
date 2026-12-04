@@ -15,7 +15,7 @@ import { renderGoalStatus, v2PartOfferFacts, v2PassedPartFact, v2UnreachedAtClos
 import type { V2Session, V2State } from './types';
 import { roomVoicesFact } from './room-voices';
 import { boardTouchFact, GRAPH_ON_PAGE_FACT, GRAPH_SLIDERS_FACT, type V2BoardTouch } from './graph-explore';
-import { TUTOR_V2_GRAPH_SLIDERS } from '../orchestrator/flags';
+import { TUTOR_V2_ANSWER_ON_PAGE, TUTOR_V2_GRAPH_SLIDERS } from '../orchestrator/flags';
 import { leftOpen } from './part-close';
 import { addressFact, discussionOf, effectiveMinutes, lastReplyNotes, offSubject, reflectAsked, reflectAtMinutes, renderThinking, stagePace, untoldCases } from './discussion';
 import { v2NoteTargetsOn } from './note-targets';
@@ -460,6 +460,8 @@ export function renderFacts(session: V2Session, state: V2State, f: V2TurnFacts):
   if (TUTOR_V2_STAY_IN_PART && !discussion && state.unheard?.length && !state.closed) lines.push(`not heard: they spoke over your last reply, and these sentences of it did not reach them: ${state.unheard.map((x) => `"${x}"`).join(' ')}. If it still fits after what they said, say again what they need of it (a question they did not hear is asked again)`);
   if (f.stopAsked) lines.push('the student\'s words just now asked to end the session');
   if (f.roomVoices && session.mode === 'voice') lines.push(roomVoicesFact(f.roomVoices));
+  const bare = v2BareProblemLine(session, state, f.heard ?? null);
+  if (bare) lines.push(bare);
   if (TUTOR_V2_GRAPH_SLIDERS && planUsesSliders(session) && !state.closed) lines.push(GRAPH_SLIDERS_FACT);
   const movable = TUTOR_V2_GRAPH_SLIDERS && !state.closed ? (state.board.pages[state.board.current]?.items ?? []).map((it) => (it.args as { explore?: { params?: Array<{ name: string }> } } | undefined)?.explore).filter(Boolean).pop() : undefined;
   if (movable?.params?.length) lines.push(GRAPH_ON_PAGE_FACT(movable.params.map((q) => q.name)));
@@ -502,4 +504,18 @@ export function renderFacts(session: V2Session, state: V2State, f: V2TurnFacts):
 function planUsesSliders(session: V2Session): boolean {
   const forms = (session.plan as { metadata?: { boardForms?: unknown } } | null | undefined)?.metadata?.boardForms;
   return Array.isArray(forms) && forms.includes('graph-sliders');
+}
+
+/**
+ * A problem on the page in work with nothing written under it, and the student has just spoken. A right answer
+ * confirmed in words alone left the board showing an unanswered problem, and the next problem went up on a new
+ * page ("instead of writing the worked out portion on the whiteboard, it just created a new page", Praveen,
+ * quadratics, portal-ea5b42f3 flag 7). Said before the reply, so the working is written on the page it belongs to.
+ */
+export function v2BareProblemLine(session: V2Session, state: V2State, heard: string | null, enabled: boolean = TUTOR_V2_ANSWER_ON_PAGE): string | null {
+  if (!enabled || state.closed || !heard || session.homework || session.homeworkSheet) return null;
+  const items = state.board.pages[state.board.current]?.items ?? [];
+  const at = items.map((it) => it.tool).lastIndexOf('show_problem');
+  if (at < 0 || at !== items.length - 1) return null;
+  return 'the problem on this page has nothing written under it. If what the student has just said settles it, write the answer and the line of working that gives it under the problem in this reply, on this page, before any new page or new problem; if it does not settle it, write nothing of the answer';
 }

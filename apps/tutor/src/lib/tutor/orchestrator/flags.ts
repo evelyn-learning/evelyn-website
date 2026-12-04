@@ -2660,3 +2660,6 @@ export const TUTOR_V2_NO_CHECKIN_AFTER_PROBLEM = process.env.NEXT_PUBLIC_TUTOR_V
 export const TUTOR_V2_GRAPH_SLIDERS = process.env.NEXT_PUBLIC_TUTOR_V2_GRAPH_SLIDERS !== 'off';
 /** Tutor: a lesson whose plan carries a cover opens on it (title, goal and its figure) instead of an empty board. Default ON. */
 export const TUTOR_LESSON_COVER = process.env.NEXT_PUBLIC_TUTOR_LESSON_COVER !== 'off';
+/** Tutor v2: a turn's facts say when the problem on the page has nothing written under it, so a settled answer is
+ *  written there before a new page (v2/facts.ts v2BareProblemLine). Default ON. */
+export const TUTOR_V2_ANSWER_ON_PAGE = process.env.NEXT_PUBLIC_TUTOR_V2_ANSWER_ON_PAGE !== 'off';
