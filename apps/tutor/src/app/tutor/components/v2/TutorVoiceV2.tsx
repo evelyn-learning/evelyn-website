@@ -355,6 +355,7 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
     voiceGender: v2VoiceGender(props.cartesiaVoiceId),
     mode: 'voice',
     touchWaits: () => !!realtimeRef.current?.isSpeechPending(),
+    onBoardTouched: () => { if (silenceTimerRef.current) armSilence(soonAfterSpeechRef.current); },
     pronunciation: pronunciationOn,
     pronunciationHeard: () => pronRef.current?.take(PRONUNCIATION_NOTE_WAIT_MS) ?? Promise.resolve(null),
     onPronunciationArm: (armed) => { if (armed) pronRef.current?.arm(armed.seq, armed.reference); else pronRef.current?.disarm(); },

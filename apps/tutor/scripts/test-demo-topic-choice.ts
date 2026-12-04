@@ -119,12 +119,12 @@ function main() {
   });
   test('TTS: U+2212 minus is voiced — binary "minus", unary "negative"', () => {
     const a = rewriteForTTS('The function is y = (x − 1)² − 2, and k is −2, so the vertex is (1, −2).');
-    assert.match(a, /the quantity x minus 1, squared minus 2/);
+    assert.match(a, /the quantity x minus 1, squared, minus 2/);
     assert.match(a, /k is negative 2/);
     assert.match(a, /\(1, negative 2\)/);
     assert.doesNotMatch(a, /−/);
     assert.match(rewriteForTTS('The curve crosses the y-axis at −2.'), /at negative 2/);
-    assert.match(rewriteForTTS('y = (0 − 1)² − 2 = 1 − 2 = −1'), /the quantity 0 minus 1, squared minus 2 equals 1 minus 2 equals negative 1/);
+    assert.match(rewriteForTTS('y = (0 − 1)² − 2 = 1 − 2 = −1'), /the quantity 0 minus 1, squared, minus 2 equals 1 minus 2 equals negative 1/);
     assert.equal(rewriteForTTS('a well-known two-step method'), rewriteForTTS('a well-known two-step method'), 'ASCII hyphens untouched by these rules');
   });
 

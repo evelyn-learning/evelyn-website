@@ -2889,5 +2889,8 @@ export function speakBracketProducts(t: string): string {
   // A number or a single letter standing right against the bracket multiplies it (f, g and h name functions).
   const led = new RegExp(String.raw`(?<![A-Za-z])(\d+(?:\.\d+)?|[A-EI-Za-eik-z])${inner}${power}`, 'g');
   const out = t.replace(led, (_m, k: string, body: string, pw: string) => `${k === 'a' ? 'A' : k} times the quantity ${body.trim()},${pw}`);
-  return out.replace(new RegExp(String.raw`${inner}${power}`, 'g'), (_m, body: string, pw: string) => `the quantity ${body.trim()},${pw}`);
+  const said = out.replace(new RegExp(String.raw`${inner}${power}`, 'g'), (_m, body: string, pw: string) => `the quantity ${body.trim()},${pw}`);
+  // What is added to or taken from the square stands apart from it: "the quantity x plus 5, squared minus 2" was
+  // heard as the 2 belonging to the square (Praveen, portal-c65fe325 flag 3).
+  return said.replace(/(the quantity [^(),]*, (?:squared|cubed))(?= (?:plus|minus) )/g, '$1,');
 }

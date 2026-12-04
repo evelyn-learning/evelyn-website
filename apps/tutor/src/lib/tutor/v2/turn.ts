@@ -55,6 +55,7 @@ import { v2SummaryOpensCloseOn } from './summary-close';
 import { V2_CLOSE_CHECK_REFUSAL, V2_CLOSE_CHECK_REFUSAL_GIVEN, v2CheckCardText, v2CloseCheckRefusal, v2CloseCheckOwed, v2CloseCheckPending, v2PlanCheckQuestion, v2NoteCloseAskLast, v2UnheardCloseAsks } from './close-check';
 import { v2NoteOptionalLeave, v2OptionalHold, v2OptionalOneMore } from './optional-hold';
 import { V2_HAND_OVER_CONTINUE, V2_HAND_OVER_CONTINUE_BEGAN, V2_HAND_OVER_DEFER, V2_HAND_OVER_MAX_TOKENS, V2_HAND_OVER_TIMEOUT_MS, V2_OPTIONAL_DEFER_IN_PREFIX, V2_SUMMARY_HAND_OVER_LINE, v2HandedOver, v2InPartDeferredBefore } from './summary-hand-over';
+import { TUTOR_V2_FORMULA_WRITTEN } from '../orchestrator/flags';
 import { TUTOR_V2_SUMMARY_HAND_OVER } from '../orchestrator/flags';
 import { V2_CHECK_INS } from './question-overlap';
 import { V2_LESSON_CHECK_INS, v2LessonLines } from './lesson-lines';
@@ -2070,6 +2071,20 @@ export async function runV2Turn(given: V2TurnInput): Promise<V2TurnResult> {
       // Several graph blocks from one check are one picture: a circle went up as two graphs, the curve on one
       // and its centre alone on the other (browser run, conic sections, 2026-11-11).
       const passBlocks = boardBlocksIn(passText);
+      // A formula in letters that the reply said and that is still nowhere: the check was told of it and wrote only
+      // the worked example ("the vertex's x-coordinate is x = −b/(2a)" was heard and never seen, Praveen,
+      // portal-c65fe325 flag 6). Three letters or more make it a general formula, not a step or an answer.
+      if (TUTOR_V2_FORMULA_WRITTEN) {
+        const held = () => [...state.board.pages.flatMap((pg) => pg.items.map((it) => it.summary)), ...passBlocks.map((b) => b.body)].map(canonMaths);
+        for (const e of unwritten) {
+          const lettersIn = new Set(e.replace(/\\text\{[^}]*\}/g, ' ').replace(/\\[a-zA-Z]+/g, ' ').match(/[a-zA-Z]/g) ?? []);
+          if (lettersIn.size < 3 || !said.includes(`$${e}$`) || held().some((h) => h.includes(canonMaths(e)))) continue;
+          const sentence = said.split(/(?<=[.?!])\s+/).find((x) => x.includes(`$${e}$`)) ?? '';
+          const lead = (sentence.split('$')[0].trim() || sentence.replace(/\$/g, '')).split(/\s+/).slice(0, 6).join(' ').replace(/["<>]/g, '').replace(/[,:;]+$/, '');
+          const made = boardBlocksIn(`<board equation with="${lead}">${e}</board>`)[0];
+          if (made) passBlocks.push(made);
+        }
+      }
       const graphs = passBlocks.filter((b) => b.kind === 'graph');
       if (graphs.length > 1) {
         const body = graphs.map((g) => g.body).join('\n');

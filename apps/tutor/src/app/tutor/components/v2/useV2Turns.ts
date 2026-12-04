@@ -135,6 +135,8 @@ export interface V2TurnsConfig {
   afterNote?: () => boolean;
   /** Voice: the tutor is speaking or about to, so a slider the student moved waits for the next turn of its own. */
   touchWaits?: () => boolean;
+  /** A slider moved while a question stands: the student is at work, not silent (the silence wait starts again). */
+  onBoardTouched?: () => void;
   /** How long after the closing words the session ends. Voice passes a function that waits for the speech to finish. */
   closeDelayMs?: number | (() => Promise<void>);
   /** Voice, at the box: resolves once the tutor's speech under way has finished (true), or at `maxMs` with it still
@@ -797,17 +799,23 @@ export function useV2Turns(config: V2TurnsConfig): V2Turns {
   const nudge = useCallback((silenceSeconds: number) => { if (openedRef.current && !busyRef.current) void runTurn(null, silenceSeconds); }, [runTurn]);
   // A slider moved and then left alone: the tutor answers the move without being asked (Praveen, 2026-12-03:
   // "the tutor noticed what I did"). Words of the student's that come first take the move with them instead.
-  //  - After a question of the tutor's the wait is long: the move is on the way to their answer, and a turn at two
-  //    seconds gave the answer for them ("move k to 4 and tell me the vertex", portal-ea5b42f3 flag 4).
+  //  - After a question of the tutor's there is no such turn: the next words are the student's. At two seconds it gave
+  //    the answer for them (portal-ea5b42f3 flag 4); at seven it still spoke as they opened their mouth, and a move
+  //    made idly while they thought about an equation set the tutor talking about the graph (portal-c65fe325 flags
+  //    2 and 4). The move goes with their answer, or with the silence turn if they say nothing.
   //  - A move made while the tutor is answering an earlier move stops that answer: it was about a curve that is
   //    no longer on the board (moved a, then h; the tutor went on about a, flag 3).
   const touchTurnRef = useRef(false);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const asked = () => { const h = stateRef.current.history; const last = [...h].reverse().find((m) => m.role === 'assistant'); const text = typeof last?.content === 'string' ? last.content.replace(/<board\b[\s\S]*?<\/board>/g, '').trim() : ''; return /\?\s*$/.test(text); };
+    const asked = () => {
+      const last = [...stateRef.current.history].reverse().find((m) => m.role === 'assistant');
+      const raw = typeof last?.content === 'string' ? last.content : Array.isArray(last?.content) ? last.content.map((c) => (c.type === 'text' ? c.text : '')).join(' ') : '';
+      return /[?？]["”')\]]*\s*$/.test(raw.replace(/<board\b[\s\S]*?<\/board>/g, '').trim());
+    };
     const settle = () => {
       timer = null;
-      if (!hasBoardTouch() || !openedRef.current || stateRef.current.closed || endingRef.current) return;
+      if (!hasBoardTouch() || !openedRef.current || stateRef.current.closed || endingRef.current || asked()) return;
       if (busyRef.current || p.current.touchWaits?.()) { timer = setTimeout(settle, 1200); return; }
       p.current.onDebugEvent?.('v2_board_touch_turn', 'the student moved a slider and stopped');
       touchTurnRef.current = true;
@@ -819,7 +827,8 @@ export function useV2Turns(config: V2TurnsConfig): V2Turns {
         p.current.onCut?.(); abortRef.current?.abort();
       }
       if (timer) clearTimeout(timer);
-      timer = setTimeout(settle, asked() ? 7000 : 2500);
+      if (asked()) { p.current.onBoardTouched?.(); return; }
+      timer = setTimeout(settle, 2500);
     });
     return () => { off(); if (timer) clearTimeout(timer); };
   }, [runTurn]);

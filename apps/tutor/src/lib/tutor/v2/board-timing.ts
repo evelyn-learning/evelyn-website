@@ -111,7 +111,15 @@ const DO_THIS = /^(?:(?:now|next|then|so|first|okay|ok|please|go on and|go ahead
  *  turn over: "Have you met the disc method before? Picture the region spinning…" was taken for a reply that
  *  asked nothing, and the tutor went on while the student was answering (embed-1794446765164). */
 export function asksAnywhere(sentences: string[]): boolean {
-  return sentences.some((x, i) => /[?？]/.test(x) || (i >= sentences.length - 2 && asksAloud([x])));
+  // A question quoted inside a statement is not asked of the student, unless the reply ends on it: after 'it's often
+  // the answer to "what's the most I can get?" Here the vertex… Today you'll find it without graphing.' the reply
+  // counted as having asked, and the tutor sat silent for the long wait (Praveen, portal-c65fe325 flag 1).
+  const quoted = /["“][^"“”]*[?？][^"“”]*["”]/g;
+  return sentences.some((x, i) => {
+    const last = i === sentences.length - 1;
+    const read = x.replace(quoted, (q, at: number) => (last && !/[A-Za-z0-9]/.test(x.slice(at + q.length)) ? q : ' '));
+    return /[?？]/.test(read) || (i >= sentences.length - 2 && asksAloud([x]));
+  });
 }
 
 /** Task 6e fix round 1 (F2): a request to say the sentence that names "you" ("Now you say it: …") hands over too; taken

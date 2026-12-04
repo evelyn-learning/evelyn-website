@@ -2663,3 +2663,9 @@ export const TUTOR_LESSON_COVER = process.env.NEXT_PUBLIC_TUTOR_LESSON_COVER !==
 /** Tutor v2: a turn's facts say when the problem on the page has nothing written under it, so a settled answer is
  *  written there before a new page (v2/facts.ts v2BareProblemLine). Default ON. */
 export const TUTOR_V2_ANSWER_ON_PAGE = process.env.NEXT_PUBLIC_TUTOR_V2_ANSWER_ON_PAGE !== 'off';
+/** Tutor v2: a turn's facts say when the numbers the student spoke are those of the plan's answer to the problem on
+ *  the page (v2/facts.ts v2HeardKeyLine): a right answer said without brackets was turned down. Default ON. */
+export const TUTOR_V2_HEARD_KEY = process.env.NEXT_PUBLIC_TUTOR_V2_HEARD_KEY !== 'off';
+/** Tutor v2: a formula in letters said aloud and still not on the board after the board check is written by the
+ *  engine (v2/turn.ts). Default ON. */
+export const TUTOR_V2_FORMULA_WRITTEN = process.env.NEXT_PUBLIC_TUTOR_V2_FORMULA_WRITTEN !== 'off';

@@ -1348,7 +1348,7 @@ async function main() {
     const { rewriteForTTS } = await import('../src/lib/tutor/voice/tts-pronunciation');
     const { splitLatexToLines } = await import('../src/lib/tutor/whiteboard/equation-split');
     const { v2BareProblemLine } = await import('../src/lib/tutor/v2/facts');
-    check('speech: a number against a bracket multiplies it, and the square is the bracket\'s', /3 times the quantity x minus 2, squared plus 6/.test(rewriteForTTS('Find the vertex of $y = 3(x - 2)^2 + 6$.')), rewriteForTTS('Find the vertex of $y = 3(x - 2)^2 + 6$.'));
+    check('speech: a number against a bracket multiplies it, and the square is the bracket\'s', /3 times the quantity x minus 2, squared, plus 6/.test(rewriteForTTS('Find the vertex of $y = 3(x - 2)^2 + 6$.')), rewriteForTTS('Find the vertex of $y = 3(x - 2)^2 + 6$.'));
     check('speech: the letter a against a bracket is said as the letter', /A times the quantity x minus h, squared/.test(rewriteForTTS('This graph is $y = a(x - h)^2 + k$.')));
     check('speech: f(x) and a point are left alone', /f of x/.test(rewriteForTTS('$f(x) = x^2$')) && !/quantity/.test(rewriteForTTS('the point (2, 3) and $f(x+1)$')), rewriteForTTS('the point (2, 3) and $f(x+1)$'));
     check('speech: a letter named in plain words is the letter', /starting with A\./.test(rewriteForTTS('what each letter does, starting with a.')) && /if A becomes negative/.test(rewriteForTTS('if a becomes negative, what happens?')) && /a parabola/.test(rewriteForTTS('This is a parabola.')));
@@ -1358,6 +1358,21 @@ async function main() {
     const sess = { studentName: 'M', subject: 'math', level: '9-10', mode: 'voice' } as never;
     check('board: a problem with nothing under it is named when the student has spoken', /nothing written under it/.test(v2BareProblemLine(sess, pg([{ tool: 'show_problem' }]), '(-5, -7)') ?? ''));
     check('board: not once something stands under it, and not on a silence', v2BareProblemLine(sess, pg([{ tool: 'show_problem' }, { tool: 'show_equation' }]), 'x') === null && v2BareProblemLine(sess, pg([{ tool: 'show_problem' }]), null) === null);
+  }
+  {
+    // Session portal-c65fe325 (quadratics, third run).
+    const { rewriteForTTS } = await import('../src/lib/tutor/voice/tts-pronunciation');
+    const { asksAnywhere } = await import('../src/lib/tutor/v2/board-timing');
+    const { v2HeardKeyLine, v2SpokenNumbers } = await import('../src/lib/tutor/v2/facts');
+    check('speech: what is taken from a square stands apart from it', /the quantity x plus 5, squared, minus 2/.test(rewriteForTTS('in $y = (x + 5)^2 - 2$, what is $h$?')), rewriteForTTS('in $y = (x + 5)^2 - 2$, what is $h$?'));
+    check('ask: a question quoted inside a statement is not asked of the student', !asksAnywhere(['A quadratic bends.', 'It is often the answer to "what\'s the most I can get?"', 'Here the vertex is the highest point.', 'Today you will find it without graphing.']));
+    check('ask: a question in the middle still asks, and so does a quoted one the reply ends on', asksAnywhere(['Have you met this before?', 'Picture it.', 'It spins.', 'Fine.']) && asksAnywhere(['Ask yourself: "what is h?"']));
+    check('answer: spoken signs are read as numbers', v2SpokenNumbers("Uh, it'll be minus 5 and minus 7.").join(' ') === '-5 -7' && v2SpokenNumbers('(−5, −7)').join(' ') === '-5 -7' && v2SpokenNumbers('4 and plus 1').join(' ') === '4 1');
+    const plan = { id: 'p', segments: [{ id: 'prac', type: 'practice', problem: 'What is the vertex of y = 4(x + 5)² − 7?', expectedAnswer: '(−5, −7)' }] };
+    const sess = { studentName: 'M', subject: 'math', level: '9-10', mode: 'voice', plan } as never;
+    const st = { ...newV2State(0), problemCards: { prac: 'c1' }, board: { pages: [{ title: 'p', items: [{ id: 'c1', tool: 'show_problem', summary: 'Find the vertex of $y = 4(x + 5)^2 - 7$.' }] }], current: 0 } } as never;
+    check('answer: the key\'s numbers said aloud are named to the tutor', /turning it down would be your mistake/.test(v2HeardKeyLine(sess, st, "Uh, it'll be minus 5 and minus 7.") ?? ''));
+    check('answer: other numbers are not', v2HeardKeyLine(sess, st, '5 and minus 7') === null && v2HeardKeyLine(sess, st, 'I am not sure') === null);
   }
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed) process.exit(1);

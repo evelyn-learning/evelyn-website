@@ -15,7 +15,8 @@ import { renderGoalStatus, v2PartOfferFacts, v2PassedPartFact, v2UnreachedAtClos
 import type { V2Session, V2State } from './types';
 import { roomVoicesFact } from './room-voices';
 import { boardTouchFact, GRAPH_ON_PAGE_FACT, GRAPH_SLIDERS_FACT, type V2BoardTouch } from './graph-explore';
-import { TUTOR_V2_ANSWER_ON_PAGE, TUTOR_V2_GRAPH_SLIDERS } from '../orchestrator/flags';
+import { TUTOR_V2_ANSWER_ON_PAGE, TUTOR_V2_GRAPH_SLIDERS, TUTOR_V2_HEARD_KEY } from '../orchestrator/flags';
+import { goalForProblem } from './progress';
 import { leftOpen } from './part-close';
 import { addressFact, discussionOf, effectiveMinutes, lastReplyNotes, offSubject, reflectAsked, reflectAtMinutes, renderThinking, stagePace, untoldCases } from './discussion';
 import { v2NoteTargetsOn } from './note-targets';
@@ -461,6 +462,8 @@ export function renderFacts(session: V2Session, state: V2State, f: V2TurnFacts):
   if (f.stopAsked) lines.push('the student\'s words just now asked to end the session');
   if (f.roomVoices && session.mode === 'voice') lines.push(roomVoicesFact(f.roomVoices));
   const bare = v2BareProblemLine(session, state, f.heard ?? null);
+  const keyHeard = v2HeardKeyLine(session, state, f.heard ?? null);
+  if (keyHeard) lines.push(keyHeard);
   if (bare) lines.push(bare);
   if (TUTOR_V2_GRAPH_SLIDERS && planUsesSliders(session) && !state.closed) lines.push(GRAPH_SLIDERS_FACT);
   const movable = TUTOR_V2_GRAPH_SLIDERS && !state.closed ? (state.board.pages[state.board.current]?.items ?? []).map((it) => (it.args as { explore?: { params?: Array<{ name: string }> } } | undefined)?.explore).filter(Boolean).pop() : undefined;
@@ -518,4 +521,28 @@ export function v2BareProblemLine(session: V2Session, state: V2State, heard: str
   const at = items.map((it) => it.tool).lastIndexOf('show_problem');
   if (at < 0 || at !== items.length - 1) return null;
   return 'the problem on this page has nothing written under it. If what the student has just said settles it, write the answer and the line of working that gives it under the problem in this reply, on this page, before any new page or new problem; if it does not settle it, write nothing of the answer';
+}
+
+/** The numbers in a line of speech or an answer, signs read from words too ("minus 5" is −5). */
+export function v2SpokenNumbers(text: string): string[] {
+  const t = text.replace(/[−–]/g, '-').replace(/\b(?:minus|negative)\s+(?=\d)/gi, '-').replace(/\bplus\s+(?=\d)/gi, '');
+  return (t.match(/(?<![\d.])(?:(?<![\da-zA-Z)])-)?\d+(?:\.\d+)?/g) ?? []).map((x) => String(Number(x)));
+}
+
+/**
+ * The student has just said the numbers of the plan's answer to the problem on the page, in its order. A spoken
+ * answer has no brackets and no comma: "it'll be minus 5 and minus 7" for the vertex (−5, −7) was turned down
+ * ("the k part is right… so what is h?") and accepted a turn later (Praveen, portal-c65fe325 flag 5; six replays of
+ * the moment all accepted it, so the slip is rare, and the fact is there for the one time in several).
+ */
+export function v2HeardKeyLine(session: V2Session, state: V2State, heard: string | null, enabled: boolean = TUTOR_V2_HEARD_KEY): string | null {
+  if (!enabled || state.closed || !heard || !session.plan || session.homework || session.homeworkSheet) return null;
+  const card = [...(state.board.pages[state.board.current]?.items ?? [])].reverse().find((it) => it.tool === 'show_problem');
+  if (!card) return null;
+  const goal = Object.entries(state.problemCards ?? {}).find(([, id]) => id === card.id)?.[0] ?? goalForProblem(session.plan, card.summary);
+  const seg = session.plan.segments.find((x) => x.id === goal) as unknown as { expectedAnswer?: unknown; answer?: unknown } | undefined;
+  const key = typeof seg?.expectedAnswer === 'string' ? seg.expectedAnswer : typeof seg?.answer === 'string' ? seg.answer : '';
+  const want = v2SpokenNumbers(key); const got = v2SpokenNumbers(heard);
+  if (!want.length || want.length > 6 || want.join(' ') !== got.join(' ')) return null;
+  return `the numbers the student has just said (${got.join(', ').replace(/-/g, '−')}) are the numbers of the answer you hold for the problem on the page, in the same order. A spoken answer comes without brackets, commas or labels: unless their words attach these numbers to the wrong things, it is right, and turning it down would be your mistake`;
 }
