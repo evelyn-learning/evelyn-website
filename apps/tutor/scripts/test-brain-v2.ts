@@ -1348,7 +1348,7 @@ async function main() {
     const { rewriteForTTS } = await import('../src/lib/tutor/voice/tts-pronunciation');
     const { splitLatexToLines } = await import('../src/lib/tutor/whiteboard/equation-split');
     const { v2BareProblemLine } = await import('../src/lib/tutor/v2/facts');
-    check('speech: a number against a bracket multiplies it, and the square is the bracket\'s', /3 times the quantity x minus 2, squared, plus 6/.test(rewriteForTTS('Find the vertex of $y = 3(x - 2)^2 + 6$.')), rewriteForTTS('Find the vertex of $y = 3(x - 2)^2 + 6$.'));
+    check('speech: a number against a bracket multiplies it, and the square is the bracket\'s', /3 times the quantity x minus 2, squared plus 6/.test(rewriteForTTS('Find the vertex of $y = 3(x - 2)^2 + 6$.')), rewriteForTTS('Find the vertex of $y = 3(x - 2)^2 + 6$.'));
     check('speech: the letter a against a bracket is said as the letter', /A times the quantity x minus h, squared/.test(rewriteForTTS('This graph is $y = a(x - h)^2 + k$.')));
     check('speech: f(x) and a point are left alone', /f of x/.test(rewriteForTTS('$f(x) = x^2$')) && !/quantity/.test(rewriteForTTS('the point (2, 3) and $f(x+1)$')), rewriteForTTS('the point (2, 3) and $f(x+1)$'));
     check('speech: a letter named in plain words is the letter', /starting with A\./.test(rewriteForTTS('what each letter does, starting with a.')) && /if A becomes negative/.test(rewriteForTTS('if a becomes negative, what happens?')) && /a parabola/.test(rewriteForTTS('This is a parabola.')));

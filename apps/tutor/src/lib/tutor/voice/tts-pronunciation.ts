@@ -2882,12 +2882,12 @@ export function rewriteForTTS(raw: string, opts?: RewriteForTTSOptions): string 
  * x minus 2, squared". Only a bracket with a plus or a minus inside: f(x) and a point (2, 3) are left alone.
  */
 export function speakBracketProducts(t: string): string {
-  const inner = String.raw`\(([^()]*\b(?:plus|minus)\b[^()]*)\)`;
-  const power = String.raw`(\s+(?:squared|cubed|to the (?:power of \S+|\S+ power)))?`;
+  // Only a bracket that is raised to a power: there the ear cannot tell what is squared. Said once: a bracket whose
+  // inside was already put this way is left as it is, so the rewrite can run twice over a sentence.
+  const inner = String.raw`\(((?:(?!the quantity)[^()])*\b(?:plus|minus)\b(?:(?!the quantity)[^()])*)\)`;
+  const power = String.raw`(\s+(?:squared|cubed))`;
   // A number or a single letter standing right against the bracket multiplies it (f, g and h name functions).
   const led = new RegExp(String.raw`(?<![A-Za-z])(\d+(?:\.\d+)?|[A-EI-Za-eik-z])${inner}${power}`, 'g');
-  let out = t.replace(led, (_m, k: string, body: string, pw?: string) => `${k === 'a' ? 'A' : k} times the quantity ${body.trim()}${pw ? `,${pw},` : ''}`);
-  const bare = new RegExp(String.raw`${inner}(\s+(?:squared|cubed|to the (?:power of \S+|\S+ power)))`, 'g');
-  out = out.replace(bare, (_m, body: string, pw: string) => `the quantity ${body.trim()},${pw},`);
-  return out.replace(/,\s*,/g, ',').replace(/,\s*([.?!])/g, '$1');
+  const out = t.replace(led, (_m, k: string, body: string, pw: string) => `${k === 'a' ? 'A' : k} times the quantity ${body.trim()},${pw}`);
+  return out.replace(new RegExp(String.raw`${inner}${power}`, 'g'), (_m, body: string, pw: string) => `the quantity ${body.trim()},${pw}`);
 }
