@@ -465,10 +465,18 @@ export function renderFacts(session: V2Session, state: V2State, f: V2TurnFacts):
   const keyHeard = v2HeardKeyLine(session, state, f.heard ?? null);
   if (keyHeard) lines.push(keyHeard);
   if (bare) lines.push(bare);
+  // A lesson that opens on a cover with a figure goes on as it began: the first board was a note listing the lesson's
+  // points and formulas, where the run before had opened on a graph (Praveen, portal-5dbd3034).
+  if (!state.closed && state.board.pages.every((pg) => pg.items.length === 0) && (session.plan as { metadata?: { cover?: { figure?: unknown } } } | undefined)?.metadata?.cover?.figure) lines.push('the student has opened this lesson on a cover that shows a figure of its subject. The first thing on the board is a picture too (a graph or a diagram of what the lesson is about, drawn with the words that speak of it), not a note listing what the lesson will cover: its points and formulas go up later, each when it is taught');
   if (TUTOR_V2_GRAPH_SLIDERS && planUsesSliders(session) && !state.closed) lines.push(GRAPH_SLIDERS_FACT);
-  const movable = TUTOR_V2_GRAPH_SLIDERS && !state.closed ? (state.board.pages[state.board.current]?.items ?? []).map((it) => (it.args as { explore?: { params?: Array<{ name: string }> } } | undefined)?.explore).filter(Boolean).pop() : undefined;
-  if (movable?.params?.length) lines.push(GRAPH_ON_PAGE_FACT(movable.params.map((q) => q.name)));
-  if (TUTOR_V2_GRAPH_SLIDERS && f.boardTouch) lines.push(boardTouchFact(f.boardTouch));
+  const movable = TUTOR_V2_GRAPH_SLIDERS && !state.closed ? (state.board.pages[state.board.current]?.items ?? []).map((it) => (it.args as { explore?: { params?: Array<{ name: string; value: number }> } } | undefined)?.explore).filter(Boolean).pop() : undefined;
+  if (movable?.params?.length) {
+    lines.push(GRAPH_ON_PAGE_FACT(movable.params.map((q) => q.name)));
+    // Every turn, moved or not: the values as the screen holds them, or the starting ones when the client sent none.
+    const names = movable.params.map((q) => q.name);
+    const sent = f.boardTouch && names.every((k) => k in f.boardTouch!.values) ? f.boardTouch : null;
+    lines.push(boardTouchFact(sent ?? { values: Object.fromEntries(movable.params.map((q) => [q.name, q.value])), moved: [] }));
+  }
   // The student has said yes to what the last reply named as coming next. Told nothing, the tutor named it again in
   // the same words: "Next is parallel lines cut by a transversal, where…", "Uh, yes", "Next is parallel lines cut by a
   // transversal, the line that…" (ACT Math, portal-87303e9f: "sounding a little robotic").

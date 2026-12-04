@@ -1337,10 +1337,12 @@ async function main() {
     check('sliders: and the ordinary curve for the starting values', /\(1\)\(x - \(0\)\)\^2 \+ \(0\)/.test(JSON.stringify(call.args.functions)), call.args.functions);
     check('sliders: a graph with no slider line is as before', inlineToolCall({ kind: 'graph', attrs: {}, body: 'x^2' } as never).args.explore === undefined);
     const fact = boardTouchFact({ title: 'Vertex form', values: { a: -2, h: 0, k: 0 }, moved: ['a'] });
-    check('sliders: the fact says what they set and what they changed', /a = −2, h = 0, k = 0/.test(fact) && /they changed a\)/.test(fact), fact);
+    check('sliders: the fact says what they set and what they changed', /a = −2, h = 0, k = 0/.test(fact) && /the student moved a since your last reply/.test(fact), fact);
     check('sliders: a touch from the client is read, junk is not', readBoardTouch({ values: { a: 2, zz: 1, h: 'x' }, moved: ['a', 'q'] })?.moved.join() === 'a' && readBoardTouch({ values: {} }) === null);
     const voiceT = { studentName: 'M', subject: 'math', level: '9-10', mode: 'voice' } as never;
-    check('sliders: the move is in the turn\'s facts', /moved the slider on the graph/.test(renderFacts(voiceT, newV2State(1_000_000), { nowMs: 1_060_000, boardTouch: { values: { a: -2 }, moved: ['a'] } })));
+    const withGraph = { ...newV2State(1_000_000), board: { current: 0, pages: [{ title: 'p', items: [{ id: 'g', tool: 'show_function_graph', summary: 'y = a x^2', args: { explore: { functions: ['a x^2'], params: [{ name: 'a', value: 1, min: -3, max: 3, step: 0.1 }] } } }] }] } } as never;
+    check('sliders: the values are in the turn\'s facts while the graph is on the page', /stands at a = −2/.test(renderFacts(voiceT, withGraph, { nowMs: 1_060_000, boardTouch: { values: { a: -2 }, moved: ['a'] } })) && /stands at a = 1/.test(renderFacts(voiceT, withGraph, { nowMs: 1_060_000 })));
+    check('sliders: and not on a page without it', !/stands at/.test(renderFacts(voiceT, newV2State(1_000_000), { nowMs: 1_060_000, boardTouch: { values: { a: -2 }, moved: ['a'] } })));
     check('sliders: a move with no words opens the turn as a move', /moved a slider/.test(v2StudentBlock(null, { ...newV2State(0), history: [{ role: 'user', content: 'x' }] } as never, undefined, undefined, undefined, undefined, undefined, undefined, true)));
   }
   {
@@ -1373,6 +1375,18 @@ async function main() {
     const st = { ...newV2State(0), problemCards: { prac: 'c1' }, board: { pages: [{ title: 'p', items: [{ id: 'c1', tool: 'show_problem', summary: 'Find the vertex of $y = 4(x + 5)^2 - 7$.' }] }], current: 0 } } as never;
     check('answer: the key\'s numbers said aloud are named to the tutor', /turning it down would be your mistake/.test(v2HeardKeyLine(sess, st, "Uh, it'll be minus 5 and minus 7.") ?? ''));
     check('answer: other numbers are not', v2HeardKeyLine(sess, st, '5 and minus 7') === null && v2HeardKeyLine(sess, st, 'I am not sure') === null);
+  }
+  {
+    // Session portal-5dbd3034: the tutor spoke of slider values that were out of date.
+    const store = await import('../src/lib/tutor/v2/board-touch-store');
+    const { boardTouchFact } = await import('../src/lib/tutor/v2/graph-explore');
+    store.noteBoardValues('g', { a: 1, h: 0, k: 0 });
+    check('sliders: the values are sent before any move', store.takeBoardTouch()?.values.a === 1 && !store.hasBoardTouch());
+    store.recordBoardTouch('g', { a: -0.5, h: 0.2, k: 0 }, 'a'); store.recordBoardTouch('g', { a: -0.5, h: 0.9, k: -1.8 }, 'k');
+    const t1 = store.takeBoardTouch(); const t2 = store.takeBoardTouch();
+    check('sliders: a turn takes the present values and the letters moved', t1?.values.h === 0.9 && t1?.moved.join('') === 'ak');
+    check('sliders: the next turn still has the values, and no move', t2?.values.k === -1.8 && t2?.moved.length === 0 && !store.hasBoardTouch());
+    check('sliders: the fact gives the standing values', /stands at a = −0.5, h = 0.9, k = −1.8/.test(boardTouchFact(t2!)) && !/moved/.test(boardTouchFact(t2!).split('.')[0]));
   }
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed) process.exit(1);

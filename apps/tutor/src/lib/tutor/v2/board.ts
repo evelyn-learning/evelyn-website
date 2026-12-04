@@ -232,7 +232,11 @@ export function applyToModelBoard(board: V2Board, id: string, name: string, args
   // Taken back to the one-variable page for one more problem, the student worked it there and the board jumped to
   // the last page to write their working (Digital SAT, portal-b0efc3c2).
   if (name === 'show_problem') delete board.look;
-  board.pages[board.current].items.push({ id, tool: name, summary, core, ...(name === 'show_function_graph' ? { args: { functions: args.functions, inequalities: args.inequalities, points: args.points, segments: args.segments, xRange: args.xRange, yRange: args.yRange, title: args.title, ...(args.explore ? { explore: args.explore } : {}) } } : {}) });
+  // A movable graph is recorded by its letters: recorded as its starting curve, "(1)(x - (0))^2 + (0)", its zeros were
+  // read back as the sliders' present values (portal-5dbd3034 flag 2).
+  const ex = name === 'show_function_graph' ? (args.explore as { functions?: string[]; params?: Array<{ name: string }> } | undefined) : undefined;
+  const record = ex?.functions?.length && ex.params?.length ? `${ex.functions.map((x) => `y = ${x}`).join('; ')}, drawn with sliders for ${ex.params.map((q) => q.name).join(', ')} that the student moves (their present values come with each turn)` : summary;
+  board.pages[board.current].items.push({ id, tool: name, summary: record, core, ...(name === 'show_function_graph' ? { args: { functions: args.functions, inequalities: args.inequalities, points: args.points, segments: args.segments, xRange: args.xRange, yRange: args.yRange, title: args.title, ...(args.explore ? { explore: args.explore } : {}) } } : {}) });
   return { painted: true, detail: `painted on page ${board.current + 1}` };
 }
 

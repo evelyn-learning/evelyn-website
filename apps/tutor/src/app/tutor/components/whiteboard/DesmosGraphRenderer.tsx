@@ -578,7 +578,9 @@ const DesmosGraphRendererInner = forwardRef<DesmosGraphRef, DesmosGraphRendererP
             className="w-full"
             // Fixed pixel box; applyUniformBounds() pads the math bounds to this
             // box's aspect ratio so the scale is uniform (circles stay circular).
-            style={{ height: PLOT_H, maxHeight: 450 }}
+            // In a short lesson frame the box gives way, so the curve's label under it is not pushed below the
+            // typing bar (Praveen, portal-5dbd3034: "the label below getting hidden").
+            style={{ height: PLOT_H, maxHeight: 'max(240px, min(450px, calc(100dvh - 330px)))' }}
           />
           {/* Feature marks over the labelled points — invisible, never
               intercept input; the scribble overlay resolves them by rect. */}

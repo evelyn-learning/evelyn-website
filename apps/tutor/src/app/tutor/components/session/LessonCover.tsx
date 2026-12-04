@@ -74,10 +74,10 @@ export function LessonCover({ cover, title, teacherName, minutes, started, onSta
         {figure && (
           // Before the tap the figure is partly drawn: its left part inked, the rest faint. The tap draws it across.
           <div className="relative pointer-events-none select-none" aria-hidden>
-            <div className="opacity-20">{<CommandRenderer command={figure as never} />}</div>
-            <div className="absolute inset-0" style={{ clipPath: started ? 'inset(0 0 0 0)' : 'inset(0 56% 0 0)', transition: 'clip-path 2.6s cubic-bezier(.3,.1,.2,1)' }}>
-              <CommandRenderer command={figure as never} />
-            </div>
+            {/* Drawn once, with a veil of paper over the part not yet inked. Two copies, one faint and one clipped, did
+                not always come out the same size, and the inked half sat off the faint one (Praveen, 2026-12-03). */}
+            <CommandRenderer command={figure as never} />
+            <div className="absolute inset-0 bg-[#fbf8f1]/80" style={{ clipPath: started ? 'inset(0 0 0 100%)' : 'inset(0 0 0 44%)', transition: 'clip-path 2.6s cubic-bezier(.3,.1,.2,1)' }} />
           </div>
         )}
       </div>

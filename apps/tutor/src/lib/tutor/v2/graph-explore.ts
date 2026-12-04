@@ -71,11 +71,11 @@ export function startValues(params: GraphParam[]): Record<string, number> {
 
 const show = (v: number) => String(Math.round(v * 100) / 100).replace(/^-/, '−');
 
-/** One line of a turn's facts: what the student has set on the graph. */
+/** One line of a turn's facts: what the graph holds as the turn is sent, and what the student moved since the last. */
 export function boardTouchFact(t: V2BoardTouch): string {
   const all = Object.entries(t.values).map(([k, v]) => `${k} = ${show(v)}`).join(', ');
   const moved = t.moved.filter((k) => k in t.values);
-  return `the student has moved the slider${moved.length === 1 ? '' : 's'} on the graph${t.title ? ` "${t.title}"` : ''}: it now shows ${all}${moved.length ? ` (they changed ${moved.join(' and ')})` : ''}. The board draws the curve for these values; anything you say about the graph has to be true of the curve as it now stands. Do not put the graph up again to show what their move did: they are looking at it`;
+  return `the graph with sliders${t.title ? ` "${t.title}"` : ''} stands at ${all}, read from the screen as this turn began${moved.length ? ` (the student moved ${moved.join(' and ')} since your last reply)` : ''}. These are the values the student sees; any value you or the board named earlier for these letters is out of date, and the curve on screen is the one these give. Whatever you say about the graph has to be true of it as it stands. Do not read the values out as news, and do not put the graph up again: they are looking at it. They may move a slider again while you speak, so when your next step hangs on an exact value, ask them to set it or to read it off`;
 }
 
 /** Reads the touch a client sent with a turn; null when it is not one. */

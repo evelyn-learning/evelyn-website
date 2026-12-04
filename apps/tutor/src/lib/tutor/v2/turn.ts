@@ -507,7 +507,7 @@ export async function runV2Turn(given: V2TurnInput): Promise<V2TurnResult> {
   const discussion = !!discussionOf(session.plan);
   // The first turn after a change of language carries the engine's note of it in place of the student's words.
   const changedFrom = input.studentSaid === null ? lessonLanguageOf(input.facts?.languageChangedFrom) : null;
-  const studentText = changedFrom ? v2LanguageChangedNote(changedFrom, v2CurrentLanguage(session.languages)) : v2StudentBlock(input.studentSaid, state, input.facts?.silenceSeconds, input.facts?.resumed, session, input.facts?.timeCheck, input.facts?.roomVoices, input.facts?.reopened, !!input.facts?.boardTouch);
+  const studentText = changedFrom ? v2LanguageChangedNote(changedFrom, v2CurrentLanguage(session.languages)) : v2StudentBlock(input.studentSaid, state, input.facts?.silenceSeconds, input.facts?.resumed, session, input.facts?.timeCheck, input.facts?.roomVoices, input.facts?.reopened, !!input.facts?.boardTouch?.moved?.length);
   // Task 7f: the time switches for this turn. A taught lesson's time is up at the box plus the overrun margin (F).
   const tf = v2TimeFlags(input.timeFlags, session);
   // Task 7n (PART_ASK_LANGS): the lesson's teaching languages, whose language packs read its part asks and answers.

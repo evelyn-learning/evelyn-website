@@ -10,7 +10,7 @@ import { Mafs, Coordinates, Plot } from 'mafs';
 import 'mafs/core.css';
 import { parseFunctionString } from '@/lib/tutor/whiteboard/math-expr';
 import { startValues, substituteParams, type GraphExplore } from '@/lib/tutor/v2/graph-explore';
-import { recordBoardTouch } from '@/lib/tutor/v2/board-touch-store';
+import { noteBoardValues, recordBoardTouch } from '@/lib/tutor/v2/board-touch-store';
 import { InlineMathText } from './InlineMathText';
 
 const CURVE = ['#2563eb', '#dc2626', '#16a34a'];
@@ -33,6 +33,9 @@ export default function ExploreGraphRenderer({ title, xRange, yRange, xLabel, yL
   const start = useMemo(() => startValues(explore.params), [explore.params]);
   const [values, setValues] = useState<Record<string, number>>(() => held.get(key) ?? start);
   useEffect(() => { held.set(key, values); }, [key, values]);
+  // The tutor is told what this graph holds from the moment it is drawn, moved or not.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { noteBoardValues(title, values); }, [key]);
 
   const live = useMemo(() => explore.functions.map((f) => parseFunctionString(substituteParams(f, values))), [explore.functions, values]);
   const first = useMemo(() => explore.functions.map((f) => parseFunctionString(substituteParams(f, start))), [explore.functions, start]);

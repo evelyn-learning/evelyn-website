@@ -494,9 +494,12 @@ export default function TutorSession(props: TutorSessionProps) {
   const [startCard, setStartCard] = useState<{ title?: string; lines: string[] } | undefined>(undefined);
   // A plan may carry a cover for the start screen (plan metadata `cover`, LessonCover.tsx).
   const [cover, setCover] = useState<{ data: LessonCoverData; minutes?: number } | undefined>(undefined);
+  // Until the plan has answered, the start screen is held blank: the orb showed first and the cover replaced it.
+  const [coverPending, setCoverPending] = useState(false);
   useEffect(() => {
-    if (!selectedLessonPlanId) { setStartCard(undefined); setCover(undefined); return; }
+    if (!selectedLessonPlanId) { setStartCard(undefined); setCover(undefined); setCoverPending(false); return; }
     let gone = false;
+    setCoverPending(TUTOR_LESSON_COVER);
     fetch(`/api/tutor/lesson-plans/${encodeURIComponent(selectedLessonPlanId)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { plan?: { estimatedMinutes?: number; metadata?: { cover?: unknown; startCard?: { title?: string; lines?: string[] } } } } | null) => {
@@ -505,7 +508,8 @@ export default function TutorSession(props: TutorSessionProps) {
         if (!gone) setCover(c ? { data: c, ...(typeof data?.plan?.estimatedMinutes === 'number' ? { minutes: data.plan.estimatedMinutes } : {}) } : undefined);
         if (!gone) setStartCard(card && Array.isArray(card.lines) && card.lines.length ? { ...(card.title ? { title: card.title } : {}), lines: card.lines } : undefined);
       })
-      .catch(() => { /* the generic start lines stand */ });
+      .catch(() => { /* the generic start lines stand */ })
+      .finally(() => { if (!gone) setCoverPending(false); });
     return () => { gone = true; };
   }, [selectedLessonPlanId]);
   const [nudgeDismissed, setNudgeDismissed] = useState(false);
@@ -2378,6 +2382,7 @@ export default function TutorSession(props: TutorSessionProps) {
         objective={objective}
         startCard={startCard}
         cover={cover ? { ...cover, teacherName: teacherPersona?.name } : undefined}
+        coverPending={coverPending}
         beats={beatsEl}
         agendaRail={agendaRailEl}
         agendaRailVertical={agendaRailVerticalEl}

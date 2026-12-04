@@ -78,6 +78,8 @@ export interface SessionStageProps {
   startCard?: { title?: string; lines: string[] };
   /** The lesson's cover (plan metadata `cover`, LessonCover.tsx): a voice lesson opens on it instead of the orb. */
   cover?: { data: LessonCoverData; teacherName?: string; minutes?: number };
+  /** The plan that may carry a cover has not answered yet: the start screen waits, so the orb is not shown first. */
+  coverPending?: boolean;
   beats?: ReactNode;             // practice meter; legacy plan strip (<LessonPlanProgress/>) only when the agenda rail is off
   /** Agenda rail (2026-08-10): persistent content-labeled progress rail,
    *  horizontal orientation, rendered above the board when not fullscreen.
@@ -281,7 +283,7 @@ const TITLE_REVEAL_MS = 4000;
 export default function SessionStage(props: SessionStageProps) {
   const {
     sessionMode = 'voice',
-    lessonTitle, subtitle, headerBrand, hasPlan, isFreePractice, objective, startCard, cover, beats, agendaRail, agendaRailVertical, controls, adaptiveMenu, headerClock, toolsLow = false, toolCluster = false, onFullscreenApi, endControl, questionPin, questionPinKey, hiccupPin, actionPin,
+    lessonTitle, subtitle, headerBrand, hasPlan, isFreePractice, objective, startCard, cover, coverPending, beats, agendaRail, agendaRailVertical, controls, adaptiveMenu, headerClock, toolsLow = false, toolCluster = false, onFullscreenApi, endControl, questionPin, questionPinKey, hiccupPin, actionPin,
     voiceState, thinkingCueText = null, warmupOverlay = false, micLevelRef, listeningHint, started = false, liveCaption, boardEmpty, board, boardPages, hideQuickStarts, voiceInput, transcript, transcriptCount = 0,
     quickActions, onStudentInput, onControlMessage,
     mockAgenda, mockAgendaRemaining, mockDrawer, mockCorrectDrawer, onPickAgendaItem, agendaEngaged = false,
@@ -1333,6 +1335,7 @@ export default function SessionStage(props: SessionStageProps) {
 
         {/* presence overlay when the board is empty. pb clears the floating
             caption+dock bar so the starter chips never sit under it. */}
+        {boardEmpty && !cover && coverPending && sessionMode !== 'text' && !started && <div className="absolute inset-0 z-[6] bg-white" aria-hidden />}
         {boardEmpty && cover && sessionMode !== 'text' && !agendaEngaged && (orbStarts || started) && (
           <LessonCover cover={cover.data} title={titleTooltip ?? ''} teacherName={cover.teacherName} minutes={cover.minutes} started={started} onStart={onOrbStart} startLabel={S.startLesson} startingLabel={S.voiceState.thinking ?? ''} />
         )}
