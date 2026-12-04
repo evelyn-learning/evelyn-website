@@ -1584,6 +1584,14 @@ const A_VARIABLE_REPLACEMENTS: Replacement[] = [
   //   followed by a noun — clause-final 'a' after a math preposition is
   //   always the variable)
   { pattern: /(?<=\b(?:over|by|times|plus|minus)\s)a\b(?=\s*(?:[.,;:!?]|$))/gi, replacement: 'A' },
+  // A letter the lesson is about, named in plain words (quadratics with sliders, portal-2978bff6: "starting with a.",
+  // "if a becomes negative", "the slider for a down to -1" were all said as the article). Shapes an article cannot take:
+  //   the last word of its clause ("…starting with a.")
+  { pattern: /(?<!\bwhat\s)\ba\b(?=[.;:!?](?:\s|$)|,\s)(?<=\b(?:with|for|of|to|is|on|letter|called|change|changes|move|moves|make|makes|set|sets|drag|drags)\sa)/gi, replacement: 'A' },
+  //   before a verb and a value ("a becomes negative", "a is 2", "a goes to −1")
+  { pattern: /\ba\b(?=\s+(?:becomes?|is|was|were|goes|gets|stays|changes|turns|equals)\s+(?:to\s+)?(?:negative|positive|zero|bigger|smaller|larger|greater|less|[-−]?\d))/gi, replacement: 'A' },
+  //   after "the slider for" / "the letter" / "the sign of", unless a noun follows
+  { pattern: /(?<=\b(?:slider for|sliders for|the letter|the sign of|the size of)\s)a\b(?!\s+(?:slider|curve|parabola|graph|number|function|point|line|value|letter|new|different)\b)/gi, replacement: 'A' },
   // "substitute a" / "solve for a" / "value of a" / "values of a"
   { pattern: /(?<=\b(?:substitute|solve for|value of|values of)\s)a\b/gi, replacement: 'A' },
   // "of a and b" — e.g. "the ratio of a and b"

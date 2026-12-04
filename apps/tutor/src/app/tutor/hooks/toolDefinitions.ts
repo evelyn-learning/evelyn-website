@@ -2408,6 +2408,8 @@ export function mapFunctionCallToCommand(funcName: string, funcArgs: Record<stri
         // Passed through as sent; the graph gate (graph-inequalities.ts)
         // validates and normalises them before anything is painted.
         ...(funcArgs.inequalities != null ? { inequalities: funcArgs.inequalities } : {}),
+        // A graph with sliders the student moves (v2/graph-explore.ts): the curve with its letters, and the sliders.
+        ...(funcArgs.explore && typeof funcArgs.explore === 'object' ? { explore: funcArgs.explore } : {}),
       },
     };
   }

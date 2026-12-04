@@ -51,13 +51,7 @@ export default function ExploreGraphRenderer({ title, xRange, yRange, xLabel, yL
       <div className="mb-1 text-center text-lg text-slate-800">
         <InlineMathText text={`$y = ${explore.functions[0]}$`} />
       </div>
-      <Mafs viewBox={viewBox} preserveAspectRatio={false} height={300}>
-        <Coordinates.Cartesian />
-        {moved && first.map((f, i) => <Plot.OfX key={`s${i}`} y={f} color="#94a3b8" style="dashed" weight={1.5} />)}
-        {live.map((f, i) => <Plot.OfX key={`l${i}`} y={f} color={CURVE[i % CURVE.length]} weight={3} />)}
-      </Mafs>
-      {(xLabel || yLabel) && <p className="mt-1 text-center text-xs text-slate-500">{[xLabel && `across: ${xLabel}`, yLabel && `up: ${yLabel}`].filter(Boolean).join(' · ')}</p>}
-      <div className="mx-auto mt-3 grid max-w-xl gap-2">
+      <div className="mx-auto mb-3 mt-2 grid max-w-xl gap-2">
         {explore.params.map((p, i) => (
           <label key={p.name} className="flex items-center gap-3 text-sm text-slate-700">
             <span className="w-24 shrink-0 rounded-lg px-2 py-1 text-center font-semibold tabular-nums text-white" style={{ background: SLIDER[i % SLIDER.length] }}>
@@ -78,6 +72,12 @@ export default function ExploreGraphRenderer({ title, xRange, yRange, xLabel, yL
           Drag a slider.{moved && <> The dashed line is where the curve began. <button type="button" className="underline" onClick={() => { setValues(start); explore.params.forEach((p) => recordBoardTouch(title, start, p.name)); }}>Put it back</button></>}
         </p>
       </div>
+      <Mafs viewBox={viewBox} preserveAspectRatio={false} height={260}>
+        <Coordinates.Cartesian />
+        {moved && first.map((f, i) => <Plot.OfX key={`s${i}`} y={f} color="#94a3b8" style="dashed" weight={1.5} />)}
+        {live.map((f, i) => <Plot.OfX key={`l${i}`} y={f} color={CURVE[i % CURVE.length]} weight={3} />)}
+      </Mafs>
+      {((xLabel && xLabel !== 'x') || (yLabel && yLabel !== 'y')) && <p className="mt-1 text-center text-xs text-slate-500">{[xLabel && `across: ${xLabel}`, yLabel && `up: ${yLabel}`].filter(Boolean).join(' · ')}</p>}
     </div>
   );
 }
