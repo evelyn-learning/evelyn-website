@@ -818,6 +818,15 @@ fi
 # HTML) are never in any manifest, so they are never flagged for deletion.
 # First-ever deploy: previous manifest doesn't exist, diff is empty, no-op.
 #
+# Route cache: since Next 16.5, `next start` writes rendered pages to
+# .next/server/route-cache at RUNTIME, and nothing above removes them. On
+# 2026-12-04 the cache from the previous build survived the deploy and kept
+# serving /tutor-portal/embed with <script> tags for chunks the static prune
+# had just deleted — every partner embed link showed "This page couldn't load"
+# (ChunkLoadError) for two days. It is cleared between `pm2 delete` and
+# `pm2 start`, so the new process never reads the old build's pages and the
+# old process never loses them while it is still serving.
+#
 # Ordering note: the .next/server/chunks prune runs AFTER `pm2 start`, unlike
 # the public/ and .next/static prunes which run before. The orphan set is by
 # definition the chunks the OUTGOING process was running on; deleting them
@@ -867,6 +876,7 @@ run_remote_command "cd $REMOTE_DIR && \
   if [ -s .deploy-static-manifest ]; then find $APP_DIR/.next/static -type f | LC_ALL=C sort > /tmp/.static-have.$TMP_TAG && LC_ALL=C sort .deploy-static-manifest > /tmp/.static-keep.$TMP_TAG && comm -23 /tmp/.static-have.$TMP_TAG /tmp/.static-keep.$TMP_TAG > /tmp/.static-orphans.$TMP_TAG && if [ -s /tmp/.static-orphans.$TMP_TAG ]; then echo \"Pruning \$(wc -l < /tmp/.static-orphans.$TMP_TAG) orphaned .next/static file(s) from prior builds\"; xargs -r rm -f < /tmp/.static-orphans.$TMP_TAG; else echo \"No orphaned .next/static files to prune.\"; fi && rm -f /tmp/.static-have.$TMP_TAG /tmp/.static-keep.$TMP_TAG /tmp/.static-orphans.$TMP_TAG; else echo \"WARN: .deploy-static-manifest missing/empty — skipping static prune (safety)\"; fi && \
   if [ -d node_modules ] && [ \"\$(cat .deploy-lock-hash 2>/dev/null)\" = \"$LOCK_HASH\" ]; then echo \"npm ci skipped — package-lock.json unchanged since the last install ($LOCK_HASH)\"; else echo \"npm ci — lockfile changed or first install\" && npm ci --omit=dev && echo \"$LOCK_HASH\" > .deploy-lock-hash; fi && \
   (pm2 delete $PM2_NAME 2>/dev/null || true) && \
+  if [ -d $APP_DIR/.next/server/route-cache ]; then rm -rf $APP_DIR/.next/server/route-cache && echo \"Cleared .next/server/route-cache (pages cached by the previous build)\"; fi && \
   (cd $REMOTE_DIR/$APP_DIR && pm2 start ../../node_modules/.bin/next --name $PM2_NAME -- start -p $PM2_PORT) && \
   pm2 save && \
   if [ -s .deploy-server-chunks-manifest ]; then find $APP_DIR/.next/server/chunks -type f | LC_ALL=C sort > /tmp/.srv-have.$TMP_TAG && LC_ALL=C sort .deploy-server-chunks-manifest > /tmp/.srv-keep.$TMP_TAG && comm -23 /tmp/.srv-have.$TMP_TAG /tmp/.srv-keep.$TMP_TAG > /tmp/.srv-orphans.$TMP_TAG && if [ -s /tmp/.srv-orphans.$TMP_TAG ]; then echo \"Pruning \$(wc -l < /tmp/.srv-orphans.$TMP_TAG) orphaned .next/server/chunks file(s) from prior builds\"; xargs -r rm -f < /tmp/.srv-orphans.$TMP_TAG; else echo \"No orphaned .next/server/chunks files to prune.\"; fi && rm -f /tmp/.srv-have.$TMP_TAG /tmp/.srv-keep.$TMP_TAG /tmp/.srv-orphans.$TMP_TAG; else echo \"WARN: .deploy-server-chunks-manifest missing/empty — skipping server-chunk prune (safety)\"; fi" || {
