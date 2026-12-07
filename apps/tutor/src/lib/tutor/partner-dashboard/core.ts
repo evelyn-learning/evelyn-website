@@ -82,6 +82,11 @@ export function newPartnerSecret(): string {
 /** Ids no self-serve partner may take: ours, the test rows, and words a URL or a log line would misread. */
 const RESERVED_ID = /^(?:evelyn|admin|api|app|demo|test|trial|sandbox|portal|partner|internal|system|root|support|null|undefined|www|tutor)(?:-|$)|test$/;
 
+/** What people type in the company box when they have no company. Not a name: an id made from it says nothing
+ *  about the partner, and the second person to type it gets `personal-3f2a1b` (12-06, partner `personal`). Matched
+ *  against the whole slug, so "Personal Tutors Ltd" still gets its own id. */
+const FILLER_COMPANY = /^(?:(?:my|just|a|an|the)-)?(?:personal|personal-(?:use|project|account|purposes?)|none|nil|nothing|n-a|not-applicable|na|self|self-employed|individual|independent|freelancer?|private|home|me|myself|company|my-company|startup|unknown|hobby|hobbyist|tbd|tba|indie|solo|student|developer|dev|no-company|no|own)$/;
+
 /** The partner id suggested by a company name: lower-case letters, digits and hyphens, 3 to 28 characters.
  *  Null when the name gives nothing usable (the caller then falls back to a random id). */
 export function partnerIdFromCompany(company: string): string | null {
@@ -93,7 +98,7 @@ export function partnerIdFromCompany(company: string): string | null {
     .replace(/^-+|-+$/g, '')
     .slice(0, 28)
     .replace(/-+$/g, '');
-  if (slug.length < 3 || !/^[a-z]/.test(slug) || RESERVED_ID.test(slug)) return null;
+  if (slug.length < 3 || !/^[a-z]/.test(slug) || RESERVED_ID.test(slug) || FILLER_COMPANY.test(slug)) return null;
   return slug;
 }
 
