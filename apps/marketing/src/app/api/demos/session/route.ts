@@ -80,6 +80,11 @@ function hashIP(ip: string): string {
   return crypto.createHash("sha256").update(ip + process.env.NEXTAUTH_SECRET || "salt").digest("hex").slice(0, 16);
 }
 
+/** Only a same-site path is kept: the value comes from the browser. */
+function cleanPage(page: unknown): string | undefined {
+  return typeof page === "string" && page.startsWith("/") ? page.slice(0, 200) : undefined;
+}
+
 export async function POST(request: NextRequest) {
   try {
     // Skip tracking for logged-in admin users
@@ -117,6 +122,7 @@ export async function POST(request: NextRequest) {
       interactions,
       ended,
       duration,
+      page,
     } = body;
 
     // Validate required fields
@@ -180,6 +186,7 @@ export async function POST(request: NextRequest) {
         deviceType,
         ipHash: hashIP(ip),
         location: location || undefined,
+        page: cleanPage(page),
       },
       $push: {
         interactions: { $each: sanitizedInteractions },

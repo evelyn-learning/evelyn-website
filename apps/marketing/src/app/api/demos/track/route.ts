@@ -87,6 +87,11 @@ function hashIP(ip: string): string {
   return crypto.createHash("sha256").update(ip + process.env.NEXTAUTH_SECRET || "salt").digest("hex").slice(0, 16);
 }
 
+/** Only a same-site path is kept: the value comes from the browser. */
+function cleanPage(page: unknown): string | undefined {
+  return typeof page === "string" && page.startsWith("/") ? page.slice(0, 200) : undefined;
+}
+
 export async function POST(request: NextRequest) {
   try {
     // Skip tracking for logged-in admin users
@@ -120,6 +125,7 @@ export async function POST(request: NextRequest) {
       sessionId,
       duration,
       referrer,
+      page,
       metadata,
       // New client-side fields
       language,
@@ -179,6 +185,7 @@ export async function POST(request: NextRequest) {
       duration: duration || undefined,
       deviceType,
       referrer: referrer || request.headers.get("referer") || undefined,
+      page: cleanPage(page),
       userAgent: userAgent.slice(0, 500), // Limit length
       ipHash: hashIP(ip),
       // Location from IP geolocation
@@ -208,6 +215,7 @@ export async function POST(request: NextRequest) {
               deviceType,
               ipHash: hashIP(ip),
               location: location || undefined,
+              page: cleanPage(page),
               interactions: [],
               "summary.totalInteractions": 0,
               "summary.messageCount": 0,

@@ -66,7 +66,7 @@ export default function PlagiarismDetectionShowcase() {
 
   return (
     <main className="min-h-screen bg-slate-50 py-8 px-4">
-      <DemoTracker productId="plagiarism-detection" productTitle="Plagiarism & AI Detection" gate={false}>
+      <DemoTracker productId="plagiarism-detection-showcase" productTitle="Plagiarism & AI Detection (access-code page)" gate={false}>
         <PlagiarismDetector />
       </DemoTracker>
     </main>

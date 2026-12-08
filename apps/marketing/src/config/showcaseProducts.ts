@@ -18,5 +18,8 @@ export const CLIENT_SHOWCASE_IDS: ClientShowcase[] = [
   { productId: 'explorer-academy', name: 'Explorer Academy', url: '/showcase/explorer-academy' },
   { productId: 'rocketship', name: 'Rocketship Innovation School', url: '/showcase/rocketship' },
   { productId: 'garfield-county', name: 'Garfield County / Panguitch Middle', url: '/showcase/garfield-county' },
-  { productId: 'plagiarism-detection', name: 'Plagiarism & AI Detection', url: '/showcase/plagiarism-detection' },
+  // Own id since 2026-12-09: under the public product page's id
+  // (`plagiarism-detection`) this card counted every visit to
+  // /products/plagiarism-detection as a showcase visit.
+  { productId: 'plagiarism-detection-showcase', name: 'Plagiarism & AI Detection (access-code page)', url: '/showcase/plagiarism-detection' },
 ];

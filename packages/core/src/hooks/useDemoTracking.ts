@@ -28,6 +28,13 @@ function useOptionalSession() {
   }
 }
 
+/** Path of the page the demo is on. Several pages can show the same product
+ *  (the public product page, an access-code showcase), and without the path
+ *  their visits cannot be told apart. */
+function currentPage(): string | undefined {
+  return typeof window !== "undefined" ? window.location.pathname.slice(0, 200) : undefined;
+}
+
 const FLUSH_THRESHOLD = 10;
 const FLUSH_INTERVAL_MS = 30_000;
 
@@ -94,6 +101,7 @@ export function useDemoTracking({ productId, productTitle }: TrackingOptions) {
         interactions: items,
         ended: ended || false,
         duration,
+        page: currentPage(),
       });
 
       try {
@@ -160,6 +168,7 @@ export function useDemoTracking({ productId, productTitle }: TrackingOptions) {
           interactions: items,
           ended: true,
           duration,
+          page: currentPage(),
         });
         const blob = new Blob([payload], { type: "application/json" });
         navigator.sendBeacon("/api/demos/session", blob);
@@ -198,6 +207,7 @@ export function useDemoTracking({ productId, productTitle }: TrackingOptions) {
             sessionId: sessionId.current,
             duration: eventType !== "view" ? duration : undefined,
             referrer: document.referrer || undefined,
+            page: currentPage(),
             // Additional user info
             screenSize,
             browserTimezone,
