@@ -5,6 +5,7 @@ import { connectDB } from "@core/db";
 import { DemoSession } from "@/models";
 import type { IGeoLocation } from "@core/models/DemoInteraction";
 import crypto from "crypto";
+import { isAutomatedDemoTraffic } from "@core/demo/bot-filter";
 
 // Reuse geo cache and helpers from track route pattern
 const geoCache = new Map<string, { data: IGeoLocation; timestamp: number }>();
@@ -142,6 +143,11 @@ export async function POST(request: NextRequest) {
       FILTERED_IP_HASHES.has(hashIP(ip))
     ) {
       return NextResponse.json({ success: true, skipped: "filtered-location" });
+    }
+
+    // Crawlers are not demo visitors (see bot-filter.ts).
+    if (isAutomatedDemoTraffic(userAgent, location?.org)) {
+      return NextResponse.json({ success: true, skipped: "bot" });
     }
 
     // Cap content length server-side

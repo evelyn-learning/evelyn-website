@@ -24,11 +24,15 @@ const navigation: NavItem[] = [
     name: "Products",
     href: "/products",
     children: [
-      { name: "All AI Products", href: "/products", description: "24 ready-to-deploy AI tools with live demos" },
-      { name: "Flagship Products", href: "/products#flagship", description: "Voice Tutor, Virtual Labs, Essay AI, and more" },
-      { name: "Assessment AI", href: "/products#assessment-ai", description: "Essay scoring, proctoring, test generation" },
-      { name: "Tutoring AI", href: "/products#tutoring-ai", description: "Homework help, tutoring co-pilot, math solver" },
-      { name: "Content AI", href: "/products#content-ai", description: "Authoring, curriculum, accessibility" },
+      // The six tools visitors actually use (30-day demo data, 2026-12-08).
+      // Every other tool stays live and linked from /products.
+      { name: "Plagiarism & AI Detection", href: "/products/plagiarism-detection", description: "Originality and AI-writing checks" },
+      { name: "AI Voice Tutor", href: "/products/voice-tutor", description: "Spoken lessons with a live whiteboard" },
+      { name: "Virtual Lab Simulations", href: "/products/virtual-labs", description: "Physics, chemistry and biology labs" },
+      { name: "Evelyn Academy", href: "/products/academy", description: "Courses, practice and exam prep" },
+      { name: "AI Essay Scoring", href: "/products/essay-ai", description: "Rubric scores and feedback in seconds" },
+      { name: "AI Math Solver", href: "/products/math-solver", description: "Step-by-step worked solutions" },
+      { name: "All AI tools", href: "/products", description: "The full catalogue, by category" },
     ],
   },
   {

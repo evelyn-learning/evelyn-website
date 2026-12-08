@@ -9,7 +9,8 @@ import {
   type DemoStatus,
 } from '@/data/products';
 
-const FLAGSHIP_IDS = ['voice-tutor', 'academy', 'virtual-labs', 'plagiarism-detection', 'essay-ai'];
+// Same six as the Products menu (packages/core Header), in the same order.
+const FLAGSHIP_IDS = ['plagiarism-detection', 'voice-tutor', 'virtual-labs', 'academy', 'essay-ai', 'math-solver'];
 
 function getProductsByIds(ids: string[]): Product[] {
   const all = getAllProducts();
@@ -44,7 +45,7 @@ function HeroSection() {
         <div className="max-w-3xl">
           <span className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-sm border border-white/20 rounded-full px-4 py-2 mb-8">
             <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse" />
-            <span className="text-emerald-300 text-sm font-medium">5 flagship products with live demos</span>
+            <span className="text-emerald-300 text-sm font-medium">6 flagship products with live demos</span>
           </span>
 
           <h1 className="text-4xl md:text-5xl font-bold text-white mb-6">
@@ -220,6 +221,12 @@ function ProductsSection() {
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
+        </div>
+
+        {/* Everything else, by category */}
+        <div id="more-tools" className="scroll-mt-32 mb-10 border-t border-slate-200 pt-12">
+          <h2 className="text-2xl md:text-3xl font-bold text-slate-900 mb-2">More AI tools</h2>
+          <p className="text-slate-600">The full catalogue, grouped by what each tool does.</p>
         </div>
 
         {/* Category Sections */}

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useCallback } from "react";
-import { useDemoTracking } from "../../hooks/useDemoTracking";
+import { useDemoTracking, type InteractionType } from "../../hooks/useDemoTracking";
 import { DemoTrackingProvider } from "./DemoTrackingContext";
+import { DemoGateOverlay, useDemoGate } from "./DemoGate";
 
 interface DemoTrackerProps {
   productId: string;
@@ -11,6 +12,9 @@ interface DemoTrackerProps {
   /** Input mode the wrapped demo uses. Omit for callers that don't distinguish
    *  a mode (no mode metadata is sent, and no mode tag is shown). */
   mode?: 'voice' | 'text';
+  /** Free-use gate (3 uses per tool per day, then a short form). On by
+   *  default; pass false for demos with their own sign-up step (Voice Tutor). */
+  gate?: boolean;
 }
 
 /**
@@ -27,8 +31,19 @@ interface DemoTrackerProps {
  * </DemoTracker>
  * ```
  */
-export function DemoTracker({ productId, productTitle, children, mode }: DemoTrackerProps) {
-  const { trackView, trackTry, trackInteraction } = useDemoTracking({ productId, productTitle });
+export function DemoTracker({ productId, productTitle, children, mode, gate = true }: DemoTrackerProps) {
+  const { trackView, trackTry, trackInteraction, isAdmin } = useDemoTracking({ productId, productTitle });
+  const demoGate = useDemoGate(productId, gate && !isAdmin);
+  const { recordUse } = demoGate;
+
+  // Every tracked interaction also feeds the free-use count.
+  const trackAndCount = useCallback(
+    (type: InteractionType, content?: string, metadata?: Record<string, unknown>, role?: "student" | "tutor") => {
+      trackInteraction(type, content, metadata, role);
+      recordUse(type, content, role);
+    },
+    [trackInteraction, recordUse]
+  );
   const containerRef = useRef<HTMLDivElement>(null);
   const hasTrackedView = useRef(false);
   const hasTrackedTry = useRef(false);
@@ -63,15 +78,36 @@ export function DemoTracker({ productId, productTitle, children, mode }: DemoTra
   }, [trackTry, mode]);
 
   return (
-    <DemoTrackingProvider trackInteraction={trackInteraction}>
+    <DemoTrackingProvider trackInteraction={trackAndCount}>
       <div
         ref={containerRef}
         onClick={handleInteraction}
         onKeyDown={handleInteraction}
         onFocus={handleInteraction}
+        {...demoGate.blockerProps}
       >
+        {demoGate.status !== "open" && (
+          <button
+            type="button"
+            data-demo-gate-open
+            onClick={demoGate.openForm}
+            className="mb-4 w-full rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-left text-sm text-amber-900 hover:bg-amber-100"
+          >
+            {demoGate.status === "needs_form"
+              ? "You have used your free tries of this demo for today. Tell us a little about yourself to keep going →"
+              : "You have reached today's demo limit for this tool. Talk to us about access for your school or organisation →"}
+          </button>
+        )}
         {children}
       </div>
+      <DemoGateOverlay
+        gate={demoGate}
+        productId={productId}
+        productTitle={productTitle}
+        onSubmitted={(role, institution) =>
+          trackInteraction("click", "demo_gate_form_submitted", { role, institution })
+        }
+      />
     </DemoTrackingProvider>
   );
 }

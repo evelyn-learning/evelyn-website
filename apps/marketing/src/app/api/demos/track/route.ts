@@ -5,6 +5,7 @@ import { connectDB } from "@core/db";
 import { DemoInteraction, DemoSession } from "@/models";
 import type { IGeoLocation } from "@core/models/DemoInteraction";
 import crypto from "crypto";
+import { isAutomatedDemoTraffic, isBotUserAgent } from "@core/demo/bot-filter";
 
 // Simple in-memory cache for IP geolocation (to avoid hitting rate limits)
 const geoCache = new Map<string, { data: IGeoLocation; timestamp: number }>();
@@ -94,6 +95,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, skipped: "admin" });
     }
 
+    // Crawlers are not demo visitors (see bot-filter.ts).
+    if (isBotUserAgent(request.headers.get("user-agent"))) {
+      return NextResponse.json({ success: true, skipped: "bot" });
+    }
+
     // Get IP for rate limiting
     const forwarded = request.headers.get("x-forwarded-for");
     const ip = forwarded ? forwarded.split(",")[0].trim() : "unknown";
@@ -155,6 +161,10 @@ export async function POST(request: NextRequest) {
       FILTERED_IP_HASHES.has(hashIP(ip))
     ) {
       return NextResponse.json({ success: true, skipped: "filtered-location" });
+    }
+
+    if (isAutomatedDemoTraffic(userAgent, location?.org)) {
+      return NextResponse.json({ success: true, skipped: "bot" });
     }
 
     const now = new Date();

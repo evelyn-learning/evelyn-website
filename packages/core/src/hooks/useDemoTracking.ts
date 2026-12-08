@@ -242,5 +242,7 @@ export function useDemoTracking({ productId, productTitle }: TrackingOptions) {
     trackComplete,
     trackInteraction,
     sessionId: sessionId.current,
+    /** Signed-in back-office user: not tracked, and never gated. */
+    isAdmin,
   };
 }

@@ -1049,31 +1049,31 @@ function ProductsView() {
     switch (productId) {
       case 'plagiarism-detection':
         return (
-          <DemoTracker productId="plagiarism-detection" productTitle="Plagiarism & AI Detection">
+          <DemoTracker productId="plagiarism-detection" productTitle="Plagiarism & AI Detection" gate={false}>
             <PlagiarismDetector />
           </DemoTracker>
         );
       case 'essay-scoring':
         return (
-          <DemoTracker productId="essay-ai" productTitle="AI Essay Scoring">
+          <DemoTracker productId="essay-ai" productTitle="AI Essay Scoring" gate={false}>
             <EssayScoringDemo />
           </DemoTracker>
         );
       case 'homework-helper':
         return (
-          <DemoTracker productId="homework-bot" productTitle="24/7 AI Homework Helper">
+          <DemoTracker productId="homework-bot" productTitle="24/7 AI Homework Helper" gate={false}>
             <HomeworkHelpBot />
           </DemoTracker>
         );
       case 'language-learning':
         return (
-          <DemoTracker productId="language-learning" productTitle="Language Learning AI">
+          <DemoTracker productId="language-learning" productTitle="Language Learning AI" gate={false}>
             <LanguageLearningDemo />
           </DemoTracker>
         );
       case 'analytics-dashboard':
         return (
-          <DemoTracker productId="analytics-dashboard" productTitle="Student Analytics Dashboard">
+          <DemoTracker productId="analytics-dashboard" productTitle="Student Analytics Dashboard" gate={false}>
             <AnalyticsDashboardDemo />
           </DemoTracker>
         );
