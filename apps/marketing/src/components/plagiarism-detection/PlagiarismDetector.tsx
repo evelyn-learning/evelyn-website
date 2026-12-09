@@ -113,7 +113,8 @@ export default function PlagiarismDetector({ features: featureOverrides }: Plagi
     setIsAnalyzing(true);
     setError(null);
     setResult(null);
-    trackInteraction('tool_use', 'analyze_text', { wordCount, context, submittedText: text.slice(0, 2000) });
+    // The submitted text itself is never tracked: it is student work.
+    trackInteraction('tool_use', 'analyze_text', { wordCount, context });
 
     const { data, error: apiError } = await safeAPICall<{ result: EnhancedAnalysisResult }>(
       '/api/showcase/plagiarism-detection/analyze',
