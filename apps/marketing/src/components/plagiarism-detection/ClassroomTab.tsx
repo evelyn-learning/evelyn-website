@@ -102,7 +102,7 @@ export default function ClassroomTab({ context, onAnalysisComplete }: Props) {
     localStorage.removeItem(TEACHER_ID_KEY);
     localStorage.removeItem(TEACHER_EMAIL_KEY);
     // In the school workspace the sign-in returns to the workspace.
-    window.location.href = window.location.pathname.startsWith('/schools') ? '/api/auth/google?dest=schools' : '/api/auth/google';
+    window.location.href = window.location.pathname.startsWith('/schools') ? '/api/auth/google?dest=schools-classroom' : '/api/auth/google';
   }, []);
 
   return (

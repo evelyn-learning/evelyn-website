@@ -36,7 +36,9 @@ export async function GET(req: NextRequest) {
 
   const stateCheck = verifyOAuthState(state);
   // The destination is only trusted from a valid signed state.
-  const toSchools = stateCheck.ok && stateCheck.dest === 'schools';
+  const toSchools = stateCheck.ok && stateCheck.dest !== 'showcase';
+  // Plain sign-in (name and email only): no Classroom tokens come back.
+  const signInOnly = stateCheck.ok && stateCheck.dest === 'schools';
   const errorPath = toSchools ? '/schools' : SHOWCASE_PATH;
 
   if (error) return errorRedirect(base, error, errorPath);
@@ -49,7 +51,7 @@ export async function GET(req: NextRequest) {
     const client = getOAuthClient();
     const { tokens } = await client.getToken(code);
 
-    if (!tokens.access_token || !tokens.refresh_token) {
+    if (!tokens.access_token || (!signInOnly && !tokens.refresh_token)) {
       return errorRedirect(base, 'missing_tokens', errorPath);
     }
 
@@ -70,6 +72,22 @@ export async function GET(req: NextRequest) {
       if (!known) return errorRedirect(base, 'no_school', '/schools');
     }
 
+    if (signInOnly) {
+      // The Teacher row is this person's id for saved results; an existing
+      // Classroom connection on it is left as it is.
+      const person = await Teacher.findOneAndUpdate(
+        { email },
+        { $set: { email, ...(profile.data.name ? { name: profile.data.name } : {}) } },
+        { upsert: true, new: true }
+      );
+      const who = await resolveSignIn(email, profile.data.name || undefined, String(person._id));
+      if (who.kind === 'no_school') return errorRedirect(base, 'no_school', '/schools');
+      if (who.kind === 'pending') return errorRedirect(base, 'pending', '/schools');
+      const res = NextResponse.redirect(new URL('/schools/app', base));
+      setSchoolCookie(res, new URL(base).host, String(who.member._id), String(who.school._id));
+      return res;
+    }
+
     const expiry = new Date(tokens.expiry_date || Date.now() + 3500 * 1000);
 
     const teacher = await Teacher.findOneAndUpdate(
@@ -80,7 +98,7 @@ export async function GET(req: NextRequest) {
           name: profile.data.name || undefined,
           googleAuth: {
             accessToken: encryptToken(tokens.access_token),
-            refreshToken: encryptToken(tokens.refresh_token),
+            refreshToken: encryptToken(tokens.refresh_token!),
             tokenExpiry: expiry,
             connectedEmail: email,
             connectedAt: new Date(),

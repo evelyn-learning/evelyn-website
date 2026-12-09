@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 
 export default function ClassroomConnectCard() {
   // In the school workspace the sign-in returns to the workspace.
-  const connectHref = usePathname()?.startsWith('/schools') ? '/api/auth/google?dest=schools' : '/api/auth/google';
+  const connectHref = usePathname()?.startsWith('/schools') ? '/api/auth/google?dest=schools-classroom' : '/api/auth/google';
   return (
     <div className="bg-white rounded-2xl shadow-lg p-8 text-center">
       <div className="max-w-md mx-auto">

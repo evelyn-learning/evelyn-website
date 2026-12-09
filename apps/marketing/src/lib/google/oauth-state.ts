@@ -8,9 +8,14 @@ function getSecret(): string {
   return k;
 }
 
-/** `dest` says where the callback returns to: the showcase page (default) or
- *  the school workspace. It is inside the signed payload. */
-export type OAuthDest = 'showcase' | 'schools';
+/** `dest` says where the callback returns to: the showcase page (default),
+ *  the school workspace sign-in (`schools`: name and email only), or the
+ *  workspace's Classroom connection (`schools-classroom`: the full scopes). It is inside the signed payload. */
+export type OAuthDest = 'showcase' | 'schools' | 'schools-classroom';
+const DESTS: readonly string[] = ['showcase', 'schools', 'schools-classroom'];
+export function parseOAuthDest(v: string | null | undefined): OAuthDest {
+  return DESTS.includes(v ?? '') ? (v as OAuthDest) : 'showcase';
+}
 
 export function encodeOAuthState(dest: OAuthDest = 'showcase'): string {
   const payload = JSON.stringify({
@@ -43,7 +48,7 @@ export function verifyOAuthState(state: string | null): { ok: true; dest: OAuthD
     if (typeof parsed.t !== 'number' || Date.now() - parsed.t > STATE_TTL_MS) {
       return { ok: false, reason: 'expired' };
     }
-    return { ok: true, dest: parsed.d === 'schools' ? 'schools' : 'showcase' };
+    return { ok: true, dest: parseOAuthDest(parsed.d) };
   } catch {
     return { ok: false, reason: 'malformed' };
   }

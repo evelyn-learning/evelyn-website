@@ -1,13 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getOAuthClient, GOOGLE_SCOPES } from '@/lib/google/oauth-client';
-import { encodeOAuthState } from '@/lib/google/oauth-state';
+import { getOAuthClient, GOOGLE_SCOPES, GOOGLE_SIGN_IN_SCOPES } from '@/lib/google/oauth-client';
+import { encodeOAuthState, parseOAuthDest } from '@/lib/google/oauth-state';
 
 export async function GET(req: NextRequest) {
-  // ?dest=schools: sign in to the school workspace (same Google client and
-  // callback URL; the destination travels in the signed state).
-  const dest = new URL(req.url).searchParams.get('dest') === 'schools' ? 'schools' : 'showcase';
+  // ?dest=schools: sign in to the school workspace, asking Google only for
+  // the person's name and email. ?dest=schools-classroom: connect Classroom
+  // from inside the workspace (the full read-only scopes). Same Google client
+  // and callback URL; the destination travels in the signed state.
+  const dest = parseOAuthDest(new URL(req.url).searchParams.get('dest'));
   try {
     const client = getOAuthClient();
+    if (dest === 'schools') {
+      return NextResponse.redirect(
+        client.generateAuthUrl({ access_type: 'online', prompt: 'select_account', scope: GOOGLE_SIGN_IN_SCOPES, state: encodeOAuthState(dest) })
+      );
+    }
     const url = client.generateAuthUrl({
       access_type: 'offline',
       prompt: 'consent',

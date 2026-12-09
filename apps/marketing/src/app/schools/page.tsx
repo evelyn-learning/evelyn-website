@@ -62,7 +62,7 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
             </Link>
           </div>
           <p className="mt-4 text-sm text-slate-500">
-            Signing in asks for read-only access to your Google Classroom, so class sets can be brought in without uploading.
+            Signing in shares only your name and email address. Connecting Google Classroom is a separate, optional step inside.
           </p>
         </div>
 

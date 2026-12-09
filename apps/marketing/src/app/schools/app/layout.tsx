@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { currentSchoolContext } from '@/lib/schools/session';
 import { ACCESS_MESSAGES, SCHOOL_TOOL_LABELS } from '@/lib/schools/core';
 import { SignOutButton } from '@/components/schools/SignOutButton';
+import { MemberBrowserId } from '@/components/schools/MemberBrowserId';
 
 export const metadata: Metadata = {
   title: 'School workspace | Evelyn Learning',
@@ -24,6 +25,7 @@ export default async function SchoolAppLayout({ children }: { children: React.Re
 
   return (
     <div className="min-h-screen bg-slate-50">
+      <MemberBrowserId teacherId={member.teacherId ? String(member.teacherId) : null} email={member.email} />
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <div>
