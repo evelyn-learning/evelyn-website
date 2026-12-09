@@ -101,7 +101,8 @@ export default function ClassroomTab({ context, onAnalysisComplete }: Props) {
   const handleReconnect = useCallback(() => {
     localStorage.removeItem(TEACHER_ID_KEY);
     localStorage.removeItem(TEACHER_EMAIL_KEY);
-    window.location.href = '/api/auth/google';
+    // In the school workspace the sign-in returns to the workspace.
+    window.location.href = window.location.pathname.startsWith('/schools') ? '/api/auth/google?dest=schools' : '/api/auth/google';
   }, []);
 
   return (

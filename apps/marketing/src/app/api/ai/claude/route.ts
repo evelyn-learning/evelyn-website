@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { checkDailyLimit } from '@core/utils/rate-limit';
+import { schoolGate, type SchoolGate } from '@/lib/schools/session';
+import { toolFromReferer } from '@/lib/schools/core';
 
 // ============================================================================
 // CONFIGURATION
@@ -212,13 +214,22 @@ export async function POST(request: NextRequest) {
     actualTokens: 0,
     success: false,
   };
+  let schoolRecord: ((count?: number) => Promise<void>) | null = null;
 
   try {
     // ========================================================================
     // RATE LIMITING CHECK
     // ========================================================================
+    // A call made from a school workspace page by a signed-in member is
+    // counted against the school and skips the public per-IP limits (a whole
+    // school shares one IP address).
+    const schoolTool = toolFromReferer(request.headers.get('referer'));
+    const gate: SchoolGate = schoolTool ? await schoolGate(request, schoolTool, schoolTool) : { kind: 'public' };
+    if (gate.kind === 'blocked') return gate.response;
+    schoolRecord = gate.kind === 'school' ? gate.record : null;
+
     const rateLimitKey = getRateLimitKey(request);
-    const rateLimit = checkRateLimit(rateLimitKey);
+    const rateLimit = gate.kind === 'school' ? { allowed: true, remaining: 0, resetIn: 0 } : checkRateLimit(rateLimitKey);
 
     if (!rateLimit.allowed) {
       logEntry.error = 'Rate limit exceeded';
@@ -238,7 +249,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const daily = checkDailyLimit(ip, 'showcase-medium', 50);
+    const daily = gate.kind === 'school' ? { allowed: true, resetsAt: 0 } : checkDailyLimit(ip, 'showcase-medium', 50);
     if (!daily.allowed) {
       logEntry.error = 'Daily limit exceeded';
       logRequest(logEntry);
@@ -328,6 +339,7 @@ export async function POST(request: NextRequest) {
     logEntry.outputTokens = response.usage?.output_tokens;
     logEntry.durationMs = Date.now() - startTime;
     logRequest(logEntry);
+    if (schoolRecord) await schoolRecord();
 
     return NextResponse.json({
       content: response.content,

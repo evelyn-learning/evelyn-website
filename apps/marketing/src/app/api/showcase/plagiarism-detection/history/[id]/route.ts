@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Types } from 'mongoose';
 import { connectDB } from '@core/db';
 import { AnalysisHistory } from '@/models/AnalysisHistory';
+import { schoolContextFromRequest, memberTeacherId } from '@/lib/schools/session';
 
 function isObjectId(s: string): boolean {
   return Types.ObjectId.isValid(s);
@@ -12,7 +13,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const teacherId = new URL(req.url).searchParams.get('teacherId');
+  const school = await schoolContextFromRequest(req).catch(() => null);
+  const teacherId = school ? memberTeacherId(school) : new URL(req.url).searchParams.get('teacherId');
   if (!teacherId || !isObjectId(teacherId) || !isObjectId(id)) {
     return NextResponse.json({ error: 'teacherId and valid id required' }, { status: 400 });
   }
@@ -37,7 +39,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const teacherId = new URL(req.url).searchParams.get('teacherId');
+  const school = await schoolContextFromRequest(req).catch(() => null);
+  const teacherId = school ? memberTeacherId(school) : new URL(req.url).searchParams.get('teacherId');
   if (!teacherId || !isObjectId(teacherId) || !isObjectId(id)) {
     return NextResponse.json({ error: 'teacherId and valid id required' }, { status: 400 });
   }

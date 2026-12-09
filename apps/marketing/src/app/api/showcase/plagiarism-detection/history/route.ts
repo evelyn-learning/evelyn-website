@@ -3,6 +3,8 @@ import { Types } from 'mongoose';
 import { connectDB } from '@core/db';
 import { AnalysisHistory } from '@/models/AnalysisHistory';
 import { Teacher } from '@core/models/Teacher';
+import { schoolContextFromRequest, memberTeacherId } from '@/lib/schools/session';
+import { resultExpiry } from '@/lib/schools/core';
 
 const MAX_LIST = 200;
 
@@ -11,6 +13,19 @@ interface AnalyzeResultLike {
   overallVerdict?: string;
   aiDetection?: { score?: number; verdict?: string };
   plagiarism?: { score?: number; verdict?: string };
+}
+
+// Retention depends on the expiry index existing, so it is not left to
+// mongoose's background build (seen not to run for this model in dev).
+let expiryIndexReady: Promise<unknown> | null = null;
+function ensureExpiryIndex(): Promise<unknown> {
+  expiryIndexReady ??= AnalysisHistory.collection
+    .createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
+    .catch((err) => {
+      expiryIndexReady = null;
+      throw err;
+    });
+  return expiryIndexReady;
 }
 
 function isObjectId(s: string): boolean {
@@ -31,7 +46,9 @@ function sanitizeResult(input: unknown): Record<string, unknown> {
 }
 
 export async function GET(req: NextRequest) {
-  const teacherId = new URL(req.url).searchParams.get('teacherId');
+  // A school member reads their own results, whatever id is sent.
+  const school = await schoolContextFromRequest(req).catch(() => null);
+  const teacherId = school ? memberTeacherId(school) : new URL(req.url).searchParams.get('teacherId');
   if (!teacherId || !isObjectId(teacherId)) {
     return NextResponse.json({ error: 'teacherId required' }, { status: 400 });
   }
@@ -74,6 +91,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
 
+  // A school member's results belong to that member and follow the school's
+  // retention period; a period of 0 means nothing is saved.
+  const school = await schoolContextFromRequest(req).catch(() => null);
+  let expiresAt: Date | undefined;
+  if (school) {
+    body.teacherId = memberTeacherId(school) ?? undefined;
+    const expiry = resultExpiry(school.school.retentionDays);
+    if (!expiry) return NextResponse.json({ id: null, saved: false });
+    expiresAt = expiry;
+  }
+
   if (!body.teacherId || !isObjectId(body.teacherId)) {
     return NextResponse.json({ error: 'teacherId required' }, { status: 400 });
   }
@@ -92,6 +120,8 @@ export async function POST(req: NextRequest) {
     if (!teacher) {
       return NextResponse.json({ error: 'Teacher not found' }, { status: 404 });
     }
+
+    if (school) await ensureExpiryIndex();
 
     const r = body.result;
     const doc = await AnalysisHistory.create({
@@ -114,6 +144,7 @@ export async function POST(req: NextRequest) {
       plagiarismScore: r.plagiarism?.score ?? 0,
       plagiarismVerdict: r.plagiarism?.verdict ?? '',
       result: sanitizeResult(r),
+      ...(school ? { schoolId: school.school._id, expiresAt } : {}),
     });
 
     return NextResponse.json({ id: String(doc._id) });

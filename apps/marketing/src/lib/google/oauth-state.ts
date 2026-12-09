@@ -8,16 +8,21 @@ function getSecret(): string {
   return k;
 }
 
-export function encodeOAuthState(): string {
+/** `dest` says where the callback returns to: the showcase page (default) or
+ *  the school workspace. It is inside the signed payload. */
+export type OAuthDest = 'showcase' | 'schools';
+
+export function encodeOAuthState(dest: OAuthDest = 'showcase'): string {
   const payload = JSON.stringify({
     n: randomBytes(16).toString('hex'),
     t: Date.now(),
+    d: dest,
   });
   const sig = createHmac('sha256', getSecret()).update(payload).digest('hex');
   return Buffer.from(`${payload}.${sig}`).toString('base64url');
 }
 
-export function verifyOAuthState(state: string | null): { ok: true } | { ok: false; reason: string } {
+export function verifyOAuthState(state: string | null): { ok: true; dest: OAuthDest } | { ok: false; reason: string } {
   if (!state) return { ok: false, reason: 'missing' };
   try {
     const decoded = Buffer.from(state, 'base64url').toString('utf8');
@@ -34,11 +39,11 @@ export function verifyOAuthState(state: string | null): { ok: true } | { ok: fal
       return { ok: false, reason: 'bad_signature' };
     }
 
-    const parsed = JSON.parse(payload) as { t?: number };
+    const parsed = JSON.parse(payload) as { t?: number; d?: string };
     if (typeof parsed.t !== 'number' || Date.now() - parsed.t > STATE_TTL_MS) {
       return { ok: false, reason: 'expired' };
     }
-    return { ok: true };
+    return { ok: true, dest: parsed.d === 'schools' ? 'schools' : 'showcase' };
   } catch {
     return { ok: false, reason: 'malformed' };
   }

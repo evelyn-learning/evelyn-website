@@ -1,8 +1,11 @@
 'use client';
 
 import React from 'react';
+import { usePathname } from 'next/navigation';
 
 export default function ClassroomConnectCard() {
+  // In the school workspace the sign-in returns to the workspace.
+  const connectHref = usePathname()?.startsWith('/schools') ? '/api/auth/google?dest=schools' : '/api/auth/google';
   return (
     <div className="bg-white rounded-2xl shadow-lg p-8 text-center">
       <div className="max-w-md mx-auto">
@@ -16,7 +19,7 @@ export default function ClassroomConnectCard() {
           Read-only access. Student documents are analyzed and not stored.
         </p>
         <a
-          href="/api/auth/google"
+          href={connectHref}
           className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-orange-600 to-red-600 text-white font-semibold rounded-xl hover:from-orange-700 hover:to-red-700 transition"
         >
           <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">

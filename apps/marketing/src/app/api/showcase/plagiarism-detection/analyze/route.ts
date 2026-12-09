@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { checkDailyLimit } from '@core/utils/rate-limit';
 import { analyzeText } from '@/lib/plagiarism/analyze-text';
+import { schoolGate } from '@/lib/schools/session';
 
 interface RateLimitEntry { count: number; resetTime: number; }
 const rateLimitStore = new Map<string, RateLimitEntry>();
@@ -29,13 +30,20 @@ function checkRateLimit(ip: string): boolean {
 export async function POST(request: NextRequest) {
   const ip = getIP(request);
 
-  if (!checkRateLimit(ip)) {
-    return NextResponse.json({ error: 'Too many requests. Please wait a moment.' }, { status: 429 });
-  }
+  // A signed-in school member is counted against the school, not against
+  // the public per-IP limits (a whole school shares one IP address).
+  const gate = await schoolGate(request, 'plagiarism', 'single');
+  if (gate.kind === 'blocked') return gate.response;
 
-  const daily = checkDailyLimit(ip, 'showcase-medium', 50);
-  if (!daily.allowed) {
-    return NextResponse.json({ error: 'Daily usage limit reached. Please try again tomorrow.' }, { status: 429 });
+  if (gate.kind === 'public') {
+    if (!checkRateLimit(ip)) {
+      return NextResponse.json({ error: 'Too many requests. Please wait a moment.' }, { status: 429 });
+    }
+
+    const daily = checkDailyLimit(ip, 'showcase-medium', 50);
+    if (!daily.allowed) {
+      return NextResponse.json({ error: 'Daily usage limit reached. Please try again tomorrow.' }, { status: 429 });
+    }
   }
 
   try {
@@ -51,6 +59,7 @@ export async function POST(request: NextRequest) {
     }
 
     const result = await analyzeText({ text, context });
+    if (gate.kind === 'school') await gate.record();
     return NextResponse.json({ result });
   } catch (error) {
     console.error('Plagiarism analysis error:', error);

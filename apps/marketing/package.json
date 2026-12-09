@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "seed:teacher": "npx ts-node --compiler-options '{\"module\":\"commonjs\"}' scripts/seed-teacher.ts",
+    "test:schools": "npx tsx src/lib/schools/core.test.ts",
     "test:demo-gate": "npx tsx ../../packages/core/src/demo/demo-gate.test.ts",
     "test:gdi-mint": "npx tsx scripts/test-gdi-mint.ts",
     "test:keystone:db": "find src/lib/keystone -name '*.dbtest.ts' | sort | xargs -n1 npx tsx",

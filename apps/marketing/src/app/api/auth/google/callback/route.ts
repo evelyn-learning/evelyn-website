@@ -5,6 +5,9 @@ import { encryptToken } from '@/lib/crypto/token-encryption';
 import { verifyOAuthState } from '@/lib/google/oauth-state';
 import { connectDB } from '@core/db';
 import { Teacher } from '@core/models/Teacher';
+import { resolveSignIn, setSchoolCookie } from '@/lib/schools/session';
+import { emailDomain, normalizeEmail } from '@/lib/schools/core';
+import { School, SchoolMember } from '@/models/School';
 
 const SHOWCASE_PATH = '/showcase/plagiarism-detection';
 
@@ -18,8 +21,8 @@ function appBaseUrl(req: NextRequest): string {
   }
 }
 
-function errorRedirect(base: string, code: string) {
-  const url = new URL(SHOWCASE_PATH, base);
+function errorRedirect(base: string, code: string, path: string = SHOWCASE_PATH) {
+  const url = new URL(path, base);
   url.searchParams.set('google_error', code);
   return NextResponse.redirect(url);
 }
@@ -31,10 +34,13 @@ export async function GET(req: NextRequest) {
   const state = url.searchParams.get('state');
   const error = url.searchParams.get('error');
 
-  if (error) return errorRedirect(base, error);
-  if (!code) return errorRedirect(base, 'missing_code');
-
   const stateCheck = verifyOAuthState(state);
+  // The destination is only trusted from a valid signed state.
+  const toSchools = stateCheck.ok && stateCheck.dest === 'schools';
+  const errorPath = toSchools ? '/schools' : SHOWCASE_PATH;
+
+  if (error) return errorRedirect(base, error, errorPath);
+  if (!code) return errorRedirect(base, 'missing_code', errorPath);
   if (!stateCheck.ok) {
     return errorRedirect(base, `state_${stateCheck.reason}`);
   }
@@ -44,16 +50,25 @@ export async function GET(req: NextRequest) {
     const { tokens } = await client.getToken(code);
 
     if (!tokens.access_token || !tokens.refresh_token) {
-      return errorRedirect(base, 'missing_tokens');
+      return errorRedirect(base, 'missing_tokens', errorPath);
     }
 
     client.setCredentials(tokens);
     const oauth2 = google.oauth2({ version: 'v2', auth: client });
     const profile = await oauth2.userinfo.get();
     const email = profile.data.email?.toLowerCase();
-    if (!email) return errorRedirect(base, 'missing_email');
+    if (!email) return errorRedirect(base, 'missing_email', errorPath);
 
     await connectDB();
+
+    // School workspace: an account that belongs to no school is turned away
+    // before anything about it (Google tokens included) is stored.
+    if (toSchools) {
+      const known =
+        (await SchoolMember.exists({ email: normalizeEmail(email) })) ||
+        (await School.exists({ domains: emailDomain(email) }));
+      if (!known) return errorRedirect(base, 'no_school', '/schools');
+    }
 
     const expiry = new Date(tokens.expiry_date || Date.now() + 3500 * 1000);
 
@@ -75,6 +90,20 @@ export async function GET(req: NextRequest) {
       { upsert: true, new: true }
     );
 
+    if (toSchools) {
+      const who = await resolveSignIn(email, profile.data.name || undefined, String(teacher._id));
+      if (who.kind === 'no_school') return errorRedirect(base, 'no_school', '/schools');
+      if (who.kind === 'pending') return errorRedirect(base, 'pending', '/schools');
+      const dest = new URL('/schools/app', base);
+      // The tools read the Google connection from these, as on the showcase page.
+      dest.searchParams.set('google_connected', 'true');
+      dest.searchParams.set('teacher_id', String(teacher._id));
+      dest.searchParams.set('teacher_email', email);
+      const res = NextResponse.redirect(dest);
+      setSchoolCookie(res, new URL(base).host, String(who.member._id), String(who.school._id));
+      return res;
+    }
+
     const redirectUrl = new URL(SHOWCASE_PATH, base);
     redirectUrl.searchParams.set('google_connected', 'true');
     redirectUrl.searchParams.set('teacher_id', String(teacher._id));
@@ -84,6 +113,6 @@ export async function GET(req: NextRequest) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'callback_failed';
     console.error('Google OAuth callback error:', msg);
-    return errorRedirect(base, 'callback_failed');
+    return errorRedirect(base, 'callback_failed', errorPath);
   }
 }

@@ -37,6 +37,11 @@ export function AppShell({ children }: AppShellProps) {
     return <>{children}</>;
   }
 
+  // The school workspace is an app, not a marketing page: own header.
+  if (pathname?.startsWith('/schools/app')) {
+    return <>{children}</>;
+  }
+
   // Every other Evelyn Learning page gets the full wrapper.
   return (
     <>
