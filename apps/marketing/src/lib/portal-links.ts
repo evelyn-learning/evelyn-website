@@ -73,3 +73,9 @@ export const HEADER_DEVELOPER_GROUP = {
     { name: "Partner sign-in", href: PORTAL_LINKS.signIn, description: "Your partner dashboard" },
   ],
 };
+
+/** Footer "Schools" group: the school workspace (apps/marketing /schools). */
+export const FOOTER_SCHOOL_LINKS = [
+  { name: "School sign-in", href: "/schools" },
+  { name: "Request a school pilot", href: "/contact?product=school-pilot&demo=true" },
+];

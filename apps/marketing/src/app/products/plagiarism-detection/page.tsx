@@ -107,6 +107,11 @@ function DemoSection() {
         </div>
 
         <div className="max-w-6xl mx-auto">
+          <p className="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
+            Does your school have an Evelyn Learning account?{' '}
+            <Link href="/schools" className="font-semibold text-primary-600 hover:underline">Sign in to your school workspace</Link>
+            {' '}for the full tool with no daily limits.
+          </p>
           <DemoTracker productId="plagiarism-detection" productTitle="Plagiarism & AI Detection">
             <PlagiarismDetector />
           </DemoTracker>
