@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { FAQ } from '@/components/ui/FAQ';
 import { productFAQs } from '@/data/faqs/products';
 import { DemoTracker } from '@/components/demos/DemoTracker';
+import { LiveDemoOnly, DemoCtaLabel } from '@/components/demos/LiveDemoOnly';
 
 const ProctoringSuiteDemo = dynamic(
   () => import('@/components/demos/ProctoringSuiteDemo'),
@@ -47,7 +48,7 @@ function ProductHero() {
                   href="#demo"
                   className="px-6 py-3 bg-white text-rose-600 font-semibold rounded-xl hover:bg-rose-50 transition"
                 >
-                  Try Live Demo
+                  <DemoCtaLabel productId="proctoring-suite" />
                 </a>
                 <Link
                   href="/contact?product=proctoring-suite"
@@ -93,6 +94,7 @@ function DemoSection() {
   return (
     <section id="demo" className="py-16 bg-slate-50">
       <div className="container-wide">
+        <LiveDemoOnly productId="proctoring-suite">
         <div className="text-center mb-8">
           <span className="inline-flex items-center gap-2 bg-rose-100 text-rose-700 px-4 py-1 rounded-full text-sm font-medium mb-4">
             <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
@@ -105,6 +107,7 @@ function DemoSection() {
             Experience real-time proctoring with face detection, browser monitoring, and event logging.
           </p>
         </div>
+        </LiveDemoOnly>
 
         <div className="max-w-6xl mx-auto">
           <DemoTracker productId="proctoring-suite" productTitle="AI Proctoring Suite">

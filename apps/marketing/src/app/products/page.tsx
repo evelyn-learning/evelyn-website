@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { PORTAL_LINKS } from '@/lib/portal-links';
+import { FEATURED_PRODUCT_IDS, isFeaturedProduct, quietToolsRequestAccess } from '@/config/featuredProducts';
 import {
   getAllProducts,
   productCategories,
@@ -10,7 +11,12 @@ import {
 } from '@/data/products';
 
 // Same six as the Products menu (packages/core Header), in the same order.
-const FLAGSHIP_IDS = ['plagiarism-detection', 'voice-tutor', 'virtual-labs', 'academy', 'essay-ai', 'math-solver'];
+const FLAGSHIP_IDS: string[] = [...FEATURED_PRODUCT_IDS];
+
+/** Tools outside the six show "Request Demo": their page has no live demo. */
+function badgeStatus(product: Product): DemoStatus {
+  return quietToolsRequestAccess() && !isFeaturedProduct(product.id) ? 'request' : product.demoStatus;
+}
 
 function getProductsByIds(ids: string[]): Product[] {
   const all = getAllProducts();
@@ -144,7 +150,7 @@ function ProductCard({ product }: { product: Product }) {
 
       {/* Footer */}
       <div className="p-4 flex items-center justify-between">
-        <DemoBadge status={product.demoStatus} />
+        <DemoBadge status={badgeStatus(product)} />
         <span className="text-sm text-slate-500 group-hover:text-primary-600 flex items-center gap-1">
           Learn more
           <ArrowRight className="w-3 h-3" />
@@ -169,7 +175,7 @@ function MediumProductCard({ product }: { product: Product }) {
         <p className="text-sm text-slate-500 line-clamp-2">{product.tagline}</p>
       </div>
       <div className="px-5 pb-4 flex items-center justify-between">
-        <DemoBadge status={product.demoStatus} />
+        <DemoBadge status={badgeStatus(product)} />
         <span className="text-sm text-slate-400 group-hover:text-primary-600 flex items-center gap-1">
           <ArrowRight className="w-3 h-3" />
         </span>

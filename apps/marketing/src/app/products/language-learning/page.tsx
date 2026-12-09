@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { FAQ } from '@/components/ui/FAQ';
 import { productFAQs } from '@/data/faqs/products';
 import { DemoTracker } from '@/components/demos/DemoTracker';
+import { LiveDemoOnly, DemoCtaLabel } from '@/components/demos/LiveDemoOnly';
 
 const LanguageLearningDemo = dynamic(
   () => import('@/components/demos/LanguageLearningDemo'),
@@ -47,7 +48,7 @@ function ProductHero() {
                   href="#demo"
                   className="px-6 py-3 bg-white text-indigo-600 font-semibold rounded-xl hover:bg-indigo-50 transition"
                 >
-                  Try Live Demo
+                  <DemoCtaLabel productId="language-learning" />
                 </a>
                 <Link
                   href="/contact?product=language-learning"
@@ -93,6 +94,7 @@ function DemoSection() {
   return (
     <section id="demo" className="py-16 bg-slate-50">
       <div className="container-wide">
+        <LiveDemoOnly productId="language-learning">
         <div className="text-center mb-8">
           <span className="inline-flex items-center gap-2 bg-indigo-100 text-indigo-700 px-4 py-1 rounded-full text-sm font-medium mb-4">
             <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
@@ -105,6 +107,7 @@ function DemoSection() {
             Practice real conversations in Spanish, French, German, Japanese, or Mandarin.
           </p>
         </div>
+        </LiveDemoOnly>
 
         <div className="max-w-4xl mx-auto">
           <DemoTracker productId="language-learning" productTitle="Language Learning AI">
