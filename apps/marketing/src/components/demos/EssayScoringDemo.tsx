@@ -239,7 +239,8 @@ export default function EssayScoringDemo() {
     setIsAnalyzing(true);
     setError(null);
     setFeedback(null);
-    trackInteraction('tool_use', 'analyze_essay', { rubric: essayType, wordCount, studentName: studentName.trim() || undefined, essayText: essay });
+    // The essay and the student's name are never tracked: they are student work.
+    trackInteraction('tool_use', 'analyze_essay', { rubric: essayType, wordCount });
 
     const rubric = getActiveRubric();
 
@@ -320,7 +321,7 @@ ${essay}
           const parsed = JSON.parse(jsonMatch[0]) as FeedbackData;
           setFeedback(parsed);
           setAnalysesUsed(prev => (prev ?? 0) + 1);
-          trackInteraction('tool_use', 'essay_scored', { rubric: essayType, overallScore: parsed.overallScore, studentName: studentName.trim() || undefined });
+          trackInteraction('tool_use', 'essay_scored', { rubric: essayType, overallScore: parsed.overallScore });
         } catch {
           setError('Could not parse feedback. Please try again.');
         }

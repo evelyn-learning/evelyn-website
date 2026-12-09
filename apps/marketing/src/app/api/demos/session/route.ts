@@ -80,6 +80,17 @@ function hashIP(ip: string): string {
   return crypto.createHash("sha256").update(ip + process.env.NEXTAUTH_SECRET || "salt").digest("hex").slice(0, 16);
 }
 
+// Student work never goes into the analytics, whatever the browser sends
+// (a page loaded before 2026-12-09 still posts these keys). We told a school
+// district in writing that submitted work is kept only as long as it takes
+// to show the result.
+const STUDENT_WORK_KEYS = ["submittedText", "essayText", "studentName"];
+function stripStudentWork(metadata: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+  if (!metadata || typeof metadata !== "object") return undefined;
+  const kept = Object.fromEntries(Object.entries(metadata).filter(([k]) => !STUDENT_WORK_KEYS.includes(k)));
+  return Object.keys(kept).length ? kept : undefined;
+}
+
 /** Only a same-site path is kept: the value comes from the browser. */
 function cleanPage(page: unknown): string | undefined {
   return typeof page === "string" && page.startsWith("/") ? page.slice(0, 200) : undefined;
@@ -161,7 +172,7 @@ export async function POST(request: NextRequest) {
       type: i.type,
       role: i.role || undefined,
       content: i.content ? i.content.slice(0, 2000) : undefined,
-      metadata: i.metadata || undefined,
+      metadata: stripStudentWork(i.metadata),
       timestamp: i.timestamp ? new Date(i.timestamp) : new Date(),
     }));
 
