@@ -1,7 +1,7 @@
 // What the school admin page and our owner view both show. Counts only:
 // no student work is read here.
 import { connectDB } from '@core/db';
-import { School, SchoolMember, SchoolUsage, type ISchool } from '@/models/School';
+import { PersonalPurchase, School, SchoolMember, SchoolUsage, type ISchool } from '@/models/School';
 import { accessState, pilotEndsAt, type AccessState } from './core';
 
 export interface MemberRow {
@@ -102,6 +102,52 @@ export async function schoolOverview(school: ISchool, now: Date = new Date()): P
 
 export async function allSchoolOverviews(): Promise<SchoolOverview[]> {
   await connectDB();
-  const schools = await School.find().sort({ createdAt: -1 });
+  // Personal accounts are one-person rows of the same collection; they have their own list.
+  const schools = await School.find({ plan: { $ne: 'personal' } }).sort({ createdAt: -1 });
   return Promise.all(schools.map((s) => schoolOverview(s)));
+}
+
+export interface PersonalAccountRow {
+  id: string;
+  email: string;
+  createdAt: string | null;
+  lastLoginAt: string | null;
+  bought: number;
+  used: number;
+  paidUsd: number;
+}
+
+/** Personal accounts for the owner view, newest first: who signed up, what they bought and used. */
+export async function personalAccounts(limit = 200): Promise<{ rows: PersonalAccountRow[]; total: number; paying: number; paidUsd: number }> {
+  await connectDB();
+  const [total, schools, paidAll] = await Promise.all([
+    School.countDocuments({ plan: 'personal' }),
+    School.find({ plan: 'personal' }).sort({ createdAt: -1 }).limit(limit).lean(),
+    PersonalPurchase.aggregate<{ _id: unknown; cents: number }>([
+      { $match: { status: 'credited', live: true } },
+      { $group: { _id: '$schoolId', cents: { $sum: '$amountCents' } } },
+    ]),
+  ]);
+  const ids = schools.map((s) => s._id);
+  const [members, used] = await Promise.all([
+    SchoolMember.find({ schoolId: { $in: ids } }).select('schoolId email lastLoginAt').lean(),
+    SchoolUsage.aggregate<{ _id: unknown; n: number }>([{ $match: { schoolId: { $in: ids } } }, { $group: { _id: '$schoolId', n: { $sum: 1 } } }]),
+  ]);
+  const memberOf = new Map(members.map((m) => [String(m.schoolId), m]));
+  const usedOf = new Map(used.map((u) => [String(u._id), u.n]));
+  const paidOf = new Map(paidAll.map((p) => [String(p._id), p.cents]));
+  return {
+    total,
+    paying: paidAll.length,
+    paidUsd: paidAll.reduce((a, p) => a + p.cents, 0) / 100,
+    rows: schools.map((s) => ({
+      id: String(s._id),
+      email: memberOf.get(String(s._id))?.email ?? s.name,
+      createdAt: iso(s.createdAt),
+      lastLoginAt: iso(memberOf.get(String(s._id))?.lastLoginAt),
+      bought: s.credits ?? 0,
+      used: usedOf.get(String(s._id)) ?? 0,
+      paidUsd: (paidOf.get(String(s._id)) ?? 0) / 100,
+    })),
+  };
 }

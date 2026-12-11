@@ -13,6 +13,9 @@ const EssayScoringDemo = dynamic(() => import('@/components/demos/EssayScoringDe
 
 /** The full tools, as on the access-code page. No demo tracking in here:
  *  nothing a school member does is sent to the demo analytics. */
-export function SchoolTool({ tool }: { tool: 'plagiarism' | 'essay' }) {
-  return tool === 'plagiarism' ? <PlagiarismDetector /> : <EssayScoringDemo />;
+export function SchoolTool({ tool, personal = false }: { tool: 'plagiarism' | 'essay'; personal?: boolean }) {
+  // A personal account checks one piece of writing at a time: class sets
+  // and Google Classroom import are school features.
+  if (tool === 'plagiarism') return personal ? <PlagiarismDetector features={{ batchMode: false }} /> : <PlagiarismDetector />;
+  return <EssayScoringDemo />;
 }

@@ -11,6 +11,17 @@ export const DEMO_GATE_FREE_USES = 3;
 export const DEMO_GATE_UNLOCKED_USES = 15;
 export const DEMO_GATE_STORAGE_KEY = "evelyn_demo_gate_v1";
 
+/**
+ * Tools an individual pays for (Praveen 2026-12-11): one free use on a
+ * device, ever, then the visitor is sent to a personal account (a paid pack)
+ * or, for a school, to the pilot request. No form unlocks more.
+ */
+export const DEMO_GATE_PAID_TOOLS: readonly string[] = ["plagiarism-detection", "essay-ai"];
+export const DEMO_GATE_PAID_FREE_USES = 1;
+export function isPaidTool(productId: string): boolean {
+  return DEMO_GATE_PAID_TOOLS.includes(productId);
+}
+
 export const DEMO_GATE_ROLES = [
   "teacher", "librarian", "school_admin", "tutoring_business", "developer", "student", "parent", "other",
 ] as const;
@@ -38,6 +49,8 @@ export interface DemoGateState {
   uses: Record<string, number>;
   /** Set once the form is submitted; survives the daily reset. */
   unlocked: boolean;
+  /** Uses of the paid tools, never reset. */
+  ever?: Record<string, number>;
 }
 
 export function localDay(now: Date = new Date()): string {
@@ -52,12 +65,20 @@ export function parseGateState(raw: string | null | undefined, today: string): D
   try {
     const v = JSON.parse(raw) as Partial<DemoGateState>;
     const unlocked = v.unlocked === true;
-    if (v.day !== today || !v.uses || typeof v.uses !== "object") return { ...fresh, unlocked };
-    const uses: Record<string, number> = {};
-    for (const [k, n] of Object.entries(v.uses)) {
-      if (typeof n === "number" && Number.isFinite(n) && n > 0) uses[k] = n;
-    }
-    return { day: today, uses, unlocked };
+    const clean = (o: unknown): Record<string, number> => {
+      const out: Record<string, number> = {};
+      if (!o || typeof o !== "object") return out;
+      for (const [k, n] of Object.entries(o as Record<string, unknown>)) {
+        if (typeof n === "number" && Number.isFinite(n) && n > 0) out[k] = n;
+      }
+      return out;
+    };
+    const ever = clean(v.ever);
+    if (v.day !== today || !v.uses || typeof v.uses !== "object") return { ...fresh, unlocked, ever };
+    const uses = clean(v.uses);
+    // A visitor who used a paid tool earlier today, before `ever` existed, has had the free use.
+    for (const k of DEMO_GATE_PAID_TOOLS) if (uses[k] && !(ever[k] >= uses[k])) ever[k] = uses[k];
+    return { day: today, uses, unlocked, ever };
   } catch {
     return fresh;
   }
@@ -84,12 +105,18 @@ export function usesFor(state: DemoGateState, productId: string): number {
 
 export function addUse(state: DemoGateState, productId: string, weight: number): DemoGateState {
   if (weight <= 0) return state;
-  return { ...state, uses: { ...state.uses, [productId]: usesFor(state, productId) + weight } };
+  const next = { ...state, uses: { ...state.uses, [productId]: usesFor(state, productId) + weight } };
+  if (!isPaidTool(productId)) return next;
+  return { ...next, ever: { ...(state.ever ?? {}), [productId]: (state.ever?.[productId] ?? 0) + weight } };
 }
 
-export type GateStatus = "open" | "needs_form" | "daily_limit";
+/** `needs_account`: a paid tool's free use is spent — sign up and pay, or ask for a school pilot. */
+export type GateStatus = "open" | "needs_form" | "daily_limit" | "needs_account";
 
 export function gateStatus(state: DemoGateState, productId: string): GateStatus {
+  if (isPaidTool(productId)) {
+    return (state.ever?.[productId] ?? 0) >= DEMO_GATE_PAID_FREE_USES ? "needs_account" : "open";
+  }
   const used = usesFor(state, productId);
   if (!state.unlocked) return used >= DEMO_GATE_FREE_USES ? "needs_form" : "open";
   return used >= DEMO_GATE_UNLOCKED_USES ? "daily_limit" : "open";

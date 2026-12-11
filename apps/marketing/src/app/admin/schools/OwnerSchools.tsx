@@ -9,7 +9,8 @@ const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(unde
 const input = 'mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm';
 
 function statusText(s: SchoolOverview): string {
-  if (!s.access.ok) return { suspended: 'Paused', pilot_ended: 'Pilot ended', pilot_checks_used: 'Pilot checks used up', licence_ended: 'Licence ended' }[s.access.reason];
+  if (!s.access.ok) return { suspended: 'Paused', pilot_ended: 'Pilot ended', pilot_checks_used: 'Pilot checks used up', licence_ended: 'Licence ended', no_checks: 'No checks left' }[s.access.reason];
+  if (s.access.plan === 'personal') return `${s.access.checksLeft} checks left`;
   if (s.access.plan === 'licensed') return `Licensed${s.licensedUntil ? ` until ${day(s.licensedUntil)}` : ''}`;
   return s.pilotStartedAt ? `Pilot, ${s.access.daysLeft} days left` : `Pilot, not started (${s.pilotDays} days from first sign-in)`;
 }

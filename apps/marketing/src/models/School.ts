@@ -18,6 +18,8 @@ export interface ISchool extends Document {
   pilotCheckCeiling: number;
   licensedUntil?: Date | null;
   licensedStudents?: number | null;
+  /** Personal accounts: checks bought so far (the balance is this minus the usage rows). */
+  credits: number;
   tools: SchoolTool[];
   /** Students checking their own drafts. Not built yet; always false. */
   studentSelfCheck: boolean;
@@ -38,6 +40,7 @@ const SchoolSchema = new Schema<ISchool>(
     pilotCheckCeiling: { type: Number, default: DEFAULT_PILOT_CHECK_CEILING },
     licensedUntil: { type: Date, default: null },
     licensedStudents: { type: Number, default: null },
+    credits: { type: Number, default: 0 },
     tools: { type: [String], enum: SCHOOL_TOOLS, default: [...SCHOOL_TOOLS] },
     studentSelfCheck: { type: Boolean, default: false },
     retentionDays: { type: Number, default: DEFAULT_RETENTION_DAYS },
@@ -101,3 +104,58 @@ export const SchoolMember =
   (mongoose.models.SchoolMember as mongoose.Model<ISchoolMember>) || mongoose.model<ISchoolMember>('SchoolMember', SchoolMemberSchema);
 export const SchoolUsage =
   (mongoose.models.SchoolUsage as mongoose.Model<ISchoolUsage>) || mongoose.model<ISchoolUsage>('SchoolUsage', SchoolUsageSchema);
+
+// One live code per email address; the row deletes itself when the code expires.
+export interface ISignInCode extends Document {
+  email: string;
+  codeHash: string;
+  attempts: number;
+  expiresAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+const SignInCodeSchema = new Schema<ISignInCode>(
+  {
+    email: { type: String, required: true, lowercase: true, unique: true },
+    codeHash: { type: String, required: true },
+    attempts: { type: Number, default: 0 },
+    expiresAt: { type: Date, required: true },
+  },
+  { timestamps: true }
+);
+SignInCodeSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+// A pack bought by a personal account. `pending` from the moment the buyer
+// is sent to the payment page; `credited` once the payment is confirmed and
+// the checks are added (the status flip is what makes crediting happen once).
+export interface IPersonalPurchase extends Document {
+  schoolId: Types.ObjectId;
+  stripeSessionId: string;
+  packId: string;
+  checks: number;
+  amountCents: number;
+  live: boolean;
+  status: 'pending' | 'credited' | 'abandoned';
+  creditedAt?: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+const PersonalPurchaseSchema = new Schema<IPersonalPurchase>(
+  {
+    schoolId: { type: Schema.Types.ObjectId, ref: 'School', required: true, index: true },
+    stripeSessionId: { type: String, required: true, unique: true },
+    packId: { type: String, required: true },
+    checks: { type: Number, required: true },
+    amountCents: { type: Number, required: true },
+    live: { type: Boolean, default: false },
+    status: { type: String, enum: ['pending', 'credited', 'abandoned'], default: 'pending' },
+    creditedAt: { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+
+export const SignInCode =
+  (mongoose.models.SignInCode as mongoose.Model<ISignInCode>) || mongoose.model<ISignInCode>('SignInCode', SignInCodeSchema);
+export const PersonalPurchase =
+  (mongoose.models.PersonalPurchase as mongoose.Model<IPersonalPurchase>) ||
+  mongoose.model<IPersonalPurchase>('PersonalPurchase', PersonalPurchaseSchema);

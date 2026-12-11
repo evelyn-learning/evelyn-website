@@ -1,6 +1,7 @@
 // School workspace — the server side of a signed-in school member.
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import { randomBytes } from 'crypto';
 import { connectDB } from '@core/db';
 import { School, SchoolMember, SchoolUsage, type ISchool, type ISchoolMember } from '@/models/School';
 import {
@@ -55,7 +56,9 @@ async function loadContext(cookieValue: string | undefined): Promise<SchoolConte
   const checksUsed =
     school.plan === 'pilot'
       ? await SchoolUsage.countDocuments({ schoolId: school._id, ...(school.pilotStartedAt ? { at: { $gte: school.pilotStartedAt } } : {}) })
-      : 0;
+      : school.plan === 'personal'
+        ? await SchoolUsage.countDocuments({ schoolId: school._id })
+        : 0;
   const access = accessState({
     plan: school.plan,
     pilotDays: school.pilotDays,
@@ -63,6 +66,7 @@ async function loadContext(cookieValue: string | undefined): Promise<SchoolConte
     pilotCheckCeiling: school.pilotCheckCeiling,
     licensedUntil: school.licensedUntil,
     checksUsed,
+    credits: school.credits,
   });
   return { school, member, access, checksUsed };
 }
@@ -105,6 +109,11 @@ export async function schoolGate(req: NextRequest, tool: SchoolTool, source: str
   if (!ctx.school.tools.includes(tool)) {
     return { kind: 'blocked', response: NextResponse.json({ error: 'This tool is not part of your school’s plan.' }, { status: 403 }) };
   }
+  // A personal account pays per check: a class set from Classroom is a
+  // school feature, and one request there can run a whole class.
+  if (isPersonal(ctx) && source === 'classroom') {
+    return { kind: 'blocked', response: NextResponse.json({ error: 'Google Classroom import is part of school accounts.' }, { status: 403 }) };
+  }
   const { school, member } = ctx;
   return {
     kind: 'school',
@@ -121,6 +130,10 @@ export async function schoolGate(req: NextRequest, tool: SchoolTool, source: str
   };
 }
 
+function isPersonal(ctx: SchoolContext): boolean {
+  return ctx.school.plan === 'personal';
+}
+
 export type SignInResult =
   | { kind: 'member'; member: ISchoolMember; school: ISchool }
   | { kind: 'pending'; school: ISchool }
@@ -134,7 +147,12 @@ export type SignInResult =
  *   request the school's admin can approve. The domain alone never grants
  *   access: students usually share it.
  */
-export async function resolveSignIn(emailRaw: string, name: string | undefined, teacherId: string): Promise<SignInResult> {
+export async function resolveSignIn(
+  emailRaw: string,
+  name: string | undefined,
+  teacherId: string | null,
+  opts: { personal?: boolean } = {}
+): Promise<SignInResult> {
   await connectDB();
   const email = normalizeEmail(emailRaw);
   const now = new Date();
@@ -146,13 +164,20 @@ export async function resolveSignIn(emailRaw: string, name: string | undefined, 
     member.lastLoginAt = now;
     if (!member.firstLoginAt) member.firstLoginAt = now;
     if (name && !member.name) member.name = name;
-    member.teacherId = teacherId as unknown as ISchoolMember['teacherId'];
+    if (teacherId) member.teacherId = teacherId as unknown as ISchoolMember['teacherId'];
     await member.save();
     if (school.plan === 'pilot' && !school.pilotStartedAt) {
       school.pilotStartedAt = now;
       await school.save();
     }
     return { kind: 'member', member, school };
+  }
+  // Signing in for a personal account: anyone may have one, whatever their
+  // email's domain (a student on a school domain is not asking to join the
+  // school's staff list).
+  if (opts.personal) {
+    const made = await createPersonalAccount(email, name, teacherId, now);
+    return { kind: 'member', member: made.member, school: made.school };
   }
   const domain = emailDomain(email);
   const school = domain ? await School.findOne({ domains: domain }) : null;
@@ -164,4 +189,31 @@ export async function resolveSignIn(emailRaw: string, name: string | undefined, 
 /** The Teacher id history and Classroom calls must use for this member. */
 export function memberTeacherId(ctx: SchoolContext): string | null {
   return ctx.member.teacherId ? String(ctx.member.teacherId) : null;
+}
+
+/** A personal account: a school row of plan `personal` with this one member. Nothing is kept by default. */
+async function createPersonalAccount(email: string, name: string | undefined, teacherId: string | null, now: Date) {
+  const school = await School.create({
+    name: email,
+    slug: `personal-${randomBytes(8).toString('hex')}`,
+    domains: [],
+    plan: 'personal',
+    credits: 0,
+    retentionDays: 0,
+  });
+  try {
+    const member = await SchoolMember.create({
+      schoolId: school._id, email, name, role: 'admin', status: 'active', addedBy: 'self',
+      teacherId: teacherId || null, firstLoginAt: now, lastLoginAt: now,
+    });
+    return { school, member };
+  } catch (err) {
+    // Two sign-ins at once for the same new email: the unique index lets one
+    // through. Drop this empty account and use the one that won.
+    await School.deleteOne({ _id: school._id });
+    const member = await SchoolMember.findOne({ email });
+    const theirs = member ? await School.findById(member.schoolId) : null;
+    if (!member || !theirs) throw err;
+    return { school: theirs, member };
+  }
 }

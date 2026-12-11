@@ -38,8 +38,10 @@ export async function GET(req: NextRequest) {
   // The destination is only trusted from a valid signed state.
   const toSchools = stateCheck.ok && stateCheck.dest !== 'showcase';
   // Plain sign-in (name and email only): no Classroom tokens come back.
-  const signInOnly = stateCheck.ok && stateCheck.dest === 'schools';
-  const errorPath = toSchools ? '/schools' : SHOWCASE_PATH;
+  // A personal account: anyone may sign in, and the account is made at the first sign-in.
+  const personal = stateCheck.ok && stateCheck.dest === 'personal';
+  const signInOnly = stateCheck.ok && (stateCheck.dest === 'schools' || personal);
+  const errorPath = personal ? '/account' : toSchools ? '/schools' : SHOWCASE_PATH;
 
   if (error) return errorRedirect(base, error, errorPath);
   if (!code) return errorRedirect(base, 'missing_code', errorPath);
@@ -65,7 +67,7 @@ export async function GET(req: NextRequest) {
 
     // School workspace: an account that belongs to no school is turned away
     // before anything about it (Google tokens included) is stored.
-    if (toSchools) {
+    if (toSchools && !personal) {
       const known =
         (await SchoolMember.exists({ email: normalizeEmail(email) })) ||
         (await School.exists({ domains: emailDomain(email) }));
@@ -80,9 +82,9 @@ export async function GET(req: NextRequest) {
         { $set: { email, ...(profile.data.name ? { name: profile.data.name } : {}) } },
         { upsert: true, new: true }
       );
-      const who = await resolveSignIn(email, profile.data.name || undefined, String(person._id));
-      if (who.kind === 'no_school') return errorRedirect(base, 'no_school', '/schools');
-      if (who.kind === 'pending') return errorRedirect(base, 'pending', '/schools');
+      const who = await resolveSignIn(email, profile.data.name || undefined, String(person._id), { personal });
+      if (who.kind === 'no_school') return errorRedirect(base, 'no_school', errorPath);
+      if (who.kind === 'pending') return errorRedirect(base, 'pending', errorPath);
       const res = NextResponse.redirect(new URL('/schools/app', base));
       setSchoolCookie(res, new URL(base).host, String(who.member._id), String(who.school._id));
       return res;

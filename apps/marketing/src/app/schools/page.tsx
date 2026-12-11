@@ -64,6 +64,9 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
           <p className="mt-4 text-sm text-slate-500">
             Signing in shares only your name and email address. Connecting Google Classroom is a separate, optional step inside.
           </p>
+          <p className="mt-2 text-sm text-slate-500">
+            Not with a school? <Link href="/account" className="font-semibold text-primary-600 hover:underline">Get a personal account</Link>.
+          </p>
         </div>
 
         <div className="mx-auto mt-16 grid max-w-5xl gap-6 md:grid-cols-3">

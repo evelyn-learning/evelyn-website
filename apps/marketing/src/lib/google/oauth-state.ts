@@ -10,9 +10,10 @@ function getSecret(): string {
 
 /** `dest` says where the callback returns to: the showcase page (default),
  *  the school workspace sign-in (`schools`: name and email only), or the
- *  workspace's Classroom connection (`schools-classroom`: the full scopes). It is inside the signed payload. */
-export type OAuthDest = 'showcase' | 'schools' | 'schools-classroom';
-const DESTS: readonly string[] = ['showcase', 'schools', 'schools-classroom'];
+ *  workspace's Classroom connection (`schools-classroom`: the full scopes), or a
+ *  personal account (`personal`: name and email only; made at first sign-in). It is inside the signed payload. */
+export type OAuthDest = 'showcase' | 'schools' | 'schools-classroom' | 'personal';
+const DESTS: readonly string[] = ['showcase', 'schools', 'schools-classroom', 'personal'];
 export function parseOAuthDest(v: string | null | undefined): OAuthDest {
   return DESTS.includes(v ?? '') ? (v as OAuthDest) : 'showcase';
 }

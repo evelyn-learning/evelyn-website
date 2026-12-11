@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   const dest = parseOAuthDest(new URL(req.url).searchParams.get('dest'));
   try {
     const client = getOAuthClient();
-    if (dest === 'schools') {
+    if (dest === 'schools' || dest === 'personal') {
       return NextResponse.redirect(
         client.generateAuthUrl({ access_type: 'online', prompt: 'select_account', scope: GOOGLE_SIGN_IN_SCOPES, state: encodeOAuthState(dest) })
       );

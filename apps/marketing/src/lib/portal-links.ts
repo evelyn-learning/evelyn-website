@@ -78,4 +78,5 @@ export const HEADER_DEVELOPER_GROUP = {
 export const FOOTER_SCHOOL_LINKS = [
   { name: "School sign-in", href: "/schools" },
   { name: "Request a school pilot", href: "/contact?product=school-pilot&demo=true" },
+  { name: "Personal account", href: "/account" },
 ];

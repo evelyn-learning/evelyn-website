@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { checkDailyLimit } from '@core/utils/rate-limit';
 import { schoolGate, type SchoolGate } from '@/lib/schools/session';
-import { toolFromReferer } from '@/lib/schools/core';
+import { PUBLIC_FREE_CHECKS_PER_DAY, PUBLIC_FREE_LIMIT_MESSAGE, publicPaidToolFromReferer, toolFromReferer } from '@/lib/schools/core';
 
 // ============================================================================
 // CONFIGURATION
@@ -258,6 +258,17 @@ export async function POST(request: NextRequest) {
         { error: 'Daily usage limit reached. Please try again tomorrow.' },
         { status: 429, headers: { 'Retry-After': String(Math.ceil((daily.resetsAt - Date.now()) / 1000)) } }
       );
+    }
+
+    // The public Essay Scoring page: one free check per browser, and this many per connection per day.
+    if (
+      gate.kind === 'public' &&
+      publicPaidToolFromReferer(request.headers.get('referer')) === 'essay' &&
+      !checkDailyLimit(ip, 'free-essay', PUBLIC_FREE_CHECKS_PER_DAY).allowed
+    ) {
+      logEntry.error = 'Free checks used';
+      logRequest(logEntry);
+      return NextResponse.json({ error: PUBLIC_FREE_LIMIT_MESSAGE }, { status: 429 });
     }
 
     // ========================================================================

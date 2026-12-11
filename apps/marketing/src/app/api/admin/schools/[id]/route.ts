@@ -27,7 +27,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!(RETENTION_CHOICES as readonly number[]).includes(days)) return NextResponse.json({ error: 'Choose one of the listed periods.' }, { status: 400 });
     school.retentionDays = days;
   } else if (body.action === 'plan') {
-    if (!(SCHOOL_PLANS as readonly string[]).includes(String(body.plan))) return NextResponse.json({ error: 'Unknown plan.' }, { status: 400 });
+    if (!(SCHOOL_PLANS as readonly string[]).includes(String(body.plan)) || body.plan === 'personal' || school.plan === 'personal') return NextResponse.json({ error: 'Unknown plan.' }, { status: 400 });
     school.plan = body.plan as SchoolPlan;
     if (body.plan === 'licensed') {
       const until = body.licensedUntil ? new Date(String(body.licensedUntil)) : null;

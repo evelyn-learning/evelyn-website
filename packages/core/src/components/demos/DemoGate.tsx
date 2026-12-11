@@ -120,11 +120,14 @@ export function DemoGateOverlay({
   productId,
   productTitle,
   onSubmitted,
+  onChoice,
 }: {
   gate: DemoGate;
   productId: string;
   productTitle: string;
   onSubmitted?: (role: DemoGateRole, institution: string) => void;
+  /** Paid tools: which way the visitor went from the sign-up panel. */
+  onChoice?: (choice: "account" | "school") => void;
 }) {
   const [role, setRole] = useState<DemoGateRole | "">("");
   const [institution, setInstitution] = useState("");
@@ -190,7 +193,52 @@ export function DemoGateOverlay({
       }}
     >
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-        {gate.status === "daily_limit" ? (
+        {gate.status === "needs_account" ? (
+          <>
+            <h2 id="demo-gate-title" className="text-xl font-bold text-slate-900">
+              You have used your free check
+            </h2>
+            <p className="mt-2 text-sm text-slate-600">
+              {productTitle} gives one free check. To keep going, choose what fits you.
+            </p>
+            <a
+              href="/account"
+              onClick={() => onChoice?.("account")}
+              className="mt-5 block rounded-xl border-2 border-primary-600 p-4 hover:bg-primary-50"
+            >
+              <span className="block font-semibold text-slate-900">I am checking my own writing</span>
+              <span className="mt-1 block text-sm text-slate-600">
+                A personal account: 20 checks for $5. One payment, no subscription.
+              </span>
+              <span className="mt-2 block text-sm font-semibold text-primary-600">Create my account →</span>
+            </a>
+            <a
+              href="/contact?product=school-pilot&demo=true"
+              onClick={() => onChoice?.("school")}
+              className="mt-3 block rounded-xl border border-slate-300 p-4 hover:bg-slate-50"
+            >
+              <span className="block font-semibold text-slate-900">I am from a school or organisation</span>
+              <span className="mt-1 block text-sm text-slate-600">
+                A school account covers every teacher, with a free 30-day pilot.
+              </span>
+              <span className="mt-2 block text-sm font-semibold text-primary-600">Request a pilot →</span>
+            </a>
+            <p className="mt-4 text-xs text-slate-500">
+              Already have an account?{" "}
+              <a href="/account" className="font-medium text-primary-600 hover:underline">
+                Sign in
+              </a>
+              .
+            </p>
+            <button
+              type="button"
+              onClick={gate.closeForm}
+              className="mt-4 w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Not now
+            </button>
+          </>
+        ) : gate.status === "daily_limit" ? (
           <>
             <h2 id="demo-gate-title" className="text-xl font-bold text-slate-900">
               That is today&apos;s demo limit

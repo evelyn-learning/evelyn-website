@@ -116,7 +116,8 @@ function DemoSection() {
           <p className="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
             Does your school have an Evelyn Learning account?{' '}
             <Link href="/schools" className="font-semibold text-primary-600 hover:underline">Sign in to your school workspace</Link>
-            {' '}for the full tool with no daily limits.
+            {' '}for the full tool with no daily limits. Checking your own writing?{' '}
+            <Link href="/account" className="font-semibold text-primary-600 hover:underline">Get a personal account</Link>.
           </p>
           <DemoTracker productId="essay-ai" productTitle="AI Essay Scoring">
             <EssayScoringDemo />

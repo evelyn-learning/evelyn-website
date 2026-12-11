@@ -12,7 +12,8 @@ interface DemoTrackerProps {
   /** Input mode the wrapped demo uses. Omit for callers that don't distinguish
    *  a mode (no mode metadata is sent, and no mode tag is shown). */
   mode?: 'voice' | 'text';
-  /** Free-use gate (3 uses per tool per day, then a short form). On by
+  /** Free-use gate (3 uses per tool per day, then a short form; the paid
+   *  tools give one free use, then the sign-up panel). On by
    *  default; pass false for demos with their own sign-up step (Voice Tutor). */
   gate?: boolean;
 }
@@ -44,6 +45,14 @@ export function DemoTracker({ productId, productTitle, children, mode, gate = tr
     },
     [trackInteraction, recordUse]
   );
+  // How often the sign-up panel of a paid tool is seen (once per page load).
+  const paywallSeen = useRef(false);
+  useEffect(() => {
+    if (demoGate.formOpen && demoGate.status === "needs_account" && !paywallSeen.current) {
+      paywallSeen.current = true;
+      trackInteraction("click", "demo_paywall_shown");
+    }
+  }, [demoGate.formOpen, demoGate.status, trackInteraction]);
   const containerRef = useRef<HTMLDivElement>(null);
   const hasTrackedView = useRef(false);
   const hasTrackedTry = useRef(false);
@@ -93,7 +102,9 @@ export function DemoTracker({ productId, productTitle, children, mode, gate = tr
             onClick={demoGate.openForm}
             className="mb-4 w-full rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-left text-sm text-amber-900 hover:bg-amber-100"
           >
-            {demoGate.status === "needs_form"
+            {demoGate.status === "needs_account"
+              ? "You have used your free check. Get a personal account (20 checks for $5) or request a school pilot to keep going →"
+              : demoGate.status === "needs_form"
               ? "You have used your free tries of this demo for today. Tell us a little about yourself to keep going →"
               : "You have reached today's demo limit for this tool. Talk to us about access for your school or organisation →"}
           </button>
@@ -107,6 +118,7 @@ export function DemoTracker({ productId, productTitle, children, mode, gate = tr
         onSubmitted={(role, institution) =>
           trackInteraction("click", "demo_gate_form_submitted", { role, institution })
         }
+        onChoice={(choice) => trackInteraction("click", `demo_paywall_${choice}`)}
       />
     </DemoTrackingProvider>
   );

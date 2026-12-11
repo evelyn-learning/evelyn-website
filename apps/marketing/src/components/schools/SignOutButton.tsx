@@ -1,6 +1,6 @@
 'use client';
 
-export function SignOutButton() {
+export function SignOutButton({ to = '/schools' }: { to?: string }) {
   return (
     <button
       type="button"
@@ -14,7 +14,7 @@ export function SignOutButton() {
         } catch {
           /* storage blocked */
         }
-        window.location.href = '/schools';
+        window.location.href = to;
       }}
       className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
     >

@@ -11,7 +11,7 @@ function date(iso: string | null): string {
 export default async function SchoolAdminPage() {
   const ctx = await currentSchoolContext();
   if (!ctx) redirect('/schools');
-  if (ctx.member.role !== 'admin') redirect('/schools/app');
+  if (ctx.member.role !== 'admin' || ctx.school.plan === 'personal') redirect('/schools/app');
   const o = await schoolOverview(ctx.school);
 
   const plan =

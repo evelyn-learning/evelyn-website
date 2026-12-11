@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {
   DEMO_GATE_FREE_USES, DEMO_GATE_UNLOCKED_USES, addUse, gateStatus, interactionWeight, localDay,
-  parseGateState, roleIsLead, usesFor,
+  parseGateState, roleIsLead, usesFor, isPaidTool,
 } from "./demo-gate";
 import { isAutomatedDemoTraffic, isBotUserAgent, isDatacenterOrg } from "./bot-filter";
 
@@ -27,7 +27,7 @@ t("gate opens the form after the free uses, per tool", () => {
   assert.equal(gateStatus(s, "math-solver"), "open");
   s = addUse(s, "math-solver", 1);
   assert.equal(gateStatus(s, "math-solver"), "needs_form");
-  assert.equal(gateStatus(s, "essay-ai"), "open");
+  assert.equal(gateStatus(s, "virtual-labs"), "open");
 });
 t("after the form: more uses, then the daily limit", () => {
   let s = { ...parseGateState(null, today), unlocked: true };
@@ -69,5 +69,26 @@ t("crawlers are filtered, school Chromebooks are not", () => {
   assert.equal(isDatacenterOrg("Spectrum"), false);
   assert.equal(isDatacenterOrg("Reliance Jio Infocomm Limited"), false);
   assert.equal(isAutomatedDemoTraffic(cros, "Google LLC"), true);
+});
+t("paid tools: one free use ever, then the sign-up panel; the form does not unlock them", () => {
+  assert.equal(isPaidTool("plagiarism-detection"), true);
+  assert.equal(isPaidTool("essay-ai"), true);
+  assert.equal(isPaidTool("math-solver"), false);
+  let s = parseGateState(null, today);
+  assert.equal(gateStatus(s, "plagiarism-detection"), "open");
+  s = addUse(s, "plagiarism-detection", 1);
+  assert.equal(gateStatus(s, "plagiarism-detection"), "needs_account");
+  assert.equal(gateStatus(s, "essay-ai"), "open", "each paid tool has its own free use");
+  assert.equal(gateStatus({ ...s, unlocked: true }, "plagiarism-detection"), "needs_account");
+  // The next day the daily counts reset; the paid tool's free use does not come back.
+  const next = parseGateState(JSON.stringify(s), "2026-12-09");
+  assert.equal(usesFor(next, "plagiarism-detection"), 0);
+  assert.equal(gateStatus(next, "plagiarism-detection"), "needs_account");
+});
+t("paid tools: a use made today before this rule counts as the free use", () => {
+  const old = JSON.stringify({ day: today, uses: { "plagiarism-detection": 2, "math-solver": 1 }, unlocked: false });
+  const s = parseGateState(old, today);
+  assert.equal(gateStatus(s, "plagiarism-detection"), "needs_account");
+  assert.equal(gateStatus(s, "math-solver"), "open");
 });
 console.log(`${n} passed`);
