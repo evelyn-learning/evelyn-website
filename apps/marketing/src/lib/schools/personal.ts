@@ -77,7 +77,7 @@ export function packCheckoutForm(input: { accountId: string; email: string; orig
   return {
     mode: 'payment',
     // Card only: the checks are usable at once, so the payment must be final at once.
-    'payment_method_types[0]': 'card',
+    'allowed_payment_method_types[0]': 'card',
     customer_email: email,
     client_reference_id: accountId,
     'line_items[0][quantity]': 1,
