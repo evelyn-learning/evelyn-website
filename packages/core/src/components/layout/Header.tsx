@@ -100,9 +100,11 @@ interface HeaderProps {
    * must stay as they were. Only marketing's AppShell passes it.
    */
   navGroup?: HeaderNavGroup;
+  /** A "Sign in" link beside Contact (marketing: personal and school accounts). */
+  signInHref?: string;
 }
 
-export function Header({ navGroup }: HeaderProps = {}) {
+export function Header({ navGroup, signInHref }: HeaderProps = {}) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
 
@@ -197,6 +199,11 @@ export function Header({ navGroup }: HeaderProps = {}) {
 
         {/* CTA Buttons */}
         <div className="hidden lg:flex lg:items-center lg:gap-3">
+          {signInHref && (
+            <Link href={signInHref} className="text-sm font-medium text-gray-700 hover:text-primary-500 transition-colors">
+              Sign in
+            </Link>
+          )}
           <Link href="/contact" className="text-sm font-medium text-gray-700 hover:text-primary-500 transition-colors">
             Contact
           </Link>
@@ -264,6 +271,15 @@ export function Header({ navGroup }: HeaderProps = {}) {
                 )}
               </div>
             ))}
+            {signInHref && (
+              <Link
+                href={signInHref}
+                className="block rounded-lg px-3 py-2 text-base font-medium text-gray-700 hover:bg-gray-50"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Sign in
+              </Link>
+            )}
             <Link
               href="/contact"
               className="block rounded-lg px-3 py-2 text-base font-medium text-gray-700 hover:bg-gray-50"

@@ -64,6 +64,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           </div>
 
           <p className="mt-8 text-sm text-slate-600">
+            Already have an account, personal or school? Sign in above the same way.
+          </p>
+          <p className="mt-2 text-sm text-slate-600">
             A teacher, librarian or school?{' '}
             <Link href="/schools" className="font-semibold text-primary-600 hover:underline">School accounts</Link> cover every teacher, with a free pilot.
           </p>

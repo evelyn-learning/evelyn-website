@@ -72,7 +72,6 @@ export default function EssayScoringDemo() {
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [studentName, setStudentName] = useState('');
-  const [analysesUsed, setAnalysesUsed] = useState<number | null>(null);
 
   // Custom rubric state
   const [customRubricText, setCustomRubricText] = useState('');
@@ -303,7 +302,8 @@ ${essay}
       body: JSON.stringify({
         messages: [{ role: 'user', content: userPrompt }],
         system: systemPrompt,
-        max_tokens: 2000
+        // 2000 cut long feedback off mid-JSON ("Could not parse feedback"); a paid check must not fail that way.
+        max_tokens: 4000
       })
     });
 
@@ -320,7 +320,6 @@ ${essay}
         try {
           const parsed = JSON.parse(jsonMatch[0]) as FeedbackData;
           setFeedback(parsed);
-          setAnalysesUsed(prev => (prev ?? 0) + 1);
           trackInteraction('tool_use', 'essay_scored', { rubric: essayType, overallScore: parsed.overallScore });
         } catch {
           setError('Could not parse feedback. Please try again.');
@@ -615,12 +614,6 @@ ${essay}
               )}
             </button>
 
-            {/* Free limit indicator */}
-            <p className="mt-2 text-center text-xs text-gray-400">
-              {analysesUsed !== null
-                ? `${Math.max(0, 50 - analysesUsed)} of 50 free analyses remaining today`
-                : '50 free analyses per day'}
-            </p>
 
             {error && (
               <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">

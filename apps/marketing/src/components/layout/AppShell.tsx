@@ -45,7 +45,7 @@ export function AppShell({ children }: AppShellProps) {
   // Every other Evelyn Learning page gets the full wrapper.
   return (
     <>
-      <Header navGroup={HEADER_DEVELOPER_GROUP} />
+      <Header navGroup={HEADER_DEVELOPER_GROUP} signInHref="/account" />
       <main className="flex-grow">{children}</main>
       <Footer developerLinks={FOOTER_DEVELOPER_LINKS} schoolLinks={FOOTER_SCHOOL_LINKS} />
       <ChatWidgetWrapper />
