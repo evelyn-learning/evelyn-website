@@ -120,6 +120,18 @@ const LINES: Readonly<Record<string, V2LessonLines>> = {
     unreachable: 'Сейчас не получилось связаться с репетитором. Отправь, пожалуйста, сообщение ещё раз.',
     nextStep: 'Как ты думаешь, какой следующий шаг?',
   },
+  // German (2026-12-13): du. Nothing that takes the student's gender, and no noun for the tutor (Tutor / Tutorin
+  // would name one): the line that cannot reach it says so without it.
+  de: {
+    checkIns: ['Kommst du bis hierhin mit?', 'Ist bis hierhin alles klar?', 'Ist das klar, oder soll ich es noch einmal erklären?', 'Hast du das verstanden?'],
+    goOn: 'Machen wir weiter?',
+    goOnOrQuestion: 'Machen wir weiter, oder hast du vorher noch eine Frage?',
+    timeUp: (first) => (first ? `${first}, für heute ist unsere Zeit um. Das hast du gut gemacht. Bis zum nächsten Mal!` : 'Für heute ist unsere Zeit um. Das hast du gut gemacht. Bis zum nächsten Mal!'),
+    lookAtBoard: 'Schau dir die Aufgabe an der Tafel an und sag mir, was du denkst.',
+    correction: (fix) => `Eine kleine Korrektur: ${fix}`,
+    unreachable: 'Die Verbindung hat gerade nicht geklappt. Schick deine Nachricht bitte noch einmal.',
+    nextStep: 'Was meinst du, was ist der nächste Schritt?',
+  },
 };
 
 /** The engine's lines for a lesson taught in another language; null for an English lesson (the caller's own

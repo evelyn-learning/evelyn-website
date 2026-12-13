@@ -15,6 +15,10 @@
  * 2026-11-25: Russian, a row like the others. Its words are Cyrillic, so no English answer is made of them. ё is
  * written as е as often as not (ещё / еще), and both are read.
  *
+ * 2026-12-13: German, a row like the French and Spanish ones: Latin letters, so every word in it is one no English
+ * answer is made of. "was", "wie", "so", "also", "such" and "sag" are English words too and stand in it only where a
+ * German word beside them makes the phrase German ("wie bitte", "sag mir"); a bare "Was?" is left to the room check.
+ *
  * The wording is general: nothing here names a subject or a topic. Pure. Client-safe.
  */
 
@@ -61,8 +65,12 @@ const ES_FILLERS = 'eh+|este|pues|bueno|oh|ah|profe|profesora?|maestr[oa]|perdó
 const ES_BRIEF = 'sí|no|claro|vale|dale|ok|okay|bueno|de\\s+acuerdo|está\\s+bien|todavía\\s+no|aún\\s+no|sigue|sigamos|adelante|vamos|entendido|ya\\s+entendí|entiendo|listo|lista|ajá|no\\s+(?:lo\\s+)?sé';
 const RU_FILLERS = 'э+м*|хм+|мм+|ну|так|ой|ах|извини(?:те)?|прости(?:те)?|пожалуйста';
 const RU_BRIEF = 'да|ага|угу|нет|не-а|неа|хорошо|ладно|окей|ок|конечно|понятно|ясно|понял|поняла|ещ[её]\\s+нет|пока\\s+нет|давай(?:те)?(?:\\s+дальше)?|дальше|продолжай(?:те)?|продолжаем|поехали|ид[её]м\\s+дальше|готов|готова|не\\s+знаю';
+const DE_FILLERS = 'äh+m*|ähm+|hm+|mhm|naja|na\\s+ja|na|tja|ach|oh|ah|entschuldigung|bitte';
+const DE_BRIEF = "ja|jo|jep|jap|doch|nein|nee|nö|okay|ok|gut|klar|na\\s+klar|genau|stimmt|richtig|sicher|natürlich|gerne?|in\\s+ordnung|alles\\s+klar|noch\\s+nicht|weiter|mach\\s+weiter|weiter\\s+geht's|los\\s+geht's|verstanden|(?:das\\s+)?hab(?:e)?\\s+ich\\s+verstanden|ich\\s+hab(?:e)?(?:\\s+(?:es|das))?\\s+verstanden|passt|bereit|ich\\s+weiß\\s+(?:es\\s+)?nicht|weiß\\s+ich\\s+nicht|keine\\s+ahnung";
+/** "Again" as one word or two (nochmal, noch mal, noch einmal). */
+const DE_AGAIN = 'noch\\s*(?:ein)?mal';
 
-export const LESSON_WORDS: Readonly<Record<'hi' | 'fr' | 'es' | 'ru', LessonWords>> = {
+export const LESSON_WORDS: Readonly<Record<'hi' | 'fr' | 'es' | 'ru' | 'de', LessonWords>> = {
   hi: {
     fillers: HI_FILLERS, brief: HI_BRIEF, thanks: 'धन्यवाद|शुक्रिया|थैंक\\s*यू|थैंक्यू|थैंक्स',
     command: 'रुको|रुकिए|रुक\\s+जाओ|ठहरो|बस|स्टॉप|एक\\s+(?:मिनट|सेकंड|minute|second)|(?:फिर\\s+से|दोबारा|एक\\s+बार\\s+(?:फिर|और)(?:\\s+से)?)(?:\\s+(?:बोलो|बोलिए|बताओ|बताइए|समझाओ|समझाइए|कहो))?|क्या(?:\\s+(?:कहा|बोला))?|(?:थोड़ा\\s+)?धीरे(?:\\s+(?:बोलो|बोलिए))?|बहुत\\s+तेज़|सुनाई\\s+नहीं\\s+(?:दिया|दे\\s+रहा)|(?:मुझे\\s+)?समझ\\s+(?:में\\s+)?नहीं\\s+(?:आया|आ\\s+रहा)|नहीं\\s+(?:समझा|समझी)|(?:मुझे\\s+)?(?:नहीं\\s+पता|पता\\s+नहीं)|माफ़\\s+(?:कीजिए|करना)|आगे\\s+(?:बढ़ो|चलो)',
@@ -133,6 +141,24 @@ export const LESSON_WORDS: Readonly<Record<'hi' | 'fr' | 'es' | 'ru', LessonWord
       decline: new RegExp(`${B}(?:подожди(?:те)?|погоди(?:те)?|секунду|секундочку|минуту|минутку|ещ[её]\\s+нет|пока\\s+нет|не\\s+сейчас|ещ[её]\\s+раз|повтори(?:те)?|объясни(?:те)?|не\\s+(?:понял|поняла|понимаю|понятно)|позже|потом|пропусти(?:м|те)?|пропустить)${E}`, 'iu'),
     },
   },
+  de: {
+    fillers: DE_FILLERS, brief: DE_BRIEF, thanks: 'danke(?:\\s+(?:schön|sehr|dir))?|dankeschön|vielen\\s+(?:lieben\\s+)?dank',
+    // «…, bitte» may close any of them.
+    command: `(?:stopp?|halt|warte(?:\\s+(?:mal|kurz|bitte))*|wartet|warten\\s+sie|(?:einen\\s+|kurzen\\s+)?(?:moment|augenblick)(?:\\s+mal)?|(?:eine\\s+)?(?:sekunde|minute)|pause|entschuldigung|entschuldige|tut\\s+mir\\s+leid|wie\\s+bitte|hä|was\\s+hast\\s+du\\s+gesagt|(?:kannst\\s+du|könntest\\s+du|können\\s+sie)${E}.*${B}(?:wiederholen|sagen|erklären|warten|anhalten|sprechen|reden|machen)|wiederhol(?:e|en)?(?:\\s+(?:das|es|die\\s+frage))?(?:\\s+(?:bitte|${DE_AGAIN}))*|${DE_AGAIN}|langsamer|nicht\\s+so\\s+schnell|zu\\s+schnell|weiter|mach\\s+weiter|ich\\s+hab(?:e)?\\s+(?:das\\s+|es\\s+|dich\\s+)?nicht\\s+(?:verstanden|gehört|mitbekommen)${E}.*|(?:das\\s+)?hab(?:e)?\\s+ich\\s+nicht\\s+(?:verstanden|gehört|mitbekommen)${E}.*|ich\\s+(?:verstehe?|kapiere?|weiß)\\s+(?:das\\s+|es\\s+)?nicht${E}.*|(?:das\\s+)?(?:verstehe?|weiß)\\s+ich\\s+nicht${E}.*|ich\\s+bin\\s+(?:verwirrt|raus|da|hier|bereit|so\\s+weit|fertig)${E}.*|ich\\s+komme?\\s+nicht\\s+mit${E}.*)(?:[,\\s]+bitte)?`,
+    wait: new RegExp(`${B}(?:warte|wartet|warten\\s+sie|(?:einen|kurzen|einen\\s+kleinen)\\s+(?:moment|augenblick)|moment\\s+(?:mal|bitte|noch)|(?:eine|zwei|ein\\s+paar)\\s+(?:sekunden?|minuten?)|sekunde|lass\\s+mich\\s+(?:kurz\\s+|mal\\s+)?(?:nachdenken|überlegen|rechnen|schauen)|gib\\s+mir\\s+(?:kurz\\s+|noch\\s+)?(?:(?:eine|zwei|ein\\s+paar|einen)\\s+)?(?:sekunden?|minuten?|zeit|moment)|ich\\s+(?:überlege|denke\\s+nach|rechne)(?:\\s+(?:noch|kurz|gerade))?|bin\\s+gleich\\s+(?:zurück|wieder\\s+da))${E}`, 'iu'),
+    asksWhy: new RegExp(`${B}(?:warum|wieso|weshalb|wie|was|welche[rsnm]?|wo|woher)${E}`, 'iu'),
+    parting: new RegExp(`${B}(?:(?:vielen\\s+(?:lieben\\s+)?dank|danke(?:schön)?)(?:\\s+(?:schön|sehr|dir|ihnen|auch))*|tschüss?|tschü+s|tschau|ciao|bye|auf\\s+wiedersehen|wiedersehen|bis\\s+(?:bald|morgen|dann|später|zum\\s+nächsten\\s+mal|nächstes\\s+mal|nächste\\s+woche)|mach's\\s+gut|schönen\\s+(?:tag|abend)(?:\\s+noch)?|gute\\s+nacht|(?:dir|ihnen)\\s+auch|gleichfalls|ebenfalls|ebenso|ja|okay|ok|gut|alles\\s+klar|super|prima|verstanden|sehr)${E}`, 'giu'),
+    notAName: /^(?:warte|wartet|stopp|stop|halt|nein|aber|doch|frage|warum|wieso|was|wie|noch|nochmal|und|also|so|nur|eine|ein|entschuldigung|moment|sekunde)$/iu,
+    // du imperatives that open the sentence. None is an English word: "sag" and "such" would be.
+    handsOver: new RegExp(`${lead('jetzt|nun|so|also|gut|okay|ok|dann|und|als\\s+nächstes|diesmal|dieses\\s+mal|na|los|komm')}(?:berechne|rechne|finde|löse|schreibe?|sage?\\s+mir|versuch(?:e|'s)?|probier(?:e|'s)?|nenne?|erkläre?|ergänze|wähle?|vergleiche?|vereinfache|faktorisiere|multipliziere|klammere|setze?|zeige?\\s+mir|überprüfe|prüfe|antworte|benutze|verwende|bestimme|ermittle|suche|du\\s+bist\\s+dran|du\\s+bist\\s+an\\s+der\\s+reihe|jetzt\\s+bist\\s+du\\s+dran|bist\\s+du\\s+dran|jetzt\\s+du|mach\\s+(?:du\\s+)?weiter|leg\\s+los)${E}`, 'iu'),
+    notNow: new RegExp(`${B}(?:(?:beim\\s+)?nächste[ns]\\s+mal|später|wenn\\s+du|falls|sobald|zu\\s+hause|daheim|als\\s+hausaufgabe|für\\s+morgen|bis\\s+morgen)${E}`, 'iu'),
+    move: {
+      go: new RegExp(`${lead(DE_FILLERS)}(?:ja|jo|jep|jap|klar|na\\s+klar|okay|ok|gut|gerne?|sicher|natürlich|in\\s+ordnung|einverstanden|weiter|mach(?:en\\s+wir)?\\s+weiter|wir\\s+können\\s+weiter(?:machen)?|los|auf\\s+geht's|leg\\s+los|alles\\s+klar|verstanden|(?:das\\s+)?hab(?:e)?\\s+ich\\s+verstanden|ich\\s+hab(?:e)?\\s+(?:es\\s+|das\\s+|alles\\s+)?verstanden|passt|bereit|ich\\s+bin\\s+bereit|genau|super|perfekt|(?:nein[,\\s]+)?(?:ich\\s+hab(?:e)?\\s+)?keine\\s+fragen?(?:\\s+mehr)?|nein[,\\s]+(?:weiter|mach(?:en\\s+wir)?\\s+weiter|wir\\s+können\\s+weiter(?:machen)?|alles\\s+(?:klar|gut|verstanden)|passt))${E}`, 'iu'),
+      no: new RegExp(`${lead(DE_FILLERS)}(?:nein|nee|nö|nichts)(?:[,\\s]+(?:danke|alles\\s+(?:klar|gut)|passt(?:\\s+schon)?))*[\\s.!]*$`, 'iu'),
+      question: new RegExp(`[?？]\\s*$|${B}(?:ich\\s+hab(?:e)?|ich\\s+hätte|hab(?:e)?\\s+ich)\\s+(?:noch\\s+|da\\s+|mal\\s+)*eine\\s+(?:kurze\\s+|kleine\\s+)?frage${E}|${B}(?:darf|kann)\\s+ich\\s+(?:(?:dich|sie)\\s+)?(?:etwas|was|kurz|mal)(?:\\s+(?:was|etwas))?\\s+fragen${E}|${lead(DE_FILLERS)}(?:ja[,\\s]+)?(?:(?:noch\\s+)?eine\\s+frage|warum|wieso|weshalb|wie|was)${E}`, 'iu'),
+      decline: new RegExp(`${B}(?:warte|wartet|moment|augenblick|sekunde|noch\\s+nicht|nicht\\s+jetzt|${DE_AGAIN}|wiederhol(?:e|en)?|erklär(?:e|en|s|'s)?|nicht\\s+verstanden|verstehe?\\s+ich\\s+nicht|ich\\s+verstehe?\\s+(?:das\\s+|es\\s+)?nicht|später|überspring(?:e|en)?|auslassen|lass\\s+(?:das\\s+)?aus)${E}`, 'iu'),
+    },
+  },
 };
 
 const ROWS = Object.values(LESSON_WORDS);
@@ -201,7 +227,7 @@ const either = (a: Pick<RegExp, 'test'>, b: Pick<RegExp, 'test'>): Pick<RegExp, 
 /** A Hindi or Hinglish lesson is answered in Devanagari (spoken) or in Latin letters (typed). */
 const HI_MOVE: MoveWords = { go: either(LESSON_WORDS.hi.move.go, ROMAN_HINDI.move.go), no: either(LESSON_WORDS.hi.move.no, ROMAN_HINDI.move.no), question: either(LESSON_WORDS.hi.move.question, ROMAN_HINDI.move.question), decline: either(LESSON_WORDS.hi.move.decline, ROMAN_HINDI.move.decline) };
 
-const MOVE_BY_BASE: Readonly<Record<string, MoveWords>> = { zh: ZH_MOVE, hi: HI_MOVE, fr: LESSON_WORDS.fr.move, es: LESSON_WORDS.es.move, ru: LESSON_WORDS.ru.move };
+const MOVE_BY_BASE: Readonly<Record<string, MoveWords>> = { zh: ZH_MOVE, hi: HI_MOVE, fr: LESSON_WORDS.fr.move, es: LESSON_WORDS.es.move, ru: LESSON_WORDS.ru.move, de: LESSON_WORDS.de.move };
 /** The part-change answers of a lesson taught in `base` (voice/lesson-language.ts); null for English and Japanese,
  *  which part-flow.ts reads itself. */
 export const lessonMoveWords = (base: string | null | undefined): MoveWords | null => MOVE_BY_BASE[base ?? ''] ?? null;

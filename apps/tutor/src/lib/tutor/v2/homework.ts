@@ -208,7 +208,7 @@ export function workedAnswerCredit(studentSaid: string, key: AnswerKey): KeyedVe
  * which nothing deterministic can match, is put to the prose match (one small model call) as v1 does. The
  * result is what the facts say; the key's values are never in it.
  */
-/** `languages` (2026-11-24): the session's, lesson language first. An answer worded in French or Spanish is written in
+/** `languages` (2026-11-24): the session's, lesson language first. An answer worded in French, Spanish or German is written in
  *  English's script, so only the session can say how to read it (voice/answer-text.ts); the student's messages are
  *  put in the checks' form here, once, and every check below reads that. */
 export async function v2HomeworkCheck(input: {
@@ -220,7 +220,7 @@ export async function v2HomeworkCheck(input: {
   const key = input.problem.verified ? input.key : undefined;
   if (!key?.parts.length || input.studentSaid === null || wasDone) return { verdicts: [], confirmed: [...prior], done: wasDone, justDone: false };
   const base = taughtIn(input.languages)?.base;
-  const worded = base === 'hi' || base === 'fr' || base === 'es' || base === 'ru';
+  const worded = base === 'hi' || base === 'fr' || base === 'es' || base === 'ru' || base === 'de';
   const history = worded ? studentMessagesOf(input.state.history).map((m) => ({ ...m, content: answerText(m.content, input.languages) })) : studentMessagesOf(input.state.history);
   const said = worded ? answerText(input.studentSaid, input.languages) : input.studentSaid;
   const decided = scopedKeyedVerdicts(history, said, key, prior).filter((v): v is KeyedVerdict & { verdict: 'correct' | 'incorrect' } => v.verdict !== 'undecided');
@@ -302,7 +302,7 @@ export function v2SheetOpener(sheet: V2HomeworkSheet): string {
   return `[The session has just started. The student has brought a homework sheet of ${sheet.problems.length} problem${sheet.problems.length === 1 ? '' : 's'}, which they can see. Greet them in a few words and ask which problem they want to start with, or start with problem ${sheet.problems[0]?.n ?? 1} if they have no preference. Keep it short.]`;
 }
 
-/** How a problem is named by its number, per language: the English words, then 第 2 題 / 第三題 / 問2 / 2番, then French, Spanish and Hindi. */
+/** How a problem is named by its number, per language: the English words, then 第 2 題 / 第三題 / 問2 / 2番, then French, Spanish and Hindi, then Russian and German. */
 const PROBLEM_NAMED: ReadonlyArray<RegExp> = [
   /\b(?:problem|question|number|no\.|#)\s*(\d{1,2})\b/gi,
   /第\s*(\d{1,2}|[一二兩两三四五六七八九十]{1,3})\s*(?:大題|大题|題|题|問|番)/gu,
@@ -315,6 +315,9 @@ const PROBLEM_NAMED: ReadonlyArray<RegExp> = [
   // 2026-11-25: «задача 3», «номер 3», «задание № 3», «пример 3»; «3-я задача», «3 задачу».
   /(?<!\p{L})(?:задач[аеуи]|задани[еяюи]|пример[еау]?|упражнени[еяюи]|номер[еау]?|№)\s*(?:номер\s*|№\s*)?(\d{1,2})(?!\d)/giu,
   /(?<!\d)(\d{1,2})(?:-?(?:я|ю|й|ая|ую|ой|е|ое|го|му))?\s+(?:задач[аеуи]|задани[еяюи]|пример[еау]?|упражнени[еяюи])(?!\p{L})/giu,
+  // 2026-12-13: "Aufgabe 3", "Nummer 3", "Nr. 3", "Frage 3", "Übung 3", "Aufgabe Nummer 3"; "die 3. Aufgabe".
+  /(?<!\p{L})(?:aufgabe|nummer|frage|übung|nr\.?)\s*(?:nummer\s*|nr\.?\s*)?(\d{1,2})(?!\d)/giu,
+  /(?<!\p{L})(?:die|der|zur|bei|mit|in|von)\s+(\d{1,2})\.\s+(?:aufgabe|frage|übung)(?!\p{L})/giu,
 ];
 
 /** Every problem number a text names, in the order named (2026-11-24: 第2題 and 第三題 were not read). */

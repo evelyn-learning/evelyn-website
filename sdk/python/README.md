@@ -67,6 +67,7 @@ A lesson is taught in English unless `tutor_languages` names another language. T
 | `["fr"]` | French |
 | `["es"]` | Spanish (Latin America) |
 | `["ru"]` | Russian |
+| `["de"]` | German |
 
 The service adds languages, so read the list rather than writing it into your app:
 

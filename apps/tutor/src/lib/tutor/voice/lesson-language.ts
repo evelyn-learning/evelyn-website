@@ -173,6 +173,23 @@ export const LESSON_LANGUAGES: readonly LessonLanguage[] = [
     ],
     ready: true,
   },
+  // 2026-12-13: German, added the way French, Spanish and Russian were. The vendor lists eighteen German voices; these
+  // two were picked from its descriptions alone, the calm instructional ones and none of the business, advertising or
+  // Swiss-German voices. No speak-then-transcribe check was run and nobody has yet listened to them: how the voice
+  // says a bare "x" and how the recogniser writes a spoken number ("zwei x plus drei gleich elf", "einundzwanzig")
+  // are assumed from the other Latin-script rows, and so is that the recogniser's wider model hears German (not
+  // checked against the vendor's list or with a spoken sentence).
+  {
+    code: 'de', base: 'de', name: 'German', ownName: 'Deutsch', label: 'German', firstTopic: 'Lineare Gleichungen', tts: 'de', sttModel: 'ink-preview', sttHints: ['de', 'en'],
+    // Lorelei ("calm and clearly enunciated voice, ideal for informative narration, mindfulness, and instructional
+    // content") and Clemens ("clear, articulate guidance, perfect for detailed instructions and educational content").
+    voices: { female: '0b66a153-548f-4f2c-b734-09a13b0bd163', male: '57a3a9e0-a91c-4c94-a2bb-e6cbab3ae649' },
+    writing: [
+      'Write standard German as used in Germany, with ä, ö, ü and ß, in speech and on the board, du for the student (never Sie), the way a kind teacher speaks.',
+      'Use the terms German schools use (Gleichung, Bruch, Zähler, Nenner, Prozent, Quadratwurzel, Klammern), and a decimal comma (3,5).',
+    ],
+    ready: true,
+  },
 ];
 
 /** Codes a token may carry for a row besides its own (lower case). A bare `zh` is Simplified, as most software reads it. */
@@ -182,6 +199,8 @@ const ALIASES: Readonly<Record<string, string>> = {
   hinglish: 'hi-Latn', 'hi-en': 'hi-Latn', 'hi-latn-in': 'hi-Latn', 'es-419': 'es', 'es-mx': 'es',
   // (`ru-RU`, `ru-BY`, `ru-KZ` reach the row by their base.)
   rus: 'ru', russian: 'ru',
+  // (`de-DE`, `de-AT`, `de-CH` reach the row by their base.)
+  deu: 'de', ger: 'de', german: 'de', deutsch: 'de',
 };
 
 const BY_CODE = new Map(LESSON_LANGUAGES.map((l) => [l.code.toLowerCase(), l]));

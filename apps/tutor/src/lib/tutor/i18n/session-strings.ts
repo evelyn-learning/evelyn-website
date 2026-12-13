@@ -934,8 +934,111 @@ export const RU: SessionStrings = {
   savingLesson: 'Сохраняю урок',
 };
 
+/** German (2026-12-13): du, as the tutor says it. The tutor is «Tutor», the product's word for it, as «tuteur» and
+ *  «репетитор» are. No wording that takes the learner's gender (no «Schüler», no «der Lernende»), and no noun whose
+ *  form would follow a count («Nachrichten: 3», never «3 Nachricht(en)»). */
+export const DE: SessionStrings = {
+  chipListening: 'Ich höre zu', hintListening: 'Sprich oder schreib hier',
+  chipHearing: 'Ich höre dich', hintHearing: 'Sprich weiter…',
+  chipProcessing: 'Angekommen', hintProcessing: 'Einen Moment…',
+  chipThinking: 'Ich überlege', hintThinking: 'Ich bereite eine Antwort vor…',
+  chipSpeaking: 'Ich spreche', hintSpeaking: 'Sprich oder schreib, um mich zu unterbrechen',
+  chipError: 'Verbindungsproblem', hintError: 'Schreib hier, bis die Verbindung wieder steht',
+  chipIdle: 'Bereit', hintIdle: 'Schreib hier',
+  chipMicOff: 'Mikro aus', hintMicOff: 'Dein Mikrofon ist aus. Tippe auf das Mikro, um zu sprechen, oder schreib hier',
+  micTurnOn: 'Mikrofon einschalten', micTurnOff: 'Mikrofon ausschalten',
+  sessionEnded: 'Diese Sitzung ist beendet',
+  micOffWhileSpeaking: 'Dein Mikrofon ist aus. Tippe auf das Mikro oder schreib, um mich zu unterbrechen',
+  micChanged: 'Dein Mikrofon hat gewechselt. Ich stelle auf das neue um… du kannst auch hier schreiben',
+  micNoSound: 'Von deinem Mikrofon kommt noch kein Ton. Sprich oder schreib hier',
+  roomVoicesSpeaking: 'Andere Stimmen in der Nähe: Sag „Stopp“ oder schreib, um mich zu unterbrechen',
+  roomVoicesListening: 'Andere Stimmen in der Nähe: Sprich lauter oder schreib hier',
+  send: 'Senden',
+  typeAnswerPlaceholder: 'Schreib deine Antwort… Enter zum Senden',
+  typeIfCantSpeak: 'Schreib hier, wenn du nicht sprechen kannst…',
+
+  voiceState: {
+    speaking: 'Der Tutor spricht', listening: 'Ich höre zu…', hearing: 'Ich höre dich…',
+    processing: 'Angekommen, einen Moment…', thinking: 'Ich überlege…',
+    muted: 'Mikro aus — tippe auf das Mikro, um zu sprechen', 'manual-held': 'Angehalten — tippe auf ✓ zum Senden',
+    idle: 'Bereit', error: 'Verbindungsproblem',
+  },
+  voiceTutor: 'Sprach-Tutor',
+  startLesson: 'Lektion starten',
+  tapToStart: 'Zum Starten tippen',
+  todaysLesson: 'Heutige Lektion:',
+  tapMicToStart: 'Tippe unten auf das Mikro, um zu starten',
+  justTalk: 'Sprich einfach — ich höre zu und erkläre an der Tafel',
+  startingLine: 'Es geht los… — der Tutor ruft deine Frage auf.',
+  whatToWorkOn: 'Woran möchtest du arbeiten?',
+  typeQuestionToStart: 'Schreib unten deine Frage, um zu starten',
+  teachAsWeGo: 'Ich erkläre nach und nach an der Tafel',
+  firstProblemReady: 'Deine erste Aufgabe wird vorbereitet…',
+  tutorJoining: 'Dein Tutor kommt dazu…',
+  hangTight: 'einen Moment — das dauert ein paar Sekunden',
+  didntCatch: 'Das habe ich nicht verstanden — sagst du es bitte noch einmal?',
+  prevBoard: 'Vorherige Tafel', jumpToBoard: 'Zu einer Tafel springen', nextBoard: 'Nächste Tafel', newContent: 'Neuer Inhalt',
+  boardN: (n) => `Tafel ${n}`,
+  showTutorQuestion: 'Frage des Tutors anzeigen',
+  transcript: 'Mitschrift',
+  textSession: 'Textsitzung',
+  draw: 'Zeichnen', drawOnBoard: 'An der Tafel zeichnen', textNote: 'Textnotiz', uploadProblem: 'Aufgabe hochladen',
+  fullScreen: 'Vollbild', exitFullScreen: 'Vollbild beenden', expand: 'Vergrößern', exitExpanded: 'Vergrößerte Ansicht beenden',
+  tools: 'Werkzeuge', toolsPenActive: 'Werkzeuge — Stift aktiv', closeTools: 'Werkzeuge schließen',
+  drawYourWork: 'Zeichne deinen Rechenweg', pen: 'Stift', eraser: 'Radierer', clear: 'Löschen', sendToTutor: 'An den Tutor senden',
+  writeNote: 'Notiz schreiben', notePlaceholder: 'Schreib deine Antwort oder Notizen…',
+  lessonNameAria: (title) => `Lektion: ${title}. Tippe, um den ganzen Namen zu sehen.`,
+  showFullLessonName: 'Ganzen Namen der Lektion anzeigen',
+  gradeN: (grade) => (/^\d+$/.test(String(grade)) ? `Klasse ${grade}` : String(grade)),
+  openPractice: 'Freies Thema', freePractice: 'Freies Üben',
+
+  continueLesson: 'Lektion fortsetzen', pickUpWhereLeftOff: 'Mach dort weiter, wo du aufgehört hast',
+  questionPinTitle: 'Die Frage des Tutors — tippe für die ganze Mitschrift', dismissQuestionPin: 'Frage ausblenden',
+  tutorVoiceOn: 'Stimme des Tutors einschalten', muteTutorVoice: 'Stimme des Tutors stummschalten', tutorVoiceOffTitle: 'Die Stimme des Tutors ist aus — tippe zum Einschalten',
+  paceSlow: 'Tempo: langsam', paceFast: 'Tempo: schnell', paceNormal: 'Tempo: normal',
+  tapToAdjust: (label) => `${label} — zum Ändern tippen`,
+  adjustLesson: 'Lektion anpassen', harder: 'Schwieriger', easier: 'Leichter', slowDown: 'Langsamer', speedUp: 'Schneller',
+  wrapUp: 'Zum Abschluss kommen', finishLesson: 'Lektion abschließen', discardSession: 'Sitzung verwerfen',
+  finishedProblem: 'Ich bin mit dieser Aufgabe fertig', finishedConcept: 'Ich bin mit diesem Thema fertig',
+  mic: 'Mikro', micAuto: 'Auto', micManual: 'Manuell',
+  humor: 'Humor', humorDefault: 'Standard', humorSerious: 'Ernst', humorLight: 'Ein bisschen lustig', humorMedium: 'Ziemlich lustig', humorHeavy: 'Sehr lustig',
+  voice: 'Stimme', speakSlower: 'Langsamer sprechen',
+  practiceProgress: 'Übungsfortschritt', practice: 'Üben', problems: 'Aufgaben',
+  solvedN: (n) => `✓ ${n} gelöst`, shownN: (n) => `${n} gezeigt`,
+
+  conversationHere: 'Dein Gespräch erscheint hier.', startSpeaking: 'Sprich einfach los!', typeToBegin: 'Schreib unten etwas, um zu beginnen!',
+  stillThinking: 'Ich überlege noch…', takingAMoment: 'Hm, das dauert einen Moment — schreib ruhig unten, falls deine Antwort nicht angekommen ist.',
+  quickYes: { label: 'Ja', text: 'Ja' }, quickNo: { label: 'Nein', text: 'Nein' }, quickNotSure: { label: 'Weiß nicht', text: 'Ich weiß es nicht' },
+  quickTrue: { label: 'Wahr', text: 'Wahr' }, quickFalse: { label: 'Falsch', text: 'Falsch' },
+
+  endTapAgain: 'Tippe noch einmal, um die Sitzung zu beenden', endOrPauseTitle: 'Beenden oder pausieren — dein Fortschritt ist gespeichert, du kannst jederzeit weitermachen', endOrPauseAria: 'Sitzung beenden oder pausieren',
+  endShort: 'Beenden?', endSession: 'Sitzung beenden?', endPause: 'Beenden / Pause',
+  finishTapAgain: 'Tippe noch einmal, um die Lektion abzuschließen', finishShort: 'Abschließen?', finish: 'Abschließen',
+  timeLeftTitle: 'Verbleibende Zeit in dieser Lektion', timeInSessionTitle: 'Bisherige Zeit in dieser Sitzung',
+  timeLeftAria: (clock) => `Noch ${clock}`, timeElapsedAria: (clock) => `${clock} vergangen`,
+  minLeft: (n) => `noch ${n} Min.`,
+  overtime: 'Zeit überschritten',
+  exportPdfTitle: 'Sitzung als PDF exportieren', exportPdf: 'Als PDF exportieren', exporting: 'Export läuft...',
+
+  problem: 'Aufgabe', given: 'Gegeben:', gridIn: 'Zahlenantwort — gib eine Zahl ein.',
+  problemN: (n) => `Aufgabe ${n}`, noAnswerCheck: 'Für diese Aufgabe gibt es noch keine geprüfte Lösung — dein Tutor geht sie mit dir durch.',
+  difficulty: { easy: 'leicht', medium: 'mittel', hard: 'schwer' },
+  pageOf: (i, n) => `Seite ${i} von ${n}`,
+  pageN: (n) => `Seite ${n}`,
+  pageTitled: (n, title) => `Seite ${n}: ${title}`,
+  prevPage: 'Vorherige Seite', nextPage: 'Nächste Seite', clearWhiteboard: 'Tafel löschen',
+  boardPages: 'Tafelseiten',
+  offPlan: 'Außerhalb des Plans', todaysAgenda: 'Plan für heute', showFullAgenda: 'Ganzen Plan anzeigen',
+
+  tapToHearTutor: 'Tippe, um deinen Tutor zu hören',
+  linkExpired: 'Dieser Sitzungslink ist abgelaufen. Lade die Seite neu, um den Tutor zu starten.',
+  sessionComplete: 'Sitzung abgeschlossen',
+  sessionStats: (messages, visuals) => `Nachrichten: ${messages}, Grafiken: ${visuals}.`,
+  savingLesson: 'Deine Lektion wird gespeichert',
+};
+
 /** Keyed on the lesson-language row's code. */
-const BY_CODE: Readonly<Record<string, SessionStrings>> = { 'zh-TW': ZH_TW, 'zh-CN': ZH_CN, ja: JA, hi: HI, fr: FR, es: ES, ru: RU };
+const BY_CODE: Readonly<Record<string, SessionStrings>> = { 'zh-TW': ZH_TW, 'zh-CN': ZH_CN, ja: JA, hi: HI, fr: FR, es: ES, ru: RU, de: DE };
 
 /** The chrome wording of a session: its lesson language's dictionary, or English (an English lesson, a second
  *  language used only for help, a language with no dictionary yet, and a language whose board and labels are

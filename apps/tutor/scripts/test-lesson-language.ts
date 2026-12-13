@@ -333,4 +333,95 @@ t('the question pin: a Russian gist is grounded by whole words', () => {
   assert.equal(gistGrounded('Как называется столица Франции?', turn), false);
   assert.deepEqual(splitSentences(turn), ['Отлично.', 'Теперь сложим оба уравнения.', 'Что у тебя получится?']);
 });
+// ── 2026-12-13: German ────────────────────────────────────────────────────────────────────────────────────────
+t('German: the row, its codes, its voice and its recogniser', () => {
+  const de = lessonLanguageOf('de')!;
+  assert.equal(de.code, 'de'); assert.equal(de.base, 'de'); assert.equal(de.name, 'German'); assert.equal(de.ownName, 'Deutsch'); assert.equal(de.label, 'German'); assert.equal(de.firstTopic, 'Lineare Gleichungen'); assert.equal(de.tts, 'de');
+  for (const code of ['de-DE', 'de_de', 'DE', 'de-AT', 'de-CH', 'german', 'deutsch', 'deu', 'ger']) assert.equal(lessonLanguageOf(code), de, code);
+  // Latin letters, as French and Spanish: no script of its own to know it by.
+  assert.equal(baseLanguage('de-DE'), 'de'); assert.equal(de.script, undefined); assert.equal(sessionAllowsNonLatin(['de']), false);
+  assert.deepEqual(parseTutorLanguages(['de']), ['de']); assert.deepEqual(parseTutorLanguages('de-DE'), ['de']); assert.deepEqual(parseTutorLanguages(['de', 'en']), ['en', 'de']);
+  assert.equal(taughtIn(['de'])?.code, 'de'); assert.equal(taughtIn(['en', 'de']), null);
+  assert.deepEqual(sessionRecogniser(['de']), { model: 'ink-preview', hints: ['de', 'en'] });
+  assert.equal(lessonVoiceId(['de'], '01eaafa9-308a-4276-a017-6ab0cf061b1f', 'female'), de.voices.female); assert.equal(lessonVoiceId(['de'], '86e30c1d-714b-4074-a1f2-1cb6b552fb49', 'male'), de.voices.male);
+  assert.equal(lessonVoiceId(['de'], 'a-partner-voice', 'partner'), 'a-partner-voice'); assert.notEqual(de.voices.female, de.voices.male);
+  for (const row of [lessonLanguageOf('ru')!, lessonLanguageOf('fr')!, lessonLanguageOf('es')!]) { assert.notEqual(de.voices.female, row.voices.female); assert.notEqual(de.voices.male, row.voices.male); }
+  assert.equal(ttsLanguageFor('Also ist x gleich vier.', ['de']), 'de'); assert.equal(ttsLanguageFor('x = 4', ['de']), 'de'); assert.equal(ttsLanguageFor('2x + 3 = 11', ['de']), 'de');
+  assert.equal(v2CanRunSession({ tutorLanguages: ['de'] }), true);
+  // Marked ready: offered to people, and a language a lesson may change to.
+  assert.equal(de.ready, true); assert.ok(de.writing.some((w) => /ä, ö, ü and ß/.test(w)) && de.writing.some((w) => /\bdu\b/.test(w) && /Sie/.test(w)));
+});
+t('German: notation said in words', () => {
+  const eq = (a: string, b: string) => { assert.equal(speakNotation(a, 'de'), b, a); assert.equal(lessonSpeech(a, ['de']), b, `lesson: ${a}`); };
+  eq('Also ist x = 4.', 'Also ist x gleich 4.'); eq('2x + 3 = 11', '2 x plus 3 gleich 11'); eq('x^2 - 5x + 6 = 0', 'x Quadrat minus 5 x plus 6 gleich 0');
+  eq('x = -3, y ≤ 2', 'x gleich minus 3, y kleiner oder gleich 2'); eq('3 × 5 ÷ 2', '3 mal 5 geteilt durch 2'); eq('√16 = 4', 'Wurzel aus 16 gleich 4');
+  // Fractions of small numbers as school says them; a letter over a number is a division.
+  eq('$\\frac{3}{4}$ der Zahl', '3 Viertel der Zahl'); eq('1/2 plus 1/3', 'ein Halb plus ein Drittel'); eq('2/3', '2 Drittel'); eq('3/2', '3 Halbe'); eq('x/2', 'x durch 2');
+  eq('25% der Klasse', '25 Prozent der Klasse'); eq('Der Winkel hat 90°.', 'Der Winkel hat 90 Grad.'); eq('z ≠ 0', 'z ungleich 0'); eq('a + b', 'a plus b'); eq('x³ und 2^5', 'x hoch 3 und 2 hoch 5');
+  // A hyphen inside a German compound is not a minus; between two letters or numbers it is.
+  eq('Schau auf die x-Achse und den y-Wert.', 'Schau auf die x-Achse und den y-Wert.'); eq('x-y', 'x minus y'); eq('Die Mathe-Aufgabe: 7 - 2', 'Die Mathe-Aufgabe: 7 minus 2');
+  assert.equal(lessonSpeech('x = 4', ['en', 'de']), null); assert.equal(lessonSpeech('Also ist x = 4.', undefined), null);
+  // A sentence with no notation is spoken as written.
+  eq('Lass uns die Gleichung zusammen lösen.', 'Lass uns die Gleichung zusammen lösen.');
+});
+t('German: the lines the engine says itself', () => {
+  const de = v2LessonLines(['de'])!;
+  assert.equal(v2LessonLines(['en', 'de']), null); assert.equal(v2LessonLines(['de-DE']), de); assert.equal(v2LessonLines(['german']), de); assert.equal(v2LessonLines(['de'], 'text'), de);
+  assert.equal(de.checkIns.length, 4); assert.equal(new Set(de.checkIns).size, 4);
+  for (const c of [...de.checkIns, de.goOn, de.goOnOrQuestion, de.nextStep]) assert.ok(/\?$/.test(c), c);
+  for (const c of de.checkIns) assert.ok(V2_LESSON_CHECK_INS.includes(c));
+  const all = [...de.checkIns, de.goOn, de.goOnOrQuestion, de.nextStep, de.lookAtBoard, de.unreachable, de.timeUp('Lena'), de.timeUp(''), de.correction('x')];
+  // No digit and no symbol a voice would read out; du, never Sie.
+  for (const c of all) assert.ok(!/[\d=+×÷%$#@*<>]/.test(c), c);
+  assert.ok(/(?<![\p{L}])(?:du|dir|dich|deine?)(?![\p{L}])/iu.test(all.join('\n')) && !/(?<![\p{L}])(?:Sie|Ihnen|Ihre?[mnrs]?)(?![\p{L}])/u.test(all.join('\n')));
+  // Nothing that takes the student's gender, and no word for the tutor that takes the voice's.
+  assert.ok(!/(?<![\p{L}])(?:Schüler(?:in)?|Tutor(?:in)?|Lehrer(?:in)?|der\s+Lernende)(?![\p{L}])/iu.test(all.join('\n')));
+  assert.ok(de.timeUp('Lena').startsWith('Lena,')); assert.ok(!de.timeUp('').includes('Lena') && !/^[,\s]/.test(de.timeUp(''))); assert.ok(de.correction('X1').endsWith('X1'));
+  assert.equal(partOffer('Worked example', false, true, ['de']), de.goOnOrQuestion); assert.equal(partOffer('Worked example', false, false, ['de']), de.goOn);
+  assert.ok(v2HoldsLessonPartAsk(`x = 4. ${de.goOn}`) && v2HoldsLessonPartAsk(de.goOnOrQuestion));
+});
+t('German: an instruction hands the turn over', () => {
+  for (const s of ['Berechne jetzt den Wert von y.', 'Löse diese Gleichung.', 'Jetzt bist du dran.', 'Du bist dran.', 'Und jetzt versuch es selbst.', 'Setze x in die erste Gleichung ein und sag mir, was herauskommt.', 'Jetzt du.', 'Sag mir, was du für x bekommst.', 'Also, bestimme den Wert von x.'])
+    assert.equal(v2HandsOverInItsLanguage(s), true, s);
+  for (const s of ['Also ist x gleich vier.', 'Wenn du Fragen hast, sag mir Bescheid.', 'Zu Hause löse noch zwei Aufgaben.', 'Beim nächsten Mal versuch, die Antwort zu überprüfen.', 'Wir haben den Wert von y gefunden.', 'Das ist eine lineare Gleichung.',
+    // English is read by English rules alone: none of these opens on a German instruction.
+    'Such a nice answer.', 'Sag is not a word here.', 'So x is 4.', 'Los Angeles is far away.', 'Also note that x is positive.'])
+    assert.equal(v2HandsOverInItsLanguage(s), false, s);
+  assert.equal(v2ReplyAsks('Ja, richtig. Berechne jetzt y.'), true); assert.equal(v2ReplyAsks('Ja, x ist gleich vier.'), false);
+  assert.equal(v2ReplyAsks('Also ist x gleich vier. Ist bis hierhin alles klar?'), true);
+});
+t('German: the value of a number said in words', () => {
+  const v = (said: string) => numberWordsValue(said.toLowerCase().normalize('NFD').replace(/[̀-़ͯ]/g, '').split(/[\s-]+/), 'de');
+  const SAMPLE: Array<[string, number]> = [['null', 0], ['eins', 1], ['zwei', 2], ['zwo', 2], ['neun', 9], ['zehn', 10], ['elf', 11], ['zwölf', 12], ['sechzehn', 16], ['siebzehn', 17], ['neunzehn', 19], ['zwanzig', 20], ['einundzwanzig', 21], ['dreißig', 30], ['dreissig', 30],
+    ['zweiundvierzig', 42], ['neunundneunzig', 99], ['hundert', 100], ['einhundert', 100], ['hundertfünfundzwanzig', 125], ['zweihundert', 200], ['fünfhundertsechs', 506], ['fünfhundertundsechs', 506], ['tausend', 1000], ['eintausend', 1000],
+    ['zweitausendsechsundzwanzig', 2026], ['dreitausendfünfhundert', 3500], ['anderthalb', 1.5], ['eineinhalb', 1.5], ['zweieinhalb', 2.5]];
+  for (const [w, n] of SAMPLE) assert.equal(v(w), n, w);
+  // Written apart, as a recogniser may write one long number.
+  assert.equal(v('zwei hundert'), 200); assert.equal(v('zwei tausend'), 2000);
+  assert.equal(v('zwei drei'), null); assert.equal(v('zehn zwanzig'), null); assert.equal(v('zwanzig elf'), null); assert.equal(v('gleich'), null);
+  assert.deepEqual(numberWordLanguages('de'), ['de', 'en']);
+});
+t('numbers said in German become digits, words stay', () => {
+  const r = heardDigits(['de']);
+  const eq = (a: string, b: string) => assert.equal(r(a), b, a);
+  eq('Lass uns die Gleichung zwei x plus drei gleich elf lösen.', 'Lass uns die Gleichung 2 x plus 3 gleich 11 lösen.');
+  eq('x ist gleich vier', 'x ist gleich 4'); eq('die Antwort ist einundzwanzig', 'die Antwort ist 21'); eq('hundertfünfundzwanzig', '125'); eq('zweitausendsechsundzwanzig', '2026'); eq('drei Komma fünf', '3.5'); eq('null Komma fünfundzwanzig', '0.25');
+  eq('fünfundzwanzig Prozent', '25 Prozent'); eq('kleiner als fünf', 'kleiner als 5'); eq('zweiundvierzig', '42'); eq('anderthalb', '1.5'); eq('the answer is twelve', 'the answer is 12'); eq('twelve', '12'); eq('Zwölf.', '12.');
+  // ein / eins is a number where it stands as one…
+  eq('eins', '1'); eq('ja, eins', 'ja, 1'); eq('x ist gleich eins', 'x ist gleich 1'); eq('eins plus eins ist gleich zwei', '1 plus 1 ist gleich 2'); eq('ein Drittel', '1 Drittel'); eq('ein Prozent', '1 Prozent');
+  // …and "a", "one more", "the same" everywhere else.
+  for (const x of ['ich habe eine Frage', 'warte eine Minute', 'noch ein Beispiel', 'das ist ein und dasselbe', 'einmal habe ich das schon gelöst', 'warte, ich überlege', 'ich habe das nicht verstanden', 'erklär das noch einmal']) eq(x, x);
+  // Read only in a lesson taught in German.
+  for (const langs of [undefined, ['en'], ['en', 'de'], ['fr']] as const) assert.equal(heardDigits(langs as string[] | undefined)('x ist gleich vier'), 'x ist gleich vier', `${langs}`);
+});
+t('heard text in a German lesson: short German answers are the student', () => {
+  // "ja" and "nö" are two letters: a short answer, not noise, as "no" and "ok" are.
+  for (const x of ['ja', 'Ja.', 'nö', 'nein', 'x ist gleich vier', 'ich habe das nicht verstanden', 'die Antwort ist vier', 'the answer is four', 'x equals 4', 'yes']) assert.equal(classifyTranscript(x, { allowNonLatin: false }), 'clean', x);
+});
+t('the question pin: a German gist is grounded by whole words', () => {
+  const turn = 'Sehr gut. Jetzt addieren wir beide Gleichungen. Was bekommst du heraus?';
+  assert.equal(gistGrounded('Was bekommst du, wenn wir beide Gleichungen addieren?', turn), true);
+  assert.equal(gistGrounded('Wie heißt die Hauptstadt von Frankreich?', turn), false);
+  assert.deepEqual(splitSentences(turn), ['Sehr gut.', 'Jetzt addieren wir beide Gleichungen.', 'Was bekommst du heraus?']);
+});
 console.log(`\n${n} passed`);

@@ -19,6 +19,11 @@
  * 2026-11-25, Russian: a row of its own, known by its script as Hindi is. A learner says and types a variable by its
  * Russian name or on a Russian keyboard ("икс равен четырём", "х = 4" with the Cyrillic х): both are the Latin letter
  * to the checks. A decimal comma (3,5) is read in a Russian session, as France's is in a French one.
+ *
+ * 2026-12-13, German: a Latin-script row, read as the French and Spanish ones are (the session says so, or wording
+ * only German has: "die Antwort ist", "ist gleich", "ich glaube"). German puts part of its verb after the value
+ * ("da kommt 12 raus", "ich habe 12 raus"), and the recogniser may write a letter by its name ("Ypsilon"): both are
+ * put in the plain form first. A decimal comma is read in a German session.
  */
 import { heardNumerals, numeralValue } from './heard-numerals';
 import { heardNumberWords, type NumberWordLanguage } from './heard-number-words';
@@ -100,7 +105,7 @@ const VALUE = '-?\\d+(?:\\.\\d+)?';
 /** The wording around an answer in one language, each entry the counterpart of a Chinese / Japanese pattern above.
  *  Regex sources, matched as whole words without regard to case. */
 interface AnswerWords {
-  base: 'hi' | 'fr' | 'es' | 'ru';
+  base: 'hi' | 'fr' | 'es' | 'ru' | 'de';
   numbers: readonly NumberWordLanguage[];
   /** Latin script only: wording no English answer holds, which shows the language when no session says it. */
   mark?: RegExp;
@@ -122,7 +127,7 @@ interface AnswerWords {
   and: string;
 }
 
-const ANSWER_WORDS: Readonly<Record<'hi' | 'fr' | 'es' | 'ru', AnswerWords>> = {
+const ANSWER_WORDS: Readonly<Record<'hi' | 'fr' | 'es' | 'ru' | 'de', AnswerWords>> = {
   hi: {
     base: 'hi', numbers: ['hi', 'en'],
     minus: 'माइनस|ऋण|minus', percent: 'प्रतिशत|परसेंट|पर्सेंट|percent', degree: 'डिग्री|अंश|degrees?', angle: 'कोण',
@@ -195,18 +200,39 @@ const ANSWER_WORDS: Readonly<Record<'hi' | 'fr' | 'es' | 'ru', AnswerWords>> = {
     nameIs: 'это|будет|получается|получился', close: '',
     and: 'и|а',
   },
+  de: {
+    base: 'de', numbers: ['de', 'en'],
+    mark: words('(?:die|meine)\\s+(?:antwort|lösung)|das\\s+ergebnis|ist\\s+gleich|das\\s+(?:ist|sind|macht|ergibt|wäre)|vielleicht|ich\\s+(?:glaube|denke|schätze|bekomme|erhalte|weiß\\s+(?:es\\s+)?nicht|komme\\s+auf)|keine\\s+ahnung|prozent|kommt\\s+(?:he)?raus', 'iu'),
+    minus: 'minus', percent: 'prozent', degree: 'grad', angle: '(?:[Dd]er\\s+)?[Ww]inkel',
+    over: 'geteilt\\s+durch|dividiert\\s+durch|durch',
+    parts: [['halbe?', 2], ['drittel', 3], ['viertel', 4], ['fünftel', 5], ['sechstel', 6], ['siebtel', 7], ['achtel', 8], ['neuntel', 9], ['zehntel', 10], ['hundertstel', 100]],
+    mixed: 'und|ganze', half: 'die\\s+hälfte|eine\\s+hälfte|einhalb',
+    part: 'teilaufgabe|teil', labelLink: '(?:ist|sind|ergibt|:)\\s*',
+    notSure: 'ich\\s+weiß\\s+(?:es\\s+|das\\s+)?nicht(?:\\s+genau)?|weiß\\s+ich\\s+nicht|weiß\\s+nicht|keine\\s+ahnung|ich\\s+hab(?:e)?\\s+keine\\s+ahnung|ich\\s+bin\\s+(?:mir\\s+)?nicht\\s+sicher|bin\\s+(?:mir\\s+)?nicht\\s+sicher|nicht\\s+sicher',
+    maybe: 'vielleicht|ich\\s+(?:glaube|denke|schätze|vermute|meine)(?:,?\\s+dass)?|ich\\s+würde\\s+sagen|wahrscheinlich|vermutlich|eventuell|möglicherweise|meiner\\s+meinung\\s+nach|das\\s+müsste|es\\s+müsste|das\\s+könnte|es\\s+könnte',
+    maybeAfter: '(?:glaube|denke|schätze|vermute|meine)\\s+ich|würde\\s+ich\\s+sagen|vielleicht|wahrscheinlich|vermutlich',
+    askLead: '(?:ist|wäre|sind|wären)\\s+(?:es|das)|(?:das|es)\\s+(?:ist|sind|wäre|wären|macht|ergibt)|ist|sind',
+    askTail: "oder(?:\\s+nicht)?|ja|richtig|korrekt|stimmt\\s+das|stimmt's|stimmts|nicht\\s+wahr|ne|gell",
+    itIs: '(?:das|es)\\s+(?:ist|sind|wäre|wären|macht|ergibt)|(?:ist|sind|wäre)\\s+(?:es|das)',
+    // Never a bare "ich habe": it opens any sentence ("ich habe eine Frage").
+    answer: '(?:die|meine)\\s+(?:antwort|lösung)(?:\\s+(?:ist|lautet|wäre))?|das\\s+ergebnis(?:\\s+(?:ist|lautet|wäre))?|als\\s+ergebnis|ich\\s+(?:bekomme|erhalte|komme\\s+auf)|(?:da|es)\\s+kommt\\s+(?:he)?raus',
+    // "gleich" is also "in a moment" ("ich mach das gleich"): an equals word only before a value or a letter.
+    equals: '(?:(?:ist|sind)\\s+)?gleich(?=\\s*(?:-?\\d|[√(∠]|[A-Za-z][0-9]?(?![\\p{L}\\p{M}\\p{N}])))|ergibt|beträgt',
+    nameIs: 'ist|sind|wäre|misst', close: '',
+    and: 'und',
+  },
 };
 
 const DEVANAGARI = /\p{Script=Devanagari}/u;
 const CYRILLIC = /\p{Script=Cyrillic}/u;
 
-/** The row a text is read with: Hindi and Russian by their script; a Latin-script language by the session's lesson language, or
+/** The row a text is read with: Hindi and Russian by their script; a Latin-script language (French, Spanish, German) by the session's lesson language, or
  *  by wording of its own. Null: English, or nothing this file rewrites. */
 function answerWordsFor(text: string, languages?: readonly string[] | null): AnswerWords | null {
   if (DEVANAGARI.test(text)) return ANSWER_WORDS.hi;
   if (CYRILLIC.test(text)) return ANSWER_WORDS.ru;
   const base = taughtIn(languages)?.base;
-  if (base === 'hi' || base === 'fr' || base === 'es' || base === 'ru') return ANSWER_WORDS[base];
+  if (base === 'hi' || base === 'fr' || base === 'es' || base === 'ru' || base === 'de') return ANSWER_WORDS[base];
   return Object.values(ANSWER_WORDS).find((w) => w.mark?.test(text)) ?? null;
 }
 
@@ -240,9 +266,23 @@ function worded(text: string, w: AnswerWords, session: boolean): string {
       .replace(new RegExp(`${B}[хХ]${E}`, 'gu'), 'x')
       .replace(new RegExp(`${B}[уУ]${E}(?=\\s*(?:=|рав(?:няется|но|ен|на)${E}))`, 'gu'), 'y');
   }
-  // A decimal written with a comma, as France and Russia write it (3,5): never a pair in brackets or a list.
-  if ((w.base === 'fr' || w.base === 'ru') && session) t = t.replace(/(?<![\d(,;.])(\d+),(\d+)(?![\d,;.)]|\s*[,;)])/g, '$1.$2');
+  // German: a letter by its name as the recogniser may write it (Ypsilon, Zett), and "dreiviertel" as its two words.
+  if (w.base === 'de') {
+    t = t.replace(new RegExp(`${B}(ypsilon|zett|iks)${E}`, 'giu'), (_m, name: string) => ({ ypsilon: 'y', zett: 'z', iks: 'x' })[name.toLowerCase()] ?? name)
+      .replace(new RegExp(`${B}(drei)(viertel)${E}`, 'giu'), '$1 $2');
+  }
+  // A decimal written with a comma, as France, Russia and Germany write it (3,5): never a pair in brackets or a list.
+  if ((w.base === 'fr' || w.base === 'ru' || w.base === 'de') && session) t = t.replace(/(?<![\d(,;.])(\d+),(\d+)(?![\d,;.)]|\s*[,;)])/g, '$1.$2');
   t = heardNumberWords(t, w.numbers);
+  // German says part of its verb after the value ("da kommt 12 raus", "ich habe x gleich 4 raus"): the value is named
+  // as the answer in front instead. Only where a value or a letter follows the verb ("wie kommt man da raus" is none).
+  if (w.base === 'de') {
+    const value = `((?:minus\\s+)?(?:-?[\\d√(]|[A-Za-z][0-9]?${E})(?:[^,.;!?]|(?<=\\d)[.,](?=\\d)){0,40}?)`;
+    // The verb at the end of a clause: "dass es 11 ist", "dass x 4 ist".
+    t = t.replace(new RegExp(`${B}dass\\s+(es|das|[A-Za-z][0-9]?)\\s+(-?[\\d√(][^\\s,;!?]*(?:\\s*[%°])?)\\s+(?:ist|sind|wäre)${E}`, 'giu'), '$1 ist $2');
+    t = t.replace(new RegExp(`${B}(?:(?:da|es|bei\\s+mir)\\s+)?kommt\\s+(?:(?:bei\\s+mir|da)\\s+)?${value}\\s+(?:he)?raus${E}`, 'giu'), 'die Antwort ist $1')
+      .replace(new RegExp(`${B}ich\\s+(?:habe?|bekomme|kriege)\\s+(?:da\\s+)?${value}\\s+(?:he)?raus${E}`, 'giu'), 'die Antwort ist $1');
+  }
   // A sign said as a word, where no number stands before it to subtract from ("égale moins 3"; "5 moins 3" is a difference).
   t = t.replace(new RegExp(`${B}(?:${w.minus})${E}\\s*(?=\\d)`, 'giu'), (m, at: number) => (/[\d)]\s*$|(?:^|[^A-Za-z])[A-Za-z]\s*$/.test(t.slice(0, at)) ? m : '-'));
   t = t.replace(new RegExp(`(\\d)\\s*(?:${w.percent})${E}`, 'giu'), '$1%');

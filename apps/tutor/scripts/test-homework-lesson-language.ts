@@ -415,7 +415,7 @@ t('the reply checks in French and Spanish, only in a lesson taught in them', () 
   assert.equal(castsDoubt('Solo adivinaste.', ['es']).length, 1); assert.equal(castsDoubt('Encontraste la respuesta.', ['es']).length, 0);
 });
 t('the verdict said in front of a draft that lacks it is read as that verdict', () => {
-  for (const code of ['zh-TW', 'zh-CN', 'ja', 'hi', 'hi-Latn', 'fr', 'es', 'ru']) {
+  for (const code of ['zh-TW', 'zh-CN', 'ja', 'hi', 'hi-Latn', 'fr', 'es', 'ru', 'de']) {
     const o = V2_VERDICT_OPENERS_BY_LANGUAGE[code]; assert.ok(o, code);
     assert.equal(verdictMissing(`${o.correct} x = 4`, ['correct'], [code]), null, `${code}: ${o.correct}`); assert.equal(verdictMissing(`${o.incorrect} x = 4`, ['incorrect'], [code]), null, `${code}: ${o.incorrect}`);
     assert.equal(verdictMissing(`${o.incorrect} x = 4`, ['correct'], [code]), 'correct', `${code}: ${o.incorrect}`); assert.equal(verdictMissing(`${o.correct} x = 4`, ['incorrect'], [code]), 'incorrect', `${code}: ${o.correct}`);
@@ -479,7 +479,7 @@ t('a problem named by its number, and the plan\'s words, in the new languages', 
   // Hinglish: the board and the labels are English.
   assert.equal(homeworkWording('hi-Latn').problemTitle(4), 'Problem 4'); assert.equal(homeworkWording('hinglish').sheetTitle, 'Homework help');
   // The panel's heading and the plan's title say the same thing.
-  for (const code of ['hi', 'fr', 'es', 'ru', 'hi-Latn', 'zh-TW', 'ja']) assert.equal(sessionStrings([code]).problemN(4), homeworkWording(code).problemTitle(4), code);
+  for (const code of ['hi', 'fr', 'es', 'ru', 'de', 'hi-Latn', 'zh-TW', 'ja']) assert.equal(sessionStrings([code]).problemN(4), homeworkWording(code).problemTitle(4), code);
 });
 
 // ── 2026-11-25: Russian ───────────────────────────────────────────────────────────────────────────────────────
@@ -542,6 +542,71 @@ t('a problem named by its number, and the plan\'s words, in Russian', () => {
   assert.equal(named('задача 3'), 3); assert.equal(named('давай задачу 2'), 2); assert.equal(named('номер 4'), 4); assert.equal(named('задание № 5'), 5); assert.equal(named('пример 2'), 2); assert.equal(named('3-я задача'), 3); assert.equal(named('начнём с 4 задачи'), 4); assert.equal(named('задача 9'), null);
   assert.equal(named('у меня 3 вопроса'), null); assert.equal(named('ответ 3'), null);
   assert.equal(homeworkWording('ru').problemTitle(4), 'Задача 4'); assert.equal(homeworkWording('ru-RU').sheetTitle, 'Помощь с домашним заданием'); assert.equal(homeworkWording('ru').problemObjectiveSentence(2), 'Решить задачу 2.');
+});
+
+// ── 2026-12-13: German ────────────────────────────────────────────────────────────────────────────────────────
+t('answerText: German wording around a value', () => {
+  const eq = (a: string, b: string) => { assert.equal(answerText(a, ['de']), b, a); assert.equal(answerText(answerText(a, ['de']), ['de']), b, `again: ${a}`); assert.equal(answerText(b), b, `no session: ${b}`); };
+  eq('die Antwort ist 11', 'the answer is 11'); eq('Die Antwort ist elf.', 'the answer is 11.'); eq('Meine Antwort: 12', 'the answer is 12'); eq('ich komme auf 11', 'the answer is 11'); eq('das ergibt 12', '12'); eq('das ist 12', '12'); eq('das sind 12', '12');
+  // German puts the verb's other half after the value: "ich habe 12 raus", "da kommt 12 raus".
+  eq('ich habe 12 raus', 'the answer is 12'); eq('da kommt zwölf raus', 'the answer is 12'); eq('bei mir kommt 12 raus', 'the answer is 12');
+  // A variable, also by its German letter name.
+  eq('x ist gleich vier', 'x = 4'); eq('x gleich 4', 'x = 4'); eq('x ist 3', 'x = 3'); eq('x ist gleich minus drei', 'x = -3'); eq('minus drei', '-3'); eq('x ist 2 und y ist 3', 'x = 2, y = 3'); eq('x gleich zwei, y gleich drei', 'x = 2, y = 3'); eq('x = 2 und y = 3', 'x = 2, y = 3');
+  eq('Ypsilon ist gleich zwei', 'y = 2'); eq('x wäre 11', 'x = 11');
+  eq('vielleicht 11', 'maybe 11'); eq('ich glaube, 11', 'maybe 11'); eq('ich glaube, es ist 11', 'maybe 11'); eq('ich denke, dass es 11 ist', 'maybe 11'); eq('7, glaube ich', 'maybe 7'); eq('keine Ahnung, vielleicht 4', "I don't know, maybe 4"); eq('Ich weiß es nicht, vielleicht 4', "I don't know, maybe 4");
+  // A question's word order and a tag at the end are a hedge, as 嗎 is.
+  eq('ist es 12?', 'is it 12?'); eq('das ist 12?', 'is it 12?'); eq('x ist gleich 4, oder?', 'x = 4?'); eq('11, richtig?', '11?');
+  eq('drei Viertel', '3/4'); eq('dreiviertel', '3/4'); eq('ein halb', '1/2'); eq('die Hälfte', '1/2'); eq('zwei Drittel', '2/3'); eq('ein Drittel', '1/3'); eq('zwei und drei Viertel', '2 3/4'); eq('12 geteilt durch 4', '12/4'); eq('3 durch 4', '3/4');
+  eq('110 Grad', '110°'); eq('hundertzehn Grad', '110°'); eq('fünfundzwanzig Prozent', '25%'); eq('20 Prozent', '20%'); eq('der Winkel A ist 60 Grad', '∠A = 60°');
+  // A decimal comma, as Germany writes it; never a pair in brackets or a named list.
+  eq('3,5', '3.5'); eq('x = 2,5', 'x = 2.5'); eq('ich habe 3,5 raus', 'the answer is 3.5'); eq('null Komma fünf', '0.5'); eq('(2,3)', '(2,3)'); eq('x=2,y=3', 'x=2,y=3');
+  // "gleich" is also "in a moment", "raus" also "out": neither is read where no value stands.
+  for (const s of ['warte, ich überlege', 'ich habe eine Frage', 'ich habe das nicht verstanden', 'das ist eine schwierige Gleichung', '5 minus 3', 'ich mache das gleich', 'wie kommt man da raus', 'das ist ein Problem', 'ich habe eine Frage zu Aufgabe 3']) eq(s, s);
+  // German shares English's letters: without a session only wording that is German beyond doubt is read, and never the decimal comma.
+  assert.equal(answerText('die Antwort ist 11'), 'the answer is 11'); assert.equal(answerText('x ist gleich vier'), 'x = 4'); assert.equal(answerText('3,5'), '3,5'); assert.equal(answerText('x ist 3'), 'x ist 3'); assert.equal(answerText('ich habe 12 raus'), 'ich habe 12 raus');
+  // English typed in a German lesson stays in the forms the checks already read.
+  for (const s of ['x = 3, y = 2', 'the answer is 11', 'maybe 11?', "I don't know, maybe y = -2?", '(a) 8 (b) 24', 'x = 11', '5/4', '110°', 'is it 11?']) assert.equal(answerText(s, ['de']), s, s);
+});
+t('the answer check: one value, worded in German', async () => {
+  for (const s of ['11', 'elf', 'x ist gleich 11', 'x gleich elf', 'die Antwort ist 11', 'die Antwort ist elf', 'ich habe elf raus', 'da kommt 11 raus', 'das ist 11', 'x ist 11', 'ich glaube, es ist 11', 'ist es 11?', 'also x = 11', 'x wäre 11']) assert.equal(await checkIn(['de'], K2, s), '·:correct DONE', s);
+  for (const s of ['x ist gleich 10', 'die Antwort ist 10']) assert.equal(await checkIn(['de'], K2, s), '·:incorrect', s);
+  // A bare or hedged wrong value is never denied, and a request is no answer.
+  for (const s of ['vielleicht 10', 'ist es 10?', 'warte', 'gib mir einen Tipp']) assert.equal(await checkIn(['de'], K2, s), 'UNDECIDED', s);
+  for (const s of ['x ist gleich 3 und y ist gleich 2', 'x = 3 und y = 2', 'x ist drei, y ist zwei', 'x gleich drei und Ypsilon gleich zwei']) assert.equal(await checkIn(['de'], K1, s), RIGHT1, s);
+  assert.equal(await checkIn(['de'], K1, 'x ist gleich 2 und y ist gleich 3'), WRONG1);
+  assert.equal(await checkIn(['de'], K1, 'y ist gleich zwei', ['x ist gleich drei']), '·:correct(y) DONE');
+  for (const s of ['drei Viertel', '3 durch 4', 'die Antwort ist drei Viertel', 'null Komma fünfundsiebzig', '0,75']) assert.equal(await checkIn(['de'], K6, s), '·:correct DONE', s);
+  for (const s of ['110 Grad', 'hundertzehn Grad', 'der Winkel beträgt 110 Grad']) assert.equal(await checkIn(['de'], K5, s), '·:correct DONE', s);
+  assert.equal(await checkIn(['de'], K5, 'die Antwort ist 70 Grad'), '·:incorrect'); assert.equal(await checkIn(['de'], K5, '70 Grad'), 'UNDECIDED');
+  for (const s of ['20 Prozent', 'zwanzig Prozent']) assert.equal(await checkIn(['de'], K7, s), '·:correct DONE', s);
+});
+t('the reply checks in German, only in a lesson taught in it', () => {
+  const L = ['de'];
+  for (const s of ['Ja, richtig.', 'Genau!', 'Sehr gut, x ist gleich 4.', 'Das stimmt.', 'Super, das ist die richtige Antwort.']) assert.equal(verdictMissing(s, ['correct'], L), null, s);
+  for (const s of ['Nicht ganz.', 'Nein, das ist nicht richtig.', 'Schauen wir uns den nächsten Schritt an.', 'Das stimmt nicht ganz.', 'Das ist falsch.']) assert.equal(verdictMissing(s, ['correct'], L), 'correct', s);
+  for (const s of ['Nicht ganz.', 'Fast!', 'Nein, schau noch einmal hin.', 'Da ist ein kleiner Fehler.', 'Das stimmt nicht.']) assert.equal(verdictMissing(s, ['incorrect'], L), null, s);
+  for (const s of ['Ja, richtig.', 'Jetzt schauen wir uns die nächste Aufgabe an.']) assert.equal(verdictMissing(s, ['incorrect'], L), 'incorrect', s);
+  assert.equal(lastQuestionOf('Gut. Sag mir jetzt: Was ist x?'), 'Sag mir jetzt: Was ist x?');
+  assert.ok(nonAnswer('ja', 'Was ist x?', L)); assert.ok(nonAnswer('4', 'Was fällt dir auf?', L)); assert.ok(nonAnswer('nein', 'Warum ändert sich das Vorzeichen?', L));
+  for (const [said, q] of [['4', 'Was ist x?'], ['4', 'Wie viel ergibt das?'], ['ja', 'Verstehst du das?'], ['ja', 'Siehst du, dass x gleich 4 ist?'], ['ja', 'Alles klar, oder?'], ['ja', 'Ist x gleich vier?'], ['vier', 'Wie viel ist zwei plus zwei?']]) assert.equal(nonAnswer(said, q, L), null, `${said} / ${q}`);
+  for (const s of ['vielleicht 11?', 'ist es 11?', 'keine Ahnung, vielleicht 11', '11, oder?']) assert.equal(isGuess(s, L), true, s);
+  for (const s of ['11', 'x ist gleich 11', 'ich glaube, es ist 11, weil 6 plus 5', 'die Antwort ist 11']) assert.equal(isGuess(s, L), false, s);
+  for (const s of ['zwölf', 'das ist zwölf', '110 Grad', 'zwanzig Prozent']) assert.equal(isBareNumber(s, L), true, s);
+  assert.equal(isBareNumber('zwölf'), false); assert.equal(isBareNumber('zwölf', ['en']), false);
+  const guessed = [{ label: '', value: '11' }];
+  assert.equal(unearnedCredit('Du hast x selbst berechnet.', guessed, true, L).length, 1); assert.equal(unearnedCredit('Du hast das Schritt für Schritt gelöst.', guessed, true, L).length, 1); assert.equal(unearnedCredit('Ja, 11 ist richtig.', guessed, true, L).length, 0);
+  assert.equal(castsDoubt('Du hast nur geraten.', L).length, 1); assert.equal(castsDoubt('Das war nur geraten.', L).length, 1); assert.equal(castsDoubt('Du hast die richtige Antwort gefunden.', L).length, 0);
+  // An English lesson, and a lesson in another language, never reads the German row; an English reply in a German lesson is read as before.
+  for (const langs of [undefined, ['en'], ['en', 'de'], ['fr'], ['ru']]) { assert.equal(verdictMissing('Ja, richtig.', ['correct'], langs), 'correct', `${langs}`); assert.equal(castsDoubt('Du hast nur geraten.', langs).length, 0, `${langs}`); }
+  assert.equal(verdictMissing("That's right.", ['correct'], L), null); assert.equal(verdictMissing('Not quite.', ['incorrect'], L), null); assert.equal(nonAnswer('yes', 'Can you comment on that?', L), null);
+  assert.deepEqual(V2_VERDICT_OPENERS_BY_LANGUAGE.de, { correct: 'Ja, richtig.', incorrect: 'Nicht ganz.', mixed: '' });
+});
+t('a problem named by its number, and the plan\'s words, in German', () => {
+  const sheet = { problems: [1, 2, 3, 4, 5].map((k) => ({ n: k, text: 't', verified: true })) };
+  const named = (s: string) => sheetProblemNamed(s, sheet);
+  assert.equal(named('Aufgabe 3'), 3); assert.equal(named('machen wir Aufgabe 2'), 2); assert.equal(named('Nummer 4'), 4); assert.equal(named('Aufgabe Nr. 5'), 5); assert.equal(named('Übung 2'), 2); assert.equal(named('die 3. Aufgabe'), 3); assert.equal(named('fangen wir mit der 4. Aufgabe an'), 4); assert.equal(named('Aufgabe 9'), null);
+  assert.equal(named('ich habe 3 Fragen'), null); assert.equal(named('die Antwort ist 3'), null);
+  assert.equal(homeworkWording('de').problemTitle(4), 'Aufgabe 4'); assert.equal(homeworkWording('de-DE').sheetTitle, 'Hilfe bei den Hausaufgaben'); assert.equal(homeworkWording('de').problemObjectiveSentence(2), 'Aufgabe 2 lösen.');
 });
 
 (async () => {

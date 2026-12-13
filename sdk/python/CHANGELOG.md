@@ -2,6 +2,10 @@
 
 All notable changes to `evelyn-tutor`. The package follows semantic versioning.
 
+## Unreleased
+
+- **Languages.** German (`de`) is added to the bundled language list (`BUNDLED_LANGUAGES`, the fallback of `fetch_languages` and `languages()`).
+
 ## 0.1.0
 
 First release.

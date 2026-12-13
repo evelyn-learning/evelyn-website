@@ -24,7 +24,7 @@ VECTORS = json.loads((Path(__file__).resolve().parents[2] / "vectors.json").read
 PARTNER_ID = VECTORS["partnerId"]
 SECRET = VECTORS["secret"]
 ENDED = VECTORS["webhooks"][0]
-CODES = ["en", "ja", "zh-TW", "zh-CN", "hi", "hi-Latn", "fr", "es", "ru"]
+CODES = ["en", "ja", "zh-TW", "zh-CN", "hi", "hi-Latn", "fr", "es", "ru", "de"]
 
 
 def headers_of(vector):

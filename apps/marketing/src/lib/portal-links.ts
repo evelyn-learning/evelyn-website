@@ -31,6 +31,8 @@ export const TAUGHT_LANGUAGES = [
   "Hinglish",
   "Spanish",
   "French",
+  "German",
+  "Russian",
   "Japanese",
   "Traditional Chinese",
   "Simplified Chinese",

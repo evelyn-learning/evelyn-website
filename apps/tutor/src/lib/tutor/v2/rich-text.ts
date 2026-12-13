@@ -170,7 +170,7 @@ function plainMarks(text: string): string {
 }
 /** The one- and two-letter words of the lesson's language, as one string of words separated by spaces. In English
  *  a lone small letter in a sentence is a variable (never "a" or "i") and two small letters side by side can be a
- *  product ("kx"). In Spanish "y", "o" and "si" are words, in French "y" and "et", in typed Hinglish "ki" and "ka"
+ *  product ("kx"). In Spanish "y", "o" and "si" are words, in French "y" and "et", in German "in", "um" and "zu", in typed Hinglish "ki" and "ka"
  *  (2026-11-24: "y luego" went up with an italic y, and "Halla y si x + y = 5" as one formula). A lone one of these
  *  is left as a word. English lessons: none, so nothing changes for them. */
 export function proseLettersOf(languages: readonly string[] | null | undefined): string {
@@ -178,6 +178,8 @@ export function proseLettersOf(languages: readonly string[] | null | undefined):
   if (!row) return '';
   if (row.base === 'es') return 'y o e u a si de la el en es un lo se su al ya no ni mi tu te me le da';
   if (row.base === 'fr') return 'y a et de la le un en on il ce se si du au ou ne je tu sa me te va';
+  // 2026-12-13: German has no one-letter word; its two-letter ones stand beside a letter all the time ("ob x", "zu y").
+  if (row.base === 'de') return 'ab am an da du er es im in ja je ob so um wo zu';
   if (row.code === 'hi-Latn') return 'ki ka ko ke se me ye jo to ya na ho tu ab hi';
   return '';
 }
