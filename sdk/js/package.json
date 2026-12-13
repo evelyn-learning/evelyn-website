@@ -1,6 +1,6 @@
 {
   "name": "@evelynlearning/tutor",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Add the Evelyn Voice Tutor to your app: signed session links, the worksheet and usage API, webhook verification, a setup command and an MCP server for coding assistants.",
   "license": "MIT",
   "author": "Evelyn Learning <info@evelynlearning.com>",

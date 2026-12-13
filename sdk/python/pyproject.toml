@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "evelyn-tutor"
-version = "0.1.0"
+version = "0.1.1"
 description = "Add the Evelyn Voice Tutor to your app: signed session links, the worksheet and usage API, and webhook verification."
 readme = "README.md"
 license = "MIT"
@@ -19,7 +19,9 @@ classifiers = [
 ]
 
 [project.urls]
+Homepage = "https://tutor.evelynlearning.com"
 Documentation = "https://tutor.evelynlearning.com/docs"
+Pricing = "https://tutor.evelynlearning.com/pricing"
 
 [tool.setuptools.packages.find]
 where = ["src"]
