@@ -1,10 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Ban, Play, Plus } from 'lucide-react';
 import { DashApiError, dashFetch, errorText, type DashAdminPartnerRow } from '../../dash-api';
 import { Notice, dangerButton, inputClass, labelClass, linkClass, primaryButton, secondaryButton } from '../../ui';
 import { PageHeader, useDash } from '../DashboardShell';
+import { integrationCountsText } from '@/lib/tutor/portal/client-sdk';
+import { countsText, firstUseLines, originLabel, type UsageRecords } from '@/lib/tutor/partner-dashboard/usage-records';
 
 const whenText = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const dayText = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' });
@@ -32,6 +34,13 @@ export default function DashboardAdminPage() {
   const [error, setError] = useState('');
   const [missing, setMissing] = useState(false);
   const [filter, setFilter] = useState('');
+  // The partners whose usage records are open (a second row under the partner's own).
+  const [openRecords, setOpenRecords] = useState<ReadonlySet<string>>(new Set());
+  const toggleRecords = (partnerId: string) => setOpenRecords((prev) => {
+    const next = new Set(prev);
+    if (!next.delete(partnerId)) next.add(partnerId);
+    return next;
+  });
   // "Now" for the seven-day counts, taken when the rows arrive (a render must not read the clock).
   const [nowMs, setNowMs] = useState(0);
 
@@ -214,7 +223,7 @@ export default function DashboardAdminPage() {
             </div>
           ) : (
             <div className={`relative overflow-x-auto rounded-lg border border-slate-200 ${loading ? 'opacity-60' : ''}`} aria-busy={loading}>
-              <table className="w-full min-w-[1240px] text-left text-sm">
+              <table className="w-full min-w-[1500px] text-left text-sm">
                 <caption className="sr-only">All partners, newest first</caption>
                 <thead className="bg-slate-50 text-slate-500">
                   <tr>
@@ -224,6 +233,7 @@ export default function DashboardAdminPage() {
                     <th scope="col" className="px-3 py-2.5 font-medium">Status</th>
                     <th scope="col" className="px-3 py-2.5 font-medium">Minutes used / cap</th>
                     <th scope="col" className="px-3 py-2.5 text-right font-medium">Sessions</th>
+                    <th scope="col" className="px-3 py-2.5 font-medium">Integration, last 14 days</th>
                     <th scope="col" className="px-3 py-2.5 font-medium">Last session</th>
                     <th scope="col" className="px-3 py-2.5 font-medium">Signed up</th>
                     <th scope="col" className="px-3 py-2.5 font-medium"><span className="sr-only">Actions</span></th>
@@ -234,11 +244,21 @@ export default function DashboardAdminPage() {
                     const pct = r.pooled && r.capMinutes > 0 ? Math.min(100, Math.max(0, (r.usedMinutes / r.capMinutes) * 100)) : 0;
                     const full = r.pooled && r.usedMinutes >= r.capMinutes;
                     const suspended = r.status === 'suspended';
+                    const recordsOpen = openRecords.has(r.partnerId);
                     return (
-                      <tr key={r.partnerId} className={`border-t border-slate-100 align-top ${action?.partnerId === r.partnerId ? 'bg-blue-50/50' : ''}`}>
+                      <Fragment key={r.partnerId}>
+                      <tr className={`border-t border-slate-100 align-top ${action?.partnerId === r.partnerId ? 'bg-blue-50/50' : ''}`}>
                         <th scope="row" className="min-w-[11rem] max-w-[15rem] px-3 py-2.5 font-normal">
                           <span className="block break-words font-medium text-slate-900">{nameOf(r)}</span>
                           <span className="block break-all font-mono text-xs text-slate-500">{r.partnerId}</span>
+                          {r.records && (
+                            <button
+                              type="button" onClick={() => toggleRecords(r.partnerId)} aria-expanded={recordsOpen} aria-controls={`records-${r.partnerId}`}
+                              className={`mt-1 text-xs ${linkClass}`}
+                            >
+                              {recordsOpen ? 'Hide usage records' : 'Usage records'}<span className="sr-only"> of {nameOf(r)}</span>
+                            </button>
+                          )}
                         </th>
                         <td className="min-w-[13rem] max-w-[17rem] px-3 py-2.5 text-slate-700">
                           {r.owner ? (
@@ -277,6 +297,15 @@ export default function DashboardAdminPage() {
                           {r.sessions.toLocaleString()}
                           <span className="block whitespace-nowrap text-xs text-slate-500">{r.sessions7d.toLocaleString()} in 7 days</span>
                         </td>
+                        <td className="min-w-[15rem] max-w-[20rem] px-3 py-2.5 text-xs text-slate-700">
+                          {r.integration && (r.integration.sessions.length > 0 || r.integration.calls.length > 0) ? (
+                            <>
+                              {r.integration.sessions.length > 0 && <span className="block"><span className="text-slate-500">Sessions:</span> {integrationCountsText(r.integration.sessions)}</span>}
+                              {r.integration.calls.length > 0 && <span className="block"><span className="text-slate-500">API calls:</span> {integrationCountsText(r.integration.calls)}</span>}
+                              {r.integration.directAgent && <span className="block break-all"><span className="text-slate-500">Direct calls from:</span> <span className="font-mono">{r.integration.directAgent}</span></span>}
+                            </>
+                          ) : <span className="text-slate-400">—</span>}
+                        </td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-slate-700">
                           {r.lastSessionAt ? <time dateTime={r.lastSessionAt}>{whenText(r.lastSessionAt)}</time> : <span className="text-slate-400">Never</span>}
                         </td>
@@ -303,11 +332,17 @@ export default function DashboardAdminPage() {
                           </div>
                         </td>
                       </tr>
+                      {recordsOpen && r.records && (
+                        <tr id={`records-${r.partnerId}`} className="border-t border-slate-100 bg-slate-50/60">
+                          <td colSpan={10} className="px-3 py-3"><RecordsPanel records={r.records} signedUp={r.createdAt} /></td>
+                        </tr>
+                      )}
+                      </Fragment>
                     );
                   })}
                   {shown.length === 0 && (
                     <tr className="border-t border-slate-100">
-                      <td colSpan={9} className="px-3 py-6 text-center text-slate-500">No partner matches &ldquo;{filter.trim()}&rdquo;.</td>
+                      <td colSpan={10} className="px-3 py-6 text-center text-slate-500">No partner matches &ldquo;{filter.trim()}&rdquo;.</td>
                     </tr>
                   )}
                 </tbody>
@@ -321,6 +356,70 @@ export default function DashboardAdminPage() {
         </>
       )}
     </>
+  );
+}
+
+const utcDayText = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, { timeZone: 'UTC', month: 'short', day: 'numeric' });
+
+function RecordBlock({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <h3 className="text-xs font-semibold text-slate-900">{title}</h3>
+      <div className="mt-1 space-y-0.5 text-xs text-slate-700">{children}</div>
+    </div>
+  );
+}
+const none = <span className="text-slate-400">none</span>;
+
+/** One partner's usage records: counts and labels only. Days are UTC days. */
+function RecordsPanel({ records, signedUp }: { records: UsageRecords; signedUp: string }) {
+  const { firstUse, linkOptions: o, students, apiErrors, linkRejects, origins } = records;
+  const peak = Math.max(1, ...students.perDay);
+  const anySessions = o.mode.length > 0;
+  return (
+    <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
+      <RecordBlock title="Time to first use">
+        {firstUse ? (
+          <>
+            <p>Signed up {firstUse.signedUpAt ? dayText(firstUse.signedUpAt) : signedUp ? dayText(signedUp) : 'on a date not known'}</p>
+            {firstUseLines(firstUse).map((line) => <p key={line}>{line}</p>)}
+          </>
+        ) : <p className="text-slate-500">No dashboard account, so no dates are kept.</p>}
+      </RecordBlock>
+      <RecordBlock title="Link options used, last 14 days">
+        {anySessions ? (
+          <>
+            <p><span className="text-slate-500">Mode:</span> {countsText(o.mode)}</p>
+            <p><span className="text-slate-500">Language:</span> {countsText(o.language)}</p>
+            <p><span className="text-slate-500">Language switching:</span> {countsText(o.switching)}</p>
+            <p><span className="text-slate-500">Kind:</span> {countsText(o.kind)}</p>
+          </>
+        ) : <p>{none}</p>}
+      </RecordBlock>
+      <RecordBlock title="Distinct students per day, last 14 days">
+        <div
+          role="img" className="flex h-8 items-end gap-0.5"
+          aria-label={`Distinct students per day from ${utcDayText(students.firstDay)}: ${students.perDay.join(', ')}`}
+        >
+          {students.perDay.map((n, i) => (
+            <div key={i} title={`${n} on day ${i + 1} of 14`} className={`w-2.5 rounded-sm ${n > 0 ? 'bg-blue-600' : 'bg-slate-200'}`} style={{ height: n > 0 ? `${Math.max(12, (n / peak) * 100)}%` : '2px' }} />
+          ))}
+        </div>
+        <p className="tabular-nums text-slate-500">{students.perDay.join(' ')}</p>
+        <p><span className="font-semibold text-slate-900">{students.total.toLocaleString()}</span> distinct {students.total === 1 ? 'student' : 'students'} in the 14 days (UTC days, from {utcDayText(students.firstDay)})</p>
+      </RecordBlock>
+      <RecordBlock title="API errors, last 14 days">
+        {apiErrors.length > 0 ? apiErrors.map((e) => <p key={e.label}><span className="font-mono">{e.label}</span> × {e.count.toLocaleString()}</p>) : <p>{none}</p>}
+      </RecordBlock>
+      <RecordBlock title="Rejected session links, last 14 days">
+        {linkRejects.length > 0 ? linkRejects.map((e) => <p key={e.label}>{e.label} × {e.count.toLocaleString()}</p>) : <p>{none}</p>}
+      </RecordBlock>
+      <RecordBlock title="Where API calls come from, last 14 days">
+        {origins.length > 0 ? origins.map((g) => (
+          <p key={g.ip} className="break-all">{originLabel(g.provider)} × {g.count.toLocaleString()} <span className="font-mono text-slate-500">{g.ip}</span></p>
+        )) : <p>{none}</p>}
+      </RecordBlock>
+    </div>
   );
 }
 

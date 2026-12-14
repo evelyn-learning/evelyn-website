@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inspect } from 'node:util';
@@ -9,6 +10,7 @@ import { BUNDLED_LANGUAGES, EvelynTutor, EvelynApiError, EvelynConfigError, fetc
 import { fakeFetch, vectors } from './helpers.mjs';
 
 const { partnerId, secret } = vectors;
+const { version } = createRequire(import.meta.url)('../package.json');
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 const JPEG = Buffer.from('ffd8ffe000104a46494600010100', 'hex');
 
@@ -28,6 +30,10 @@ function assertSigned(call, method, pathWithQuery) {
   const raw = call.init.body ?? '';
   assert.equal(headers['x-evelyn-signature'], createHmac('sha256', secret).update(`${timestamp}.${method}.${pathWithQuery}.${raw}`).digest('hex'));
   assert.equal(headers['content-type'], raw ? 'application/json' : undefined);
+  // The package names itself on every signed call: name and version, and the Node major version. Nothing else.
+  assert.equal(headers['x-evelyn-client'], `js/${version}`);
+  assert.equal(headers['user-agent'], `evelyn-tutor-js/${version} node/${process.versions.node.split('.')[0]}`);
+  assert.deepEqual(Object.keys(headers).sort(), [...(raw ? ['content-type'] : []), 'user-agent', 'x-evelyn-client', 'x-evelyn-partner', 'x-evelyn-signature', 'x-evelyn-timestamp']);
   return raw ? JSON.parse(raw) : undefined;
 }
 
@@ -130,6 +136,7 @@ test('worksheet.sessionUrl opens a homework-help session on the question plan', 
   assert.equal(claims.partner_id, partnerId);
   assert.equal(claims.session_goal, 'homework-help');
   assert.equal(claims.curriculum_module, 'gen-q3');
+  assert.equal(claims.sdk, `js/${version}`, 'the worksheet link is stamped like any other');
   assert.equal(claims.topic, undefined);
   assert.equal(claims.target_kind, undefined);
   assert.deepEqual(claims.tutor_languages, ['zh-TW']);

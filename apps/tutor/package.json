@@ -554,6 +554,8 @@
     "test:no-raw-solver-errors": "npx tsx scripts/test-no-raw-solver-errors.ts",
     "test:trial-checks-typed": "node scripts/test-trial-checks-typed.mjs",
     "test:partner-dashboard": "npx tsx scripts/test-partner-dashboard.ts",
+    "test:client-sdk": "npx tsx scripts/test-client-sdk.ts",
+    "test:usage-records": "npx tsx scripts/test-usage-records.ts",
     "test:portal-seo": "npx tsx scripts/test-portal-seo.ts",
     "test:lesson-language": "npx tsx scripts/test-lesson-language.ts",
     "test:session-strings": "npx tsx scripts/test-session-strings.ts",

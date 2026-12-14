@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { DashApiError, dashFetch, errorText, type DashApiLogRow } from '../../dash-api';
+import { DashApiError, dashFetch, errorText, type DashApiLogRow, type DashLinkReject } from '../../dash-api';
 import { Notice, secondaryButton } from '../../ui';
 import { Card, PageHeader } from '../DashboardShell';
+import { apiClientLabel } from '@/lib/tutor/portal/client-sdk';
 
 const whenText = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
 
@@ -55,6 +56,7 @@ function statusWord(status: number): string {
 
 export default function DashboardApiLogPage() {
   const [rows, setRows] = useState<DashApiLogRow[] | null>(null);
+  const [linkRejects, setLinkRejects] = useState<DashLinkReject[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
@@ -63,8 +65,9 @@ export default function DashboardApiLogPage() {
     setLoading(true);
     setError('');
     try {
-      const r = await dashFetch<{ rows: DashApiLogRow[] }>('api-log');
+      const r = await dashFetch<{ rows: DashApiLogRow[]; linkRejects?: DashLinkReject[] }>('api-log');
       setRows(r.rows ?? []);
+      setLinkRejects(r.linkRejects ?? []);
       setLoadedAt(new Date());
     } catch (err) {
       if (!(err instanceof DashApiError && err.status === 401)) setError(errorText(err, 'We could not load your API log.'));
@@ -110,7 +113,7 @@ export default function DashboardApiLogPage() {
 
       {rows && rows.length > 0 && (
         <div className={`relative overflow-x-auto rounded-lg border border-slate-200 ${loading ? 'opacity-60' : ''}`} aria-busy={loading}>
-          <table className="w-full min-w-[880px] text-left text-sm">
+          <table className="w-full min-w-[1020px] text-left text-sm">
             <caption className="sr-only">Your recent API calls, newest first</caption>
             <thead className="bg-slate-50 text-slate-500">
               <tr>
@@ -119,6 +122,7 @@ export default function DashboardApiLogPage() {
                 <th scope="col" className="px-3 py-2.5 font-medium">Path</th>
                 <th scope="col" className="px-3 py-2.5 font-medium">Status</th>
                 <th scope="col" className="px-3 py-2.5 font-medium">Error</th>
+                <th scope="col" className="px-3 py-2.5 font-medium">Client</th>
                 <th scope="col" className="px-3 py-2.5 text-right font-medium">Duration</th>
               </tr>
             </thead>
@@ -147,6 +151,9 @@ export default function DashboardApiLogPage() {
                         <span className="text-slate-400">—</span>
                       )}
                     </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-slate-700">
+                      {r.client ? apiClientLabel(r.client) : <span className="text-slate-500">direct</span>}
+                    </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-slate-700">{r.ms.toLocaleString()} ms</td>
                   </tr>
                 );
@@ -157,9 +164,31 @@ export default function DashboardApiLogPage() {
       )}
 
       <div className="mt-6 max-w-3xl space-y-6">
+        <Card title="Rejected session links, last 14 days">
+          {linkRejects.length > 0 ? (
+            <>
+              <p className="mb-3 text-sm text-slate-600">
+                Session links that named your partner id and were refused when they were opened or used, by reason.
+                A link is counted once an hour at most. Links whose signature did not match are counted too, since they
+                named your partner id.
+              </p>
+              <ul className="space-y-1 text-sm text-slate-700">
+                {linkRejects.map((r) => (
+                  <li key={r.label}><span className="font-semibold tabular-nums text-slate-900">{r.count.toLocaleString()}</span> {r.label}</li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="text-sm text-slate-600">No session link that named your partner id was refused in the last 14 days.</p>
+          )}
+        </Card>
+
         <Card title="What is logged">
           <p className="text-sm text-slate-600">
-            The time, method, path, status, error code and duration of each call. Bodies and query strings are not logged.
+            The time, method, path, status, error code and duration of each call, and what made it: the developer package
+            and its version when the call came from one (shown under Client; a call you signed yourself is &ldquo;direct&rdquo;),
+            the call&apos;s User-Agent header, and the address the call came from. Bodies and query strings are not logged.
+            A rejected session link is counted by its reason; the link itself is not kept.
             A call refused for its signature is listed too, under the partner id it claimed.
           </p>
         </Card>

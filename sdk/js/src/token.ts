@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { EvelynConfigError } from './errors.js';
+import { clientStamp } from './stamp.js';
 
 /** Where the hosted session page lives. */
 export const DEFAULT_EMBED_HOST = 'https://tutor.evelynlearning.com';
@@ -27,7 +28,7 @@ export interface TeacherPersona {
 
 /**
  * The claims of a session token. The token is the session's whole configuration: the service reads these
- * and nothing else. `partner_id`, `iat` and `exp` are set by {@link createSessionToken}.
+ * and nothing else. `partner_id`, `iat`, `exp` and `sdk` are set by {@link createSessionToken}.
  */
 export interface SessionClaims {
   /** Your own stable id for the student. All data kept for the student is keyed on it, scoped to your partner. */
@@ -97,8 +98,11 @@ export interface TokenOptions {
   issuedAt?: number;
 }
 
-/** The decoded payload of a session token. */
-export type SessionTokenPayload = SessionClaims & { partner_id: string; iat?: number; exp?: number };
+/**
+ * The decoded payload of a session token. `sdk` is the package's own name and version (for example
+ * `js/0.1.2`), which {@link createSessionToken} writes into every token it signs.
+ */
+export type SessionTokenPayload = SessionClaims & { partner_id: string; iat?: number; exp?: number; sdk?: string };
 
 const RESERVED_CLAIMS = ['partner_id', 'iat', 'exp'] as const;
 
@@ -125,6 +129,9 @@ function validateClaims(claims: SessionClaims): void {
       throw new EvelynConfigError(`Leave "${name}" out of the claims: it is set from the partnerId, issuedAt and expiresInSeconds options.`);
     }
   }
+  if (given.sdk !== undefined) {
+    throw new EvelynConfigError('Leave "sdk" out of the claims: the package sets it to its own name and version.');
+  }
   if (!isNonEmptyString(claims.student_id)) {
     throw new EvelynConfigError('student_id is required: your own stable id for the student, as a non-empty string.');
   }
@@ -148,6 +155,9 @@ function validateClaims(claims: SessionClaims): void {
  * Signs a session token: a JWT (HS256) whose claims configure one session for one student.
  * Call it on your server for each session; never in a browser or a mobile app.
  *
+ * The token also carries an `sdk` claim with this package's name and version (for example `js/0.1.2`), so the
+ * service can tell which package made a link. It is always set here; a `sdk` claim of your own is refused.
+ *
  * @throws EvelynConfigError when a claim or option is missing or out of range.
  */
 export function createSessionToken(claims: SessionClaims, options: TokenOptions): string {
@@ -159,7 +169,7 @@ export function createSessionToken(claims: SessionClaims, options: TokenOptions)
   const issuedAt = options.issuedAt ?? Math.floor(Date.now() / 1000);
   if (!Number.isInteger(issuedAt)) throw new EvelynConfigError('issuedAt must be a whole number of Unix seconds.');
 
-  const payload = { partner_id: options.partnerId, ...claims, iat: issuedAt, exp: issuedAt + Math.floor(expiresIn) };
+  const payload = { partner_id: options.partnerId, ...claims, iat: issuedAt, exp: issuedAt + Math.floor(expiresIn), sdk: clientStamp() };
   const signed = `${base64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))}.${base64url(JSON.stringify(payload))}`;
   return `${signed}.${base64url(hmac(options.secret, signed))}`;
 }

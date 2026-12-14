@@ -7,6 +7,7 @@ import { bundledGuide, loadGuide } from './guide.js';
 import { fetchLanguages } from './languages.js';
 import { loadProjectEnv } from './project-env.js';
 import { buildScaffold, FRAMEWORKS, type Framework } from './scaffold.js';
+import { setClientSurface } from './stamp.js';
 import type { SessionClaims } from './token.js';
 import { VERSION } from './version.js';
 
@@ -305,6 +306,7 @@ export async function handleMessage(message: RpcMessage): Promise<object | undef
  * `.env.local` / `.env` in the directory the server was started in.
  */
 export function startMcpServer(): void {
+  setClientSurface('js-mcp');
   const send = (message: object): void => {
     process.stdout.write(`${JSON.stringify(message)}\n`);
   };

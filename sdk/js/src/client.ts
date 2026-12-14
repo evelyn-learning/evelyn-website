@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { EvelynApiError, EvelynConfigError, SANDBOX_URL } from './errors.js';
 import { fetchLanguages, type Language } from './languages.js';
 import { signRequest } from './signing.js';
+import { clientHeaders } from './stamp.js';
 import { createSessionToken, sessionUrl, DEFAULT_EMBED_HOST, type SessionClaims } from './token.js';
 
 /** Where `/api/portal/v1/*` is served. */
@@ -362,11 +363,14 @@ export class EvelynTutor {
     });
   }
 
-  /** One signed call. The body is serialised once; that string is both signed and sent. */
+  /**
+   * One signed call. The body is serialised once; that string is both signed and sent. The call also names
+   * the package (`x-evelyn-client`, `user-agent`: name and version only); the signature does not cover headers.
+   */
   async #request<T>(method: 'GET' | 'POST', route: string, body?: unknown): Promise<T> {
     const path = `${API_BASE}${route}`;
     const raw = body === undefined ? undefined : JSON.stringify(body);
-    const headers: Record<string, string> = { ...signRequest({ method, path, body: raw, partnerId: this.partnerId, secret: this.#secret }) };
+    const headers: Record<string, string> = { ...signRequest({ method, path, body: raw, partnerId: this.partnerId, secret: this.#secret }), ...clientHeaders() };
     if (raw !== undefined) headers['content-type'] = 'application/json';
     const response = await this.#fetch(`${this.apiHost}${path}`, { method, headers, body: raw });
     const text = await response.text();

@@ -294,6 +294,10 @@ Only opening a session URL and starting the lesson uses tutoring minutes.
 - Take `student_id` from your own authentication, never from the request body.
 - The sandbox is for evaluation with test data. Before real students use it, write to info@evelynlearning.com for an agreement.
 
+## How the package identifies itself
+
+The package tells the service that it made a link or a call, and nothing more. Every session token it signs carries one extra claim, `sdk`, holding the package's name and version (`js/0.1.2`; `js-cli/…` from the command line, `js-mcp/…` from the MCP server). Every signed API call carries the same value in an `x-evelyn-client` header, and a `User-Agent` of the form `evelyn-tutor-js/0.1.2 node/22`. No operating system, host name, or anything about your app or your students is added. The package always sets the `sdk` claim itself, so `createSessionToken` refuses a `sdk` claim of your own. The request signature does not cover headers.
+
 ## Versioning
 
 - The API is version 1 (`/api/portal/v1`). Within v1 it only adds: new endpoints, new optional fields, new token claims, new event types, new languages. Nothing you already send or read changes meaning.

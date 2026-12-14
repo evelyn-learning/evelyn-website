@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlparse
 
 from evelyn_tutor import (
     EvelynConfigError,
+    __version__,
     create_session_token,
     create_session_url,
     session_url,
@@ -21,6 +22,8 @@ from evelyn_tutor import (
 VECTORS = json.loads((Path(__file__).resolve().parents[2] / "vectors.json").read_text(encoding="utf-8"))
 PARTNER_ID = VECTORS["partnerId"]
 SECRET = VECTORS["secret"]
+STAMP = f"py/{__version__}"
+"""What the package writes into every token it signs."""
 
 
 def b64url(data: bytes) -> str:
@@ -28,15 +31,31 @@ def b64url(data: bytes) -> str:
 
 
 class SessionTokenTests(unittest.TestCase):
-    def test_tokens_are_byte_identical_to_the_engine_and_the_javascript_package(self):
+    def test_tokens_are_byte_identical_to_the_engine_with_the_sdk_claim_last(self):
+        # The engine's signer (embed-token.ts signEmbedToken), written out with the standard library.
+        def engine_sign(payload_json: str) -> str:
+            signed = b64url(b'{"alg":"HS256","typ":"JWT"}') + "." + b64url(payload_json.encode("utf-8"))
+            return signed + "." + b64url(hmac.new(SECRET.encode(), signed.encode(), hashlib.sha256).digest())
+
         for vector in VECTORS["tokens"]:
             with self.subTest(vector["name"]):
+                # The vector is the engine's token for the claims alone: it pins the signer written out above.
+                self.assertEqual(engine_sign(vector["payloadJson"]), vector["token"])
                 token = create_session_token(vector["claims"], partner_id=PARTNER_ID, secret=SECRET, issued_at=vector["issuedAt"], expires_in_seconds=vector["expiresInSeconds"])
-                self.assertEqual(token, vector["token"])
-                # The engine's signer (embed-token.ts signEmbedToken), written out with the standard library.
-                signed = b64url(b'{"alg":"HS256","typ":"JWT"}') + "." + b64url(vector["payloadJson"].encode("utf-8"))
-                expected = signed + "." + b64url(hmac.new(SECRET.encode(), signed.encode(), hashlib.sha256).digest())
-                self.assertEqual(token, expected)
+                # The payload is the vector's, byte for byte, with the one claim added at the end (as the
+                # JavaScript package does, with its own name).
+                self.assertEqual(token, engine_sign(vector["payloadJson"][:-1] + f',"sdk":"{STAMP}"}}'))
+
+    def test_every_token_carries_the_sdk_claim_and_a_caller_cannot_set_it(self):
+        self.assertRegex(STAMP, r"^[a-z][a-z-]{0,11}/[0-9A-Za-z.+-]{1,20}$")  # the form the service accepts
+        token = create_session_token({"student_id": "stu_1"}, partner_id=PARTNER_ID, secret=SECRET)
+        self.assertEqual(verify_session_token(token, SECRET)["sdk"], STAMP)
+        url = urlparse(create_session_url({"student_id": "stu_1"}, partner_id=PARTNER_ID, secret=SECRET))
+        self.assertEqual(verify_session_token(parse_qs(url.query)["token"][0], SECRET)["sdk"], STAMP)
+        token = create_session_token({"student_id": "stu_1", "sdk": None}, partner_id=PARTNER_ID, secret=SECRET)
+        self.assertEqual(verify_session_token(token, SECRET)["sdk"], STAMP)
+        with self.assertRaisesRegex(EvelynConfigError, 'Leave "sdk" out'):
+            create_session_token({"student_id": "stu_1", "sdk": "mine/1.0"}, partner_id=PARTNER_ID, secret=SECRET)
 
     def test_round_trip(self):
         before = int(time.time())
@@ -50,7 +69,7 @@ class SessionTokenTests(unittest.TestCase):
 
     def test_claims_set_to_none_are_left_out(self):
         token = create_session_token({"student_id": "s", "topic": None}, partner_id=PARTNER_ID, secret=SECRET, issued_at=1)
-        self.assertEqual(list(verify_session_token(token, SECRET, now=1)), ["partner_id", "student_id", "iat", "exp"])
+        self.assertEqual(list(verify_session_token(token, SECRET, now=1)), ["partner_id", "student_id", "iat", "exp", "sdk"])
 
     def test_verify_refuses_wrong_secret_expired_and_malformed(self):
         token = create_session_token({"student_id": "stu_1"}, partner_id=PARTNER_ID, secret=SECRET, issued_at=1000, expires_in_seconds=60)

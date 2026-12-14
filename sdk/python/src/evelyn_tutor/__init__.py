@@ -30,7 +30,7 @@ from .session_token import (
 from .signing import sign_request
 from .webhooks import PoolData, SessionEndedData, WebhookEvent, WebhookTestData, verify_webhook
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 __all__ = [
     "BUNDLED_LANGUAGES",

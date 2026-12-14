@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, TypedDict, Union
 from urllib.parse import urlencode
 
+from ._stamp import client_headers
 from .errors import SANDBOX_URL, EvelynApiError, EvelynConfigError
 from .languages import Language, fetch_languages
 from .session_token import DEFAULT_EMBED_HOST, SessionClaims, create_session_token, session_url
@@ -380,10 +381,15 @@ class EvelynTutor:
         return self._request("GET", "/sessions/summary?" + urlencode({"ids": ",".join(ids)}))["sessions"]
 
     def _request(self, method: str, route: str, body: Optional[Mapping[str, Any]] = None) -> Any:
-        """One signed call. The body is serialised once; that string is both signed and sent."""
+        """One signed call. The body is serialised once; that string is both signed and sent.
+
+        The call also names the package (``x-evelyn-client``, ``user-agent``: name and version only); the
+        signature does not cover headers.
+        """
         path = _API_BASE + route
         raw = None if body is None else json.dumps(body, separators=(",", ":"), ensure_ascii=False)
         headers = sign_request(method=method, path=path, body=raw, partner_id=self.partner_id, secret=self._secret)
+        headers.update(client_headers())
         if raw is not None:
             headers["content-type"] = "application/json"
         status, text = self._transport(method, self.api_host + path, headers, None if raw is None else raw.encode("utf-8"))

@@ -72,6 +72,7 @@ test('initialize → tools/list → tools/call evelyn_create_session_url returns
     assert.deepEqual(claims.tutor_languages, ['zh-TW']);
     assert.equal(claims.exp - claims.iat, 900);
     assert.equal(claims.expires_in_seconds, undefined);
+    assert.match(claims.sdk, /^js-mcp\/\d+\.\d+\.\d+$/, 'a link made by the MCP server says so');
     assert.ok(!made.text.includes(secret));
 
     assert.deepEqual((await server.call('ping')).result, {});

@@ -10,6 +10,7 @@ import { fetchLanguages, type Language } from './languages.js';
 import { startMcpServer } from './mcp.js';
 import { addEnvEntries, ensureGitignored, loadProjectEnv } from './project-env.js';
 import { buildScaffold, detectProject, FRAMEWORKS, type Framework } from './scaffold.js';
+import { setClientSurface } from './stamp.js';
 import type { SessionClaims, SessionGoal } from './token.js';
 import { VERSION } from './version.js';
 
@@ -237,6 +238,7 @@ async function doctor(): Promise<void> {
  */
 export async function main(argv: string[]): Promise<void> {
   const [command, ...rest] = argv;
+  setClientSurface('js-cli');
   try {
     if (command === 'mcp') return startMcpServer();
     if (command === '--version' || command === '-v') return console.log(VERSION);

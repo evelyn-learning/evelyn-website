@@ -73,6 +73,26 @@ export default function ApiReferencePage() {
         Status codes and reasons are listed under{' '}
         <a href="/docs/authentication" className="text-blue-600 underline">Authentication</a>.
       </p>
+
+      {/* 2026-12-14: the usage records behind the dashboard's API log and our own view of an integration. */}
+      <h2 id="what-we-record" className="mb-3 mt-10 text-xl font-semibold text-slate-900">What we record</h2>
+      <p className="mb-3 text-sm text-slate-600">
+        So that we can see how an integration is going and help when it fails, we keep a small record of how your
+        account uses the service. It describes your integration, not your students: none of it adds any personal
+        data about a student.
+      </p>
+      <ul className="mb-3 list-disc space-y-1.5 pl-5 text-sm text-slate-600">
+        <li>Which developer package and version made a session link or an API call, when one of our packages made it.</li>
+        <li>For each API call: the address of the server that sent it and its software signature (the User-Agent header), with the time, method, path, status and error code. Bodies and query strings are not kept.</li>
+        <li>The options a session link used: voice or typed, the lesson&apos;s language, whether the student may change the language, and whether it was worksheet help or a lesson.</li>
+        <li>Session links that were refused, counted by reason (expired, signature did not match, no minutes left, and so on). The link itself is not kept.</li>
+        <li>The dates of your first API call, your first session and your first completed session.</li>
+        <li>How many different student ids had a session each day. Only the count: the ids are not listed.</li>
+      </ul>
+      <p className="text-sm text-slate-500">
+        API calls and refused links are kept for 14 days. Your own API calls and refused links are shown on the
+        dashboard&apos;s API log page.
+      </p>
     </div>
   );
 }

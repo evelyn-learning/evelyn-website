@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import os
+import sys
 import tempfile
 import threading
 import time
@@ -14,7 +15,7 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
-from evelyn_tutor import EvelynApiError, EvelynConfigError, EvelynTutor, WorksheetImage, verify_session_token
+from evelyn_tutor import EvelynApiError, EvelynConfigError, EvelynTutor, WorksheetImage, __version__, verify_session_token
 
 VECTORS = json.loads((Path(__file__).resolve().parents[2] / "vectors.json").read_text(encoding="utf-8"))
 PARTNER_ID = VECTORS["partnerId"]
@@ -55,6 +56,10 @@ class ClientTests(unittest.TestCase):
         message = f"{stamp}.{method}.{path_with_query}.".encode("utf-8") + raw
         self.assertEqual(headers["x-evelyn-signature"], hmac.new(SECRET.encode(), message, hashlib.sha256).hexdigest())
         self.assertEqual(headers.get("content-type"), "application/json" if raw else None)
+        # The package names itself on every signed call: name and version, and the Python version. Nothing else.
+        self.assertEqual(headers["x-evelyn-client"], f"py/{__version__}")
+        self.assertEqual(headers["user-agent"], f"evelyn-tutor-python/{__version__} python/{sys.version_info[0]}.{sys.version_info[1]}")
+        self.assertEqual(sorted(headers), sorted((["content-type"] if raw else []) + ["user-agent", "x-evelyn-client", "x-evelyn-partner", "x-evelyn-signature", "x-evelyn-timestamp"]))
         return json.loads(raw) if raw else None
 
     def test_usage_is_a_signed_get_with_no_body(self):
@@ -142,6 +147,7 @@ class ClientTests(unittest.TestCase):
         self.assertEqual((claims["partner_id"], claims["session_goal"], claims["curriculum_module"]), (PARTNER_ID, "homework-help", "gen-q3"))
         self.assertNotIn("topic", claims)
         self.assertNotIn("target_kind", claims)
+        self.assertEqual(claims["sdk"], f"py/{__version__}")  # the worksheet link is stamped like any other
 
     def test_session_token_and_url_use_the_clients_keys_and_hosts(self):
         tutor = EvelynTutor(PARTNER_ID, SECRET, embed_host="http://localhost:3007/")
@@ -196,6 +202,7 @@ class UrllibTransportTests(unittest.TestCase):
     def setUp(self):
         test = self
         test.seen = []
+        test.callers = []
 
         class Handler(BaseHTTPRequestHandler):
             def answer(self):
@@ -203,6 +210,7 @@ class UrllibTransportTests(unittest.TestCase):
                 message = f"{self.headers['x-evelyn-timestamp']}.{self.command}.{self.path}.".encode() + body
                 signed = hmac.compare_digest(self.headers["x-evelyn-signature"], hmac.new(SECRET.encode(), message, hashlib.sha256).hexdigest())
                 test.seen.append((self.command, self.path, body))
+                test.callers.append((self.headers.get("x-evelyn-client"), self.headers.get_all("user-agent")))
                 status, payload = (200, {"partner_id": PARTNER_ID, "pooled": False}) if signed else (401, {"error": "unauthorized", "reason": "bad_signature"})
                 if signed and self.command == "POST":
                     status, payload = 201, {"planId": "gen-q1", "verified": False, "hasFigure": False, "buildStatus": "preparing"}
@@ -233,6 +241,9 @@ class UrllibTransportTests(unittest.TestCase):
         self.assertEqual(tutor.worksheet.prepare("gen-1", 1, prior_note="聯立")["planId"], "gen-q1")
         self.assertEqual(self.seen[0], ("GET", "/api/portal/v1/usage", b""))
         self.assertEqual(self.seen[1], ("POST", "/api/portal/v1/homework-problem-plan", '{"planId":"gen-1","n":1,"priorNote":"聯立"}'.encode("utf-8")))
+        # On the wire the package's own user agent replaces urllib's, and the client header arrives with it.
+        agent = f"evelyn-tutor-python/{__version__} python/{sys.version_info[0]}.{sys.version_info[1]}"
+        self.assertEqual(self.callers, [(f"py/{__version__}", [agent])] * 2)
 
     def test_an_error_status_becomes_evelyn_api_error(self):
         tutor = EvelynTutor(PARTNER_ID, "wrong-secret", api_host=self.host)

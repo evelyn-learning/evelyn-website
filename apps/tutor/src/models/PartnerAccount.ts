@@ -22,6 +22,13 @@ export interface IPartnerAccount {
   lastLoginAt?: Date;
   /** Owner row only: stamped once, when the partner's first session is charged (the "first session" email). */
   firstSessionAt?: Date;
+  /** Owner row only, each stamped once (lib/tutor/partner-dashboard/first-use.ts, 2026-12-14): the first
+   *  authenticated call to /api/portal/v1, the first session row saved for the partner, and the first session
+   *  saved as completed. `firstSessionAt` above is older and stays as it is: it marks the first session that
+   *  was charged and ended, and it is what sends the "first session" email. */
+  firstApiCallAt?: Date;
+  firstSessionStartedAt?: Date;
+  firstSessionCompletedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -38,6 +45,9 @@ const PartnerAccountSchema = new Schema<IPartnerAccount>({
   signupIp: { type: String },
   lastLoginAt: { type: Date },
   firstSessionAt: { type: Date },
+  firstApiCallAt: { type: Date },
+  firstSessionStartedAt: { type: Date },
+  firstSessionCompletedAt: { type: Date },
 }, { timestamps: true });
 
 export const PartnerAccount: Model<IPartnerAccount> =

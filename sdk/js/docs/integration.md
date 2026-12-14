@@ -205,6 +205,8 @@ Sign up at https://tutor.evelynlearning.com/sandbox with an email address. Confi
 
 The sandbox is for evaluation with test data. Before real students use it, write to info@evelynlearning.com for an agreement.
 
+**What we record.** To see how an integration is going and to help when it fails, we keep a small record of how your account uses the service: which developer package and version made a link or a call; for each API call the sending server's address and its `User-Agent`, with the time, method, path, status and error code (no body, no query string); the options a link used (voice or typed, language, language switching, worksheet help or lesson); refused session links counted by reason (the link itself is not kept); the dates of your first API call, first session and first completed session; and how many different student ids had a session each day (the count only). None of this adds personal data about a student. API calls and refused links are kept for 14 days.
+
 ## 9. The developer package (optional)
 
 `npm install @evelynlearning/tutor` (Node 18+) or `pip install evelyn-tutor` (Python 3.9+). It signs session tokens and API calls, wraps the worksheet flow, verifies webhooks and lists the languages, with no dependencies.
@@ -214,5 +216,7 @@ import { EvelynTutor } from '@evelynlearning/tutor';
 const tutor = new EvelynTutor(); // reads EVELYN_PARTNER_ID and EVELYN_PARTNER_SECRET
 const url = tutor.sessionUrl({ student_id: 'stu-42', subject: 'math', level: 'Grade 8', topic: 'Solving linear equations', tutor_languages: ['hi-Latn'] });
 ```
+
+The package identifies itself to the service, by name and version only: the session tokens it signs carry an `sdk` claim (for example `js/0.1.2` or `py/0.1.2`), and its API calls carry the same value in an `x-evelyn-client` header with a matching `User-Agent`. Nothing about your machine, your app or your students is added. A link you sign yourself needs neither.
 
 `npx @evelynlearning/tutor init` writes a working example into a Next.js, Express or plain Node project. For a coding assistant, the same package is an MCP server: `npx -y -p @evelynlearning/tutor evelyn-tutor-mcp`.

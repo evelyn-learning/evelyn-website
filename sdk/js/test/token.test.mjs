@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { createSessionToken, createSessionUrl, sessionUrl, verifySessionToken, EvelynConfigError } from '../dist/esm/index.js';
 import { vectors } from './helpers.mjs';
+
+const require = createRequire(import.meta.url);
+const { version } = require('../package.json');
+/** What the package writes into every token it signs. */
+const STAMP = `js/${version}`;
 
 const { partnerId, secret } = vectors;
 
@@ -15,11 +21,14 @@ function engineSign(payload, key) {
 }
 
 for (const vector of vectors.tokens) {
-  test(`token is byte-identical to the engine's: ${vector.name}`, () => {
+  test(`token is byte-identical to the engine's, with the package's own sdk claim last: ${vector.name}`, () => {
+    const unstamped = { partner_id: partnerId, ...vector.claims, iat: vector.issuedAt, exp: vector.issuedAt + vector.expiresInSeconds };
+    // The vector is the engine's token for the claims alone: it pins the signer written out above.
+    assert.equal(engineSign(unstamped, secret), vector.token);
     const token = createSessionToken(vector.claims, { partnerId, secret, issuedAt: vector.issuedAt, expiresInSeconds: vector.expiresInSeconds });
-    assert.equal(token, vector.token);
-    assert.equal(token, engineSign({ partner_id: partnerId, ...vector.claims, iat: vector.issuedAt, exp: vector.issuedAt + vector.expiresInSeconds }, secret));
-    assert.equal(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'), vector.payloadJson);
+    assert.equal(token, engineSign({ ...unstamped, sdk: STAMP }, secret));
+    // The payload is the vector's, byte for byte, with the one claim added at the end.
+    assert.equal(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'), `${vector.payloadJson.slice(0, -1)},"sdk":"${STAMP}"}`);
   });
 }
 
@@ -33,6 +42,15 @@ test('a token round-trips through verifySessionToken', () => {
   assert.ok(claims.iat >= before && claims.iat <= before + 2);
   assert.equal(claims.exp - claims.iat, 7200);
   assert.deepEqual(JSON.parse(Buffer.from(token.split('.')[0], 'base64url').toString()), { alg: 'HS256', typ: 'JWT' });
+});
+
+test('every token carries the sdk claim (package name and version), and a caller cannot set it', () => {
+  const read = (token) => verifySessionToken(token, secret);
+  assert.equal(read(createSessionToken({ student_id: 'stu_1' }, { partnerId, secret })).sdk, STAMP);
+  assert.match(STAMP, /^[a-z][a-z-]{0,11}\/[0-9A-Za-z.+-]{1,20}$/, 'the form the service accepts');
+  assert.equal(read(new URL(createSessionUrl({ student_id: 'stu_1' }, { partnerId, secret })).searchParams.get('token')).sdk, STAMP);
+  assert.equal(read(createSessionToken({ student_id: 'stu_1', sdk: undefined }, { partnerId, secret })).sdk, STAMP);
+  assert.throws(() => createSessionToken({ student_id: 'stu_1', sdk: 'mine/1.0' }, { partnerId, secret }), (err) => err instanceof EvelynConfigError && /Leave "sdk" out/.test(err.message));
 });
 
 test('verifySessionToken refuses a wrong secret, an expired token and a malformed one', () => {
@@ -73,7 +91,7 @@ test('claims with obvious mistakes are refused with a message that says what to 
 
 test('claims left undefined are not written into the token', () => {
   const token = createSessionToken({ student_id: 's', topic: undefined }, { partnerId, secret, issuedAt: 1 });
-  assert.deepEqual(Object.keys(verifySessionToken(token, secret, { now: 1 })), ['partner_id', 'student_id', 'iat', 'exp']);
+  assert.deepEqual(Object.keys(verifySessionToken(token, secret, { now: 1 })), ['partner_id', 'student_id', 'iat', 'exp', 'sdk']);
 });
 
 test('switch_languages and claims this version does not know are written into the token as given', () => {

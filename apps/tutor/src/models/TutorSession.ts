@@ -95,6 +95,14 @@ export interface ITutorSession extends Document {
   sourcePartnerId?: string;
   /** Origin of the page embedding the tutor iframe (ancestorOrigins/referrer). */
   sourceHost?: string;
+  /** Which developer package made the session's link: the token's `sdk` claim, e.g. `js/0.1.2`
+   *  (lib/tutor/portal/client-sdk.ts). Set on insert; absent for a hand-built link and for every session
+   *  from before 2026-12-14. For the owner's pages only: nothing in a lesson reads it. */
+  clientSdk?: string;
+  /** Whether the session's link let the student change the lesson's language (the token's
+   *  `switch_languages` claim). Set on insert when the save carried a token; absent before 2026-12-14.
+   *  For the owner's view only: the lesson reads the claim itself, never this field. */
+  linkLanguageSwitch?: boolean;
   /** First-hop client IP captured on session insert (admin debugging). */
   clientIp?: string;
   /** Geolocated from clientIp at capture time (ip-api.com); city='Local' for private IPs. */
@@ -367,6 +375,12 @@ const TutorSessionSchema = new Schema<ITutorSession>(
     },
     sourceHost: {
       type: String,
+    },
+    clientSdk: {
+      type: String,
+    },
+    linkLanguageSwitch: {
+      type: Boolean,
     },
     clientIp: { type: String },
     location: {

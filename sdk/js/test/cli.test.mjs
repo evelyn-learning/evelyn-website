@@ -123,8 +123,9 @@ test('token prints a session URL built from the flags, with keys read from the p
   const claims = verifySessionToken(url.searchParams.get('token'), secret);
   assert.deepEqual(
     { ...claims, iat: 0, exp: claims.exp - claims.iat },
-    { partner_id: partnerId, student_id: 'stu_1', subject: 'math', level: 'Grade 8', topic: '聯立方程式', target_kind: 'freestyle', tutor_languages: ['zh-TW'], input_mode: 'text', max_duration_minutes: 10, iat: 0, exp: 600 },
+    { partner_id: partnerId, student_id: 'stu_1', subject: 'math', level: 'Grade 8', topic: '聯立方程式', target_kind: 'freestyle', tutor_languages: ['zh-TW'], input_mode: 'text', max_duration_minutes: 10, iat: 0, exp: 600, sdk: claims.sdk },
   );
+  assert.match(claims.sdk, /^js-cli\/\d+\.\d+\.\d+$/, 'a link made on the command line says so');
 });
 
 test('token explains missing input and missing keys', async () => {
@@ -191,7 +192,11 @@ test('languages lists the bundled languages when the portal cannot be reached, a
   });
 });
 
+/** The x-evelyn-client and user-agent headers of the calls usageApi answered, in order. */
+const usageCallers = [];
+
 function usageApi(req, res) {
+  usageCallers.push([req.headers['x-evelyn-client'], req.headers['user-agent']]);
   const expected = createHmac('sha256', secret).update(`${req.headers['x-evelyn-timestamp']}.GET.${req.url}.`).digest('hex');
   const ok = req.url === '/api/portal/v1/usage' && req.headers['x-evelyn-partner'] === partnerId && req.headers['x-evelyn-signature'] === expected;
   res.writeHead(ok ? 200 : 401, { 'content-type': 'application/json' });
@@ -201,13 +206,19 @@ function usageApi(req, res) {
 test('usage and doctor report a working setup', async () => {
   await withApi(usageApi, async (host) => {
     const env = { ...KEYS, EVELYN_API_HOST: host };
+    usageCallers.length = 0;
     const usage = await cli(['usage'], { cwd: project(), env });
     assert.equal(usage.code, 0, usage.stderr);
+    assert.equal(usageCallers.length, 1);
+    assert.match(usageCallers[0][0], /^js-cli\/\d+\.\d+\.\d+$/, 'the command line names itself on the wire');
+    assert.match(usageCallers[0][1], /^evelyn-tutor-js\/\d+\.\d+\.\d+ node\/\d+$/);
     assert.match(usage.stdout, /12 of 300 tutoring minutes used, 288 left/);
     assert.equal(JSON.parse((await cli(['usage', '--json'], { cwd: project(), env })).stdout).remaining_minutes, 288);
 
+    usageCallers.length = 0;
     const doctor = await cli(['doctor'], { cwd: project(), env });
     assert.equal(doctor.code, 0, doctor.stdout + doctor.stderr);
+    assert.match(usageCallers[0][0], /^js-cli\//, "doctor's own signed call is named too");
     assert.match(doctor.stdout, /ok {4}EVELYN_PARTNER_SECRET: set\n/);
     assert.match(doctor.stdout, /ok {4}Clock: within \d s of the API's clock/);
     assert.match(doctor.stdout, /ok {4}Signed GET \/usage: 12 of 300/);

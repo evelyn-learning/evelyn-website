@@ -11,6 +11,7 @@ import time
 from typing import Any, Dict, List, Mapping, Optional, TypedDict, Union
 from urllib.parse import quote
 
+from ._stamp import client_stamp
 from .errors import EvelynConfigError
 
 DEFAULT_EMBED_HOST = "https://tutor.evelynlearning.com"
@@ -26,7 +27,7 @@ class _RequiredClaims(TypedDict):
 class SessionClaims(_RequiredClaims, total=False):
     """The claims of a session token. The token is the session's whole configuration.
 
-    ``partner_id``, ``iat`` and ``exp`` are set by :func:`create_session_token`.
+    ``partner_id``, ``iat``, ``exp`` and ``sdk`` are set by :func:`create_session_token`.
 
     Keys:
         student_id: your own stable id for the student. All data kept for the student is keyed on it.
@@ -105,6 +106,8 @@ def _validate_claims(claims: Mapping[str, Any]) -> None:
     for name in _RESERVED_CLAIMS:
         if claims.get(name) is not None:
             raise EvelynConfigError(f'Leave "{name}" out of the claims: it is set from the partner_id, issued_at and expires_in_seconds arguments.')
+    if claims.get("sdk") is not None:
+        raise EvelynConfigError('Leave "sdk" out of the claims: the package sets it to its own name and version.')
     if not _is_text(claims.get("student_id")):
         raise EvelynConfigError("student_id is required: your own stable id for the student, as a non-empty string.")
     languages = claims.get("tutor_languages")
@@ -129,6 +132,10 @@ def create_session_token(
     issued_at: Optional[int] = None,
 ) -> str:
     """Signs a session token. Call it on your server for each session; never in a browser or a mobile app.
+
+    The token also carries an ``sdk`` claim with this package's name and version (for example ``py/0.1.2``),
+    so the service can tell which package made a link. It is always set here; an ``sdk`` claim of your own
+    is refused.
 
     Args:
         claims: the session's configuration. Claims set to ``None`` are left out.
@@ -157,6 +164,7 @@ def create_session_token(
     payload.update((name, value) for name, value in claims.items() if value is not None)
     payload["iat"] = issued_at
     payload["exp"] = issued_at + int(expires_in_seconds)
+    payload["sdk"] = client_stamp()
     signed = _b64url(_compact_json({"alg": "HS256", "typ": "JWT"})) + "." + _b64url(_compact_json(payload))
     signature = hmac.new(secret.encode("utf-8"), signed.encode("ascii"), hashlib.sha256).digest()
     return signed + "." + _b64url(signature)
