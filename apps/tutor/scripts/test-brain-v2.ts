@@ -1408,7 +1408,7 @@ async function main() {
       const stt = newV2State(0);
       check('not heard: the ladder runs in a spoken language lesson taught in another language only', nh.v2NotHeardOn(sess, stt) && !nh.v2NotHeardOn({ ...(sess as object), mode: 'text' } as never, stt) && !nh.v2NotHeardOn({ ...(sess as object), subject: 'math' } as never, stt) && !nh.v2NotHeardOn(sess, { closed: true } as never));
       const a1 = nh.v2ApplyNotHeard(stt, 100); const a1b = nh.v2ApplyNotHeard(stt, 100);
-      check('not heard: the first miss asks another way, and a second call in the turn does not count twice', /first time/.test(a1) && /yes or no/.test(a1) && /number/.test(a1) && a1 === a1b && stt.notHeard?.n === 1);
+      check('not heard: the first miss asks another way, and a second call in the turn does not count twice', /first time/.test(a1) && /yes or no/.test(a1) && /tap the answer/.test(a1) && a1 === a1b && stt.notHeard?.n === 1);
       nh.v2SettleNotHeard(stt, true, true); nh.v2SettleNotHeard(stt, false, false);
       const a2 = nh.v2ApplyNotHeard(stt, 200);
       check('not heard: the second miss asks for typing', /second time/.test(a2) && /type/.test(a2) && stt.notHeard?.n === 2);
@@ -1436,6 +1436,18 @@ async function main() {
       const also = v2HeardAlsoLine(sess, 'tu sois');
       check('second hearing: the tutor is given it as a second hearing of the same words', /set for French alone/.test(also) && /"tu sois"/.test(also) && /two hearings/.test(also));
       check('second hearing: in the facts of a spoken language lesson only', /second hearing/.test(renderFacts(sess, newV2State(0), { heardAlso: 'tu sois' } as never)) && !/second hearing/.test(renderFacts({ ...(sess as object), subject: 'math' } as never, newV2State(0), { heardAlso: 'tu sois' } as never)));
+    }
+    {
+      const bc = await import('../src/lib/tutor/v2/board-choices');
+      const c = bc.boardChoicesOf('Welche Form ist die tu-Form?\n1. que tu sois\n2. que tu es\n3. que tu étais');
+      check('choices: numbered lines under a leading line are choices', c?.lead === 'Welche Form ist die tu-Form?' && c.choices.length === 3 && c.choices[0]!.text === 'que tu sois' && bc.boardChoicesOf('1) sois\n2) soit')?.choices[1]!.text === 'soit');
+      check('choices: a list that is not numbered 1, 2, 3 is an ordinary note', bc.boardChoicesOf('Stamm: finiss-\nEndung: -e') === null && bc.boardChoicesOf('1. sois') === null && bc.boardChoicesOf('2. sois\n3. soit') === null && bc.boardChoicesOf('Regel\nNoch eine Zeile\n1. a\n2. b') === null);
+      let got = '';
+      check('choices: no tap is taken while no lesson listens', !bc.boardChoicesLive() && !bc.tapBoardChoice('n1', c!.choices[0]!));
+      const off = bc.onBoardChoice((x) => { got = bc.boardChoiceSaid(x); });
+      check('choices: a tap reaches the lesson as the number and its answer, once a note', bc.tapBoardChoice('n1', c!.choices[0]!) && got === '1. que tu sois' && !bc.tapBoardChoice('n1', c!.choices[1]!) && bc.boardChoiceTaken('n1') === 1);
+      off();
+      check('choices: the lesson gone, taps stop', !bc.boardChoicesLive());
     }
     const de = ['de'];
     check('check-in: a German instruction to say it hands over', v2ReplyAsks('Bei être heißt sie **sois**. Sag sie mir jetzt einmal nach: que tu sois.', de) && v2ReplyAsks('Ich bin mir nicht sicher, was du meinst. Sag bitte nur **sois** oder **soit**, dann prüfen wir es.', de));

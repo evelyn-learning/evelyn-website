@@ -98,6 +98,9 @@ import CellDiagramRenderer from './CellDiagramRenderer';
 import DnaRenderer from './DnaRenderer';
 import FoodWebRenderer from './FoodWebRenderer';
 import { InlineMathText } from './InlineMathText';
+import ChoiceNote from './ChoiceNote';
+import { boardChoicesLive, boardChoicesOf } from '@/lib/tutor/v2/board-choices';
+import { TUTOR_V2_TAP_CHOICES } from '@/lib/tutor/orchestrator/flags';
 import { typesetMaths, v2NoteLinesAreItems } from '@/lib/tutor/v2/rich-text';
 import { RichBoardText } from './RichBoardText';
 import { NoteTargetText } from './NoteTargetText';
@@ -3154,6 +3157,9 @@ function CommandRendererInner({ command }: CommandRendererProps) {
       // stress words it carries, as a sentence card draws a stress word (NoteTargetText). Every other note renders as before.
       const noteMarks = { quoted: (command as { targets?: boolean }).targets === true || undefined, stress: (command as { stress?: string[] }).stress };
       const marked = !!noteMarks.quoted || !!noteMarks.stress?.length;
+      // Numbered choices are buttons while a lesson takes taps on them (v2/board-choices.ts: an answer the recogniser could not make out).
+      const tapChoices = TUTOR_V2_TAP_CHOICES && boardChoicesLive() && typeof (command as { id?: unknown }).id === 'string' ? boardChoicesOf(String(command.text ?? '')) : null;
+      if (tapChoices) return <ChoiceNote noteId={String((command as { id?: unknown }).id)} choices={tapChoices} hint={S.tapOrSay} />;
       // Task 7s (QUESTION_NOT_NOTE, mic test 5, embed-1795050656326 flag 11): a plain note with a line in the learner's language
       // (7p gloss) was drawn in the grey of a learner's sentence card, gloss line and all, and read as one more of their sentences.
       // It is drawn as a note: white, with a slate edge. Every other note renders as before.

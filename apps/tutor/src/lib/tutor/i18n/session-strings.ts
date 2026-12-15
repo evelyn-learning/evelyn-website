@@ -31,6 +31,10 @@ export interface SessionStrings {
   sessionEnded: string;
   micOffWhileSpeaking: string;
   micChanged: string;
+  /** A spoken language lesson: what the recogniser made of their last words, and that typing puts it right. */
+  heardAs: string; heardFix: string;
+  /** Under numbered choices on the board. */
+  tapOrSay: string;
   micNoSound: string;
   roomVoicesSpeaking: string;
   roomVoicesListening: string;
@@ -136,6 +140,8 @@ export const EN: SessionStrings = {
   sessionEnded: 'This session has ended',
   micOffWhileSpeaking: 'Your microphone is off. Tap the mic or type to interrupt',
   micChanged: 'Your microphone changed. Switching to the new one… you can also type here',
+  heardAs: "Heard:", heardFix: "Not what you said? Type it here",
+  tapOrSay: "Tap an answer, or say its number",
   micNoSound: 'No sound from your microphone yet. Speak, or type here',
   roomVoicesSpeaking: 'Other voices nearby: say "stop" or type to interrupt',
   roomVoicesListening: 'Other voices nearby: speak up, or type here',
@@ -237,6 +243,8 @@ export const ZH_TW: SessionStrings = {
   sessionEnded: '本次課程已結束',
   micOffWhileSpeaking: '麥克風已關閉。點一下麥克風或輸入文字即可打斷',
   micChanged: '麥克風已更換，正在切換… 也可以在這裡輸入',
+  heardAs: "聽到：", heardFix: "不是你說的嗎？請在這裡輸入",
+  tapOrSay: "點選答案，或說出號碼",
   micNoSound: '還沒收到麥克風的聲音。請說話，或在這裡輸入',
   roomVoicesSpeaking: '附近有其他人聲：說「停」或輸入文字即可打斷',
   roomVoicesListening: '附近有其他人聲：請大聲一點，或在這裡輸入',
@@ -338,6 +346,8 @@ export const ZH_CN: SessionStrings = {
   sessionEnded: '本次课程已结束',
   micOffWhileSpeaking: '麦克风已关闭。点一下麦克风或输入文字即可打断',
   micChanged: '麦克风已更换，正在切换… 也可以在这里输入',
+  heardAs: "听到：", heardFix: "不是你说的吗？请在这里输入",
+  tapOrSay: "点选答案，或说出号码",
   micNoSound: '还没收到麦克风的声音。请说话，或在这里输入',
   roomVoicesSpeaking: '附近有其他人声：说“停”或输入文字即可打断',
   roomVoicesListening: '附近有其他人声：请大声一点，或在这里输入',
@@ -439,6 +449,8 @@ export const JA: SessionStrings = {
   sessionEnded: 'このセッションは終了しました',
   micOffWhileSpeaking: 'マイクがオフです。マイクをタップするか入力すると止められます',
   micChanged: 'マイクが変わりました。切り替え中… ここに入力もできます',
+  heardAs: "聞き取り：", heardFix: "違いますか？ここに入力してください",
+  tapOrSay: "答えをタップするか、番号を言ってください",
   micNoSound: 'マイクの音がまだ届いていません。話すか、ここに入力',
   roomVoicesSpeaking: '周りに他の声があります。「ストップ」と言うか入力すると止められます',
   roomVoicesListening: '周りに他の声があります。大きな声で話すか、ここに入力',
@@ -541,6 +553,8 @@ export const HI: SessionStrings = {
   sessionEnded: 'यह सेशन खत्म हो गया है',
   micOffWhileSpeaking: 'आपका माइक बंद है। रोकने के लिए माइक पर टैप करें या टाइप करें',
   micChanged: 'आपका माइक बदल गया है। नए माइक पर स्विच हो रहा है… आप यहाँ टाइप भी कर सकते हैं',
+  heardAs: "सुना गया:", heardFix: "आपने यह नहीं कहा? यहाँ टाइप करें",
+  tapOrSay: "उत्तर पर टैप करें, या उसका नंबर बोलें",
   micNoSound: 'आपके माइक से अभी कोई आवाज़ नहीं आ रही। बोलें, या यहाँ टाइप करें',
   roomVoicesSpeaking: 'आस-पास और आवाज़ें हैं: रोकने के लिए "रुको" बोलें या टाइप करें',
   roomVoicesListening: 'आस-पास और आवाज़ें हैं: ज़ोर से बोलें, या यहाँ टाइप करें',
@@ -643,6 +657,8 @@ export const FR: SessionStrings = {
   sessionEnded: 'Cette séance est terminée',
   micOffWhileSpeaking: "Ton micro est coupé. Touche le micro ou écris pour m'interrompre",
   micChanged: 'Ton micro a changé. Passage au nouveau… tu peux aussi écrire ici',
+  heardAs: "Entendu :", heardFix: "Ce n'est pas ce que tu as dit ? Écris-le ici",
+  tapOrSay: "Touche une réponse, ou dis son numéro",
   micNoSound: "Aucun son de ton micro pour l'instant. Parle, ou écris ici",
   roomVoicesSpeaking: "D'autres voix à proximité : dis « stop » ou écris pour m'interrompre",
   roomVoicesListening: "D'autres voix à proximité : parle plus fort, ou écris ici",
@@ -745,6 +761,8 @@ export const ES: SessionStrings = {
   sessionEnded: 'Esta sesión terminó',
   micOffWhileSpeaking: 'Tu micrófono está apagado. Toca el micrófono o escribe para interrumpir',
   micChanged: 'Tu micrófono cambió. Cambiando al nuevo… también puedes escribir aquí',
+  heardAs: "Escuché:", heardFix: "¿No es lo que dijiste? Escríbelo aquí",
+  tapOrSay: "Toca una respuesta, o di su número",
   micNoSound: 'Todavía no llega sonido de tu micrófono. Habla, o escribe aquí',
   roomVoicesSpeaking: 'Hay otras voces cerca: di «alto» o escribe para interrumpir',
   roomVoicesListening: 'Hay otras voces cerca: habla más fuerte, o escribe aquí',
@@ -847,6 +865,8 @@ export const RU: SessionStrings = {
   sessionEnded: 'Это занятие завершено',
   micOffWhileSpeaking: 'Твой микрофон выключен. Чтобы перебить, нажми на микрофон или пиши',
   micChanged: 'Микрофон сменился. Переключаюсь на новый… можно также писать здесь',
+  heardAs: "Услышано:", heardFix: "Не то, что ты сказал? Напиши здесь",
+  tapOrSay: "Нажми на ответ или назови его номер",
   micNoSound: 'С микрофона пока нет звука. Говори или пиши здесь',
   roomVoicesSpeaking: 'Рядом слышны другие голоса: скажи «стоп» или напиши, чтобы перебить',
   roomVoicesListening: 'Рядом слышны другие голоса: говори громче или пиши здесь',
@@ -950,6 +970,8 @@ export const DE: SessionStrings = {
   sessionEnded: 'Diese Sitzung ist beendet',
   micOffWhileSpeaking: 'Dein Mikrofon ist aus. Tippe auf das Mikro oder schreib, um mich zu unterbrechen',
   micChanged: 'Dein Mikrofon hat gewechselt. Ich stelle auf das neue um… du kannst auch hier schreiben',
+  heardAs: "Gehört:", heardFix: "Nicht das, was du gesagt hast? Tippe es hier",
+  tapOrSay: "Tippe auf eine Antwort oder sag ihre Nummer",
   micNoSound: 'Von deinem Mikrofon kommt noch kein Ton. Sprich oder schreib hier',
   roomVoicesSpeaking: 'Andere Stimmen in der Nähe: Sag „Stopp“ oder schreib, um mich zu unterbrechen',
   roomVoicesListening: 'Andere Stimmen in der Nähe: Sprich lauter oder schreib hier',

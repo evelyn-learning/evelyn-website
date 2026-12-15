@@ -32,7 +32,7 @@ import { useOpenAIRealtime, type OpenAIVoice } from '@/app/tutor/hooks/useOpenAI
 import { usePerceptionWS, type PerceptionTranscript } from '@/app/tutor/hooks/usePerceptionWS';
 import { useCartesiaInkWS } from '@/app/tutor/hooks/useCartesiaInkWS';
 import { useAudioRecorder } from '@/app/tutor/hooks/useAudioRecorder';
-import { BARGEIN_GATE_POLL_MS, TUTOR_MIC_REACQUIRE, TUTOR_PRONUNCIATION_ASSESS, TUTOR_STT_ENGINE_INK2, TUTOR_STT_SECOND_HEARING, TUTOR_STT_TAUGHT_LANGUAGE, TUTOR_V2_BARGEIN_ENERGY_GATE, TUTOR_V2_HEARD_NOISE, TUTOR_V2_NO_WORDS_RECOVER, TUTOR_V2_SPOKEN_SOUNDS, TUTOR_V2_TARGET_PAUSE, TUTOR_V2_TARGET_PUNCT, TUTOR_V2_CARD_STRESS_SPOKEN, TUTOR_V2_WAVE_DASH, TUTOR_V2_FLAG_CLOCK_PAUSE, TUTOR_V2_ASK_ONE_TEST, TUTOR_V2_CARD_AT_SENTENCE, TUTOR_V2_PAUSE_NOT_ECHO, TUTOR_V2_MOSTLY_HEARD, TUTOR_V2_PRON_PAUSE_HOLD } from '@/lib/tutor/orchestrator/flags';
+import { BARGEIN_GATE_POLL_MS, TUTOR_MIC_REACQUIRE, TUTOR_PRONUNCIATION_ASSESS, TUTOR_STT_ENGINE_INK2, TUTOR_V2_TAP_CHOICES, TUTOR_STT_SECOND_HEARING, TUTOR_STT_TAUGHT_LANGUAGE, TUTOR_V2_BARGEIN_ENERGY_GATE, TUTOR_V2_HEARD_NOISE, TUTOR_V2_NO_WORDS_RECOVER, TUTOR_V2_SPOKEN_SOUNDS, TUTOR_V2_TARGET_PAUSE, TUTOR_V2_TARGET_PUNCT, TUTOR_V2_CARD_STRESS_SPOKEN, TUTOR_V2_WAVE_DASH, TUTOR_V2_FLAG_CLOCK_PAUSE, TUTOR_V2_ASK_ONE_TEST, TUTOR_V2_CARD_AT_SENTENCE, TUTOR_V2_PAUSE_NOT_ECHO, TUTOR_V2_MOSTLY_HEARD, TUTOR_V2_PRON_PAUSE_HOLD } from '@/lib/tutor/orchestrator/flags';
 import { v2AsksTheLearner } from '@/lib/tutor/v2/one-question';
 import type { BargeInFrame } from '@/lib/tutor/voice/bargein-gate';
 import { armV2SoundGate, stepV2SoundGate } from '@/lib/tutor/v2/sound-gate';
@@ -62,6 +62,7 @@ import { V2_CLOCK_PAUSE_HONOURED, v2LessonNowMs } from '@/lib/tutor/v2/time-box'
 import { v2SpeechParts } from '@/lib/tutor/v2/languages';
 import { lessonTeaches, sessionRecogniser } from '@/lib/tutor/voice/lesson-language';
 import { useSecondHearing, type SecondHearingHandle } from '../../hooks/useSecondHearing';
+import { boardChoiceSaid, onBoardChoice } from '@/lib/tutor/v2/board-choices';
 import { loadHeardConverter, type HeardConverter } from '@/lib/tutor/voice/heard-script';
 import { v2SpeakSounds, v2SpeakWaveDash } from '@/lib/tutor/v2/spoken-sounds';
 import { answeredAsItEnded, trimToSpoken } from '@/lib/tutor/v2/interrupted';
@@ -135,6 +136,9 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
   const spokenRef = useRef<string[]>([]);
   // A language lesson taught in another language: the second recogniser, and what it heard of the words in hand.
   const secondRef = useRef<SecondHearingHandle | null>(null); const heardAlsoRef = useRef<string | null>(null);
+  // Whether this is such a lesson (voice/lesson-language.ts lessonTeaches): it takes taps on numbered choices and shows what was heard.
+  const teachesRef = useRef(false);
+  teachesRef.current = TUTOR_V2_TAP_CHOICES && !!lessonTeaches(props.subject, [props.topic, props.lessonPlanId], props.tutorLanguages);
   // Task 7h (ECHO_BY_PLAYBACK): what the voice has actually played, and when (v2/echo-window.ts).
   const echoRef = useRef<V2EchoClock>(null as unknown as V2EchoClock);
   if (!echoRef.current) echoRef.current = new V2EchoClock();
@@ -159,7 +163,7 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
   const openingTurnRef = useRef(true);
   // What the composer's status chip shows: the same states the host page is told, plus the student's words so far.
   const [composerStatus, setComposerStatus] = useState<V2ComposerStatus>({ state: 'idle' });
-  const showState = useCallback((state: 'listening' | 'hearing' | 'processing' | 'thinking' | 'speaking' | 'error') => { setComposerStatus((was) => (was.state === state ? was : { state, ...(state === 'hearing' || state === 'processing' ? { heard: was.heard } : {}), level: was.level, ...(was.quiet && state !== 'hearing' ? { quiet: true } : {}), ...(was.micChanged ? { micChanged: true } : {}), ...(was.room ? { room: true } : {}), ...(was.muted ? { muted: true } : {}) })); p.current.onVoiceStateChange?.(micMutedRef.current && (state === 'listening' || state === 'hearing') ? 'muted' : state); }, []);
+  const showState = useCallback((state: 'listening' | 'hearing' | 'processing' | 'thinking' | 'speaking' | 'error') => { setComposerStatus((was) => (was.state === state ? was : { state, ...(state === 'hearing' || state === 'processing' ? { heard: was.heard } : {}), ...(was.lastHeard && state !== 'hearing' ? { lastHeard: was.lastHeard } : {}), level: was.level, ...(was.quiet && state !== 'hearing' ? { quiet: true } : {}), ...(was.micChanged ? { micChanged: true } : {}), ...(was.room ? { room: true } : {}), ...(was.muted ? { muted: true } : {}) })); p.current.onVoiceStateChange?.(micMutedRef.current && (state === 'listening' || state === 'hearing') ? 'muted' : state); }, []);
   const micUiAtRef = useRef(0);
   // The student's own switch for the microphone (the mic button by the text box, as v1 had).
   const micMutedRef = useRef(false); const handUnmuteAtRef = useRef(0);
@@ -762,6 +766,8 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
     if (!text) return;
     // These words have a second hearing to fetch when they are sent (voice/second-hearing.ts); typed words have none.
     heardAlsoRef.current = opts?.typed ? null : text;
+    // Such a lesson shows what was heard of their last spoken words until they speak or type again (the typing bar).
+    if (teachesRef.current) setComposerStatus((was) => ({ ...was, lastHeard: opts?.typed ? undefined : text }));
     // Task 7h: judged against what had been played when these words began; the next words are a new utterance.
     const echo = opts?.typed ? null : v2IsEcho({ text, nowMs: Date.now(), clock: echoRef.current, progress: playProgress(), speechPending: !!realtimeRef.current?.isSpeechPending(), written: spokenRef.current, isOwnVoice });
     echoRef.current.settled(); ownPartialLoggedRef.current = false; partialWordsRef.current = 0;
@@ -976,6 +982,10 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
   const taught = useMemo(() => (TUTOR_STT_SECOND_HEARING ? lessonTeaches(props.subject, [props.topic, props.lessonPlanId], props.tutorLanguages)?.base ?? null : null), [props.tutorLanguages, props.subject, props.topic, props.lessonPlanId]);
   const second = useSecondHearing({ enabled: listening && TUTOR_STT_ENGINE_INK2, language: taught, onDiagnostic: onInkDiagnostic });
   secondRef.current = taught ? second : null;
+  // A tap on a numbered choice on the board is the student's answer, as if typed (v2/board-choices.ts).
+  const heardFnRef = useRef(heard); heardFnRef.current = heard;
+  const takesTaps = teachesRef.current && listening;
+  useEffect(() => (takesTaps ? onBoardChoice((c) => heardFnRef.current(boardChoiceSaid(c), { typed: true })) : undefined), [takesTaps]);
   const onFrameBoth = useCallback((f: Float32Array) => { secondRef.current?.push(f); if (pronunciationOn) onStudentFrame(f); else pushStudentChunkRef.current(f); }, [pronunciationOn, onStudentFrame]);
   const ink = useCartesiaInkWS({
     enabled: listening && TUTOR_STT_ENGINE_INK2,

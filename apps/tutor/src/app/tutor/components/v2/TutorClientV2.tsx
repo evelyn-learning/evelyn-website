@@ -73,7 +73,7 @@ export default function TutorClientV2(props: TutorClientV2Props) {
 }
 
 /** What the tutor is doing right now, for the composer's status chip. `heard`: the student's words so far. */
-export interface V2ComposerStatus { state: 'listening' | 'hearing' | 'processing' | 'thinking' | 'speaking' | 'error' | 'idle'; heard?: string; level?: number; /** No sound has come from the microphone yet. */ quiet?: boolean; /** The input device changed and the new one is being opened. */ micChanged?: boolean; /** Other voices have been heard in the room (room-voices.ts). */ room?: boolean; /** The student has switched their microphone off. */ muted?: boolean }
+export interface V2ComposerStatus { state: 'listening' | 'hearing' | 'processing' | 'thinking' | 'speaking' | 'error' | 'idle'; heard?: string; /** A spoken language lesson: their last spoken words as they were recognised, shown until they speak or type again. */ lastHeard?: string; level?: number; /** No sound has come from the microphone yet. */ quiet?: boolean; /** The input device changed and the new one is being opened. */ micChanged?: boolean; /** Other voices have been heard in the room (room-voices.ts). */ room?: boolean; /** The student has switched their microphone off. */ muted?: boolean }
 /** The chip of each state, worded for the session's language (session-strings.ts). */
 const statusLook = (S: SessionStrings): Record<V2ComposerStatus['state'], { label: string; hint: string; dot: string; chip: string }> => ({
   listening: { label: S.chipListening, hint: S.hintListening, dot: 'bg-emerald-500', chip: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
@@ -141,7 +141,7 @@ export function V2Composer({ composerSlot, closed, busy, onSend, placeholder, au
         data-lpignore="true"
         autoFocus={autoFocus}
         disabled={closed}
-        placeholder={closed ? S.sessionEnded : micOff ? MUTED_LOOK.hint : status?.muted && status.state === 'speaking' ? S.micOffWhileSpeaking : heard ? `“${heard.slice(-90)}”` : look ? (status?.micChanged ? S.micChanged : status?.quiet && status.state === 'listening' ? S.micNoSound : status?.room && status.state === 'speaking' ? S.roomVoicesSpeaking : status?.room && status.state === 'listening' ? S.roomVoicesListening : look.hint) : placeholder}
+        placeholder={closed ? S.sessionEnded : micOff ? MUTED_LOOK.hint : status?.muted && status.state === 'speaking' ? S.micOffWhileSpeaking : heard ? `“${heard.slice(-90)}”` : status?.lastHeard && !micOff ? `${S.heardAs} “${status.lastHeard.length > 60 ? `…${status.lastHeard.slice(-60)}` : status.lastHeard}” · ${S.heardFix}` : look ? (status?.micChanged ? S.micChanged : status?.quiet && status.state === 'listening' ? S.micNoSound : status?.room && status.state === 'speaking' ? S.roomVoicesSpeaking : status?.room && status.state === 'listening' ? S.roomVoicesListening : look.hint) : placeholder}
         className="flex-1 min-w-0 text-base sm:text-sm border border-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
       />
       <button type="submit" disabled={closed} className="shrink-0 rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
