@@ -80,6 +80,8 @@ export interface V2TurnFacts {
   notSent?: string;
   /** What the person has just said, for the notes on how the last reply landed. */
   heard?: string | null;
+  /** The same words as a second recogniser, set for the language the lesson teaches, heard them (voice/second-hearing.ts). */
+  heardAlso?: string;
   /** Other voices in the room have been picked up this many times and left out; the student is to be told, once
    *  (room-voices.ts). */
   roomVoices?: number;
@@ -470,6 +472,7 @@ export function renderFacts(session: V2Session, state: V2State, f: V2TurnFacts):
   if (bare) lines.push(bare);
   const heardForeign = v2HeardForeignLine(session, state);
   if (heardForeign) lines.push(heardForeign);
+  if (heardForeign && f.heardAlso) lines.push(v2HeardAlsoLine(session, f.heardAlso));
   if (heardForeign && v2NotHeardOn(session, state)) lines.push(v2NotHeardFact(state));
   // A lesson that opens on a cover with a figure goes on as it began: the first board was a note listing the lesson's
   // points and formulas, where the run before had opened on a graph (Praveen, portal-5dbd3034).
@@ -574,4 +577,12 @@ export function v2HeardForeignLine(session: V2Session, state: V2State, enabled: 
   if (!teaches) return null;
   const own = (lessonLanguageOf(session.languages?.[0]) ?? lessonLanguageOf('en'))!.label;
   return `how you hear them: the student's spoken words reach you as text from a recogniser set for ${own}. A word they say in ${teaches.label} can arrive spelled as the nearest ${own} or English sounds: another word altogether, or letters and digits. Before you judge a spoken answer, sound out what arrived: when it sounds like the answer you were waiting for, or close to it, it is that answer, so take it as right and go on (say the form yourself once as you do). Accept only what sounds like the answer itself: a sound-alike of a different form is that other form, so correct it as you would any wrong answer. When what arrived sounds like nothing you expected, do not ask for the same words again: change what you ask for so that the answer cannot be misheard (choices on the board with a number each, answered by the number, or typing). Before you ask anything: when the answer would be a spelling, an ending, or one of several forms that are said the same way, never ask for it aloud and never ask them to tell such forms apart by ear; put numbered choices on the board and ask for the number, or ask them to type it. A wrong spelling in what arrived is the recogniser's, never theirs`;
+}
+
+/** With v2HeardForeignLine: this turn's words as the second recogniser heard them. */
+export function v2HeardAlsoLine(session: V2Session, heardAlso: string): string {
+  const teaches = lessonTeaches(session.subject, [session.course, session.topic, session.plan?.title, session.plan?.id], session.languages);
+  const own = (lessonLanguageOf(session.languages?.[0]) ?? lessonLanguageOf('en'))!.label;
+  const taught = teaches?.label ?? 'the language being learned';
+  return `a second hearing of what they just said: a recogniser set for ${taught} alone heard the same words as "${heardAlso.replace(/"/g, "'")}". They spoke once; their message above and this are two hearings of it. Their ${own} words are right in the first, their ${taught} words more often in this one, and a word neither recogniser knows is wrong in both. Take their answer from whichever hearing gives one, and judge that answer as it stands, right or wrong; only when neither hearing gives an answer was it not heard. Never mention that there are two hearings`;
 }

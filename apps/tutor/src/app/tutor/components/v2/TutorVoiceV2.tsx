@@ -32,7 +32,7 @@ import { useOpenAIRealtime, type OpenAIVoice } from '@/app/tutor/hooks/useOpenAI
 import { usePerceptionWS, type PerceptionTranscript } from '@/app/tutor/hooks/usePerceptionWS';
 import { useCartesiaInkWS } from '@/app/tutor/hooks/useCartesiaInkWS';
 import { useAudioRecorder } from '@/app/tutor/hooks/useAudioRecorder';
-import { BARGEIN_GATE_POLL_MS, TUTOR_MIC_REACQUIRE, TUTOR_PRONUNCIATION_ASSESS, TUTOR_STT_ENGINE_INK2, TUTOR_STT_TAUGHT_LANGUAGE, TUTOR_V2_BARGEIN_ENERGY_GATE, TUTOR_V2_HEARD_NOISE, TUTOR_V2_NO_WORDS_RECOVER, TUTOR_V2_SPOKEN_SOUNDS, TUTOR_V2_TARGET_PAUSE, TUTOR_V2_TARGET_PUNCT, TUTOR_V2_CARD_STRESS_SPOKEN, TUTOR_V2_WAVE_DASH, TUTOR_V2_FLAG_CLOCK_PAUSE, TUTOR_V2_ASK_ONE_TEST, TUTOR_V2_CARD_AT_SENTENCE, TUTOR_V2_PAUSE_NOT_ECHO, TUTOR_V2_MOSTLY_HEARD, TUTOR_V2_PRON_PAUSE_HOLD } from '@/lib/tutor/orchestrator/flags';
+import { BARGEIN_GATE_POLL_MS, TUTOR_MIC_REACQUIRE, TUTOR_PRONUNCIATION_ASSESS, TUTOR_STT_ENGINE_INK2, TUTOR_STT_SECOND_HEARING, TUTOR_STT_TAUGHT_LANGUAGE, TUTOR_V2_BARGEIN_ENERGY_GATE, TUTOR_V2_HEARD_NOISE, TUTOR_V2_NO_WORDS_RECOVER, TUTOR_V2_SPOKEN_SOUNDS, TUTOR_V2_TARGET_PAUSE, TUTOR_V2_TARGET_PUNCT, TUTOR_V2_CARD_STRESS_SPOKEN, TUTOR_V2_WAVE_DASH, TUTOR_V2_FLAG_CLOCK_PAUSE, TUTOR_V2_ASK_ONE_TEST, TUTOR_V2_CARD_AT_SENTENCE, TUTOR_V2_PAUSE_NOT_ECHO, TUTOR_V2_MOSTLY_HEARD, TUTOR_V2_PRON_PAUSE_HOLD } from '@/lib/tutor/orchestrator/flags';
 import { v2AsksTheLearner } from '@/lib/tutor/v2/one-question';
 import type { BargeInFrame } from '@/lib/tutor/voice/bargein-gate';
 import { armV2SoundGate, stepV2SoundGate } from '@/lib/tutor/v2/sound-gate';
@@ -61,6 +61,7 @@ import { WordsWatch } from '@/lib/tutor/v2/words-watch';
 import { V2_CLOCK_PAUSE_HONOURED, v2LessonNowMs } from '@/lib/tutor/v2/time-box';
 import { v2SpeechParts } from '@/lib/tutor/v2/languages';
 import { lessonTeaches, sessionRecogniser } from '@/lib/tutor/voice/lesson-language';
+import { useSecondHearing, type SecondHearingHandle } from '../../hooks/useSecondHearing';
 import { loadHeardConverter, type HeardConverter } from '@/lib/tutor/voice/heard-script';
 import { v2SpeakSounds, v2SpeakWaveDash } from '@/lib/tutor/v2/spoken-sounds';
 import { answeredAsItEnded, trimToSpoken } from '@/lib/tutor/v2/interrupted';
@@ -132,6 +133,8 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
   const S = useSessionStrings();
   const p = useRef(props); p.current = props;
   const spokenRef = useRef<string[]>([]);
+  // A language lesson taught in another language: the second recogniser, and what it heard of the words in hand.
+  const secondRef = useRef<SecondHearingHandle | null>(null); const heardAlsoRef = useRef<string | null>(null);
   // Task 7h (ECHO_BY_PLAYBACK): what the voice has actually played, and when (v2/echo-window.ts).
   const echoRef = useRef<V2EchoClock>(null as unknown as V2EchoClock);
   if (!echoRef.current) echoRef.current = new V2EchoClock();
@@ -367,6 +370,7 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
     heardSoFar: () => cutHeardRef.current,
     notShown: () => lostIdsRef.current,
     // The student is told of the other voices once: the line rides on each turn until a reply carrying it has been spoken.
+    heardAlso: async () => { const said = heardAlsoRef.current; heardAlsoRef.current = null; return said && secondRef.current ? secondRef.current.takeSoon(said) : null; },
     roomVoices: () => { if (!roomNoticeOwedRef.current) return undefined; roomNoticeSentRef.current = true; return roomHitsRef.current; },
     afterNote: () => { const at = noteClosedAtRef.current; noteClosedAtRef.current = 0; return !!at && Date.now() - at < AFTER_NOTE_MS; },
     onBoardWithdraw: (id) => {
@@ -756,6 +760,8 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
     wordsWatchRef.current.settled();
     const text = transcript.trim();
     if (!text) return;
+    // These words have a second hearing to fetch when they are sent (voice/second-hearing.ts); typed words have none.
+    heardAlsoRef.current = opts?.typed ? null : text;
     // Task 7h: judged against what had been played when these words began; the next words are a new utterance.
     const echo = opts?.typed ? null : v2IsEcho({ text, nowMs: Date.now(), clock: echoRef.current, progress: playProgress(), speechPending: !!realtimeRef.current?.isSpeechPending(), written: spokenRef.current, isOwnVoice });
     echoRef.current.settled(); ownPartialLoggedRef.current = false; partialWordsRef.current = 0;
@@ -966,9 +972,14 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
   });
   // A language lesson taught in another language listens for the language it teaches too (portal-d8faa219).
   const recogniser = useMemo(() => sessionRecogniser(props.tutorLanguages, TUTOR_STT_TAUGHT_LANGUAGE ? lessonTeaches(props.subject, [props.topic, props.lessonPlanId], props.tutorLanguages) : null), [props.tutorLanguages, props.subject, props.topic, props.lessonPlanId]);
+  // The same lesson is heard a second time by a recogniser set for the taught language alone (voice/second-hearing.ts).
+  const taught = useMemo(() => (TUTOR_STT_SECOND_HEARING ? lessonTeaches(props.subject, [props.topic, props.lessonPlanId], props.tutorLanguages)?.base ?? null : null), [props.tutorLanguages, props.subject, props.topic, props.lessonPlanId]);
+  const second = useSecondHearing({ enabled: listening && TUTOR_STT_ENGINE_INK2, language: taught, onDiagnostic: onInkDiagnostic });
+  secondRef.current = taught ? second : null;
+  const onFrameBoth = useCallback((f: Float32Array) => { secondRef.current?.push(f); if (pronunciationOn) onStudentFrame(f); else pushStudentChunkRef.current(f); }, [pronunciationOn, onStudentFrame]);
   const ink = useCartesiaInkWS({
     enabled: listening && TUTOR_STT_ENGINE_INK2,
-    onStudentAudioFrame: pronunciationOn ? onStudentFrame : recorder.pushStudentChunk,
+    onStudentAudioFrame: taught ? onFrameBoth : pronunciationOn ? onStudentFrame : recorder.pushStudentChunk,
     turnEndTimeoutMs: inkTurnEndTimeoutMs(props.tutorLanguages),
     model: recogniser.model, languageHints: recogniser.hints,
     onTranscript, onPartialTranscript: onPartial, onSpeechStart, onSpeechStop, onMicLevel, onTranscriptionFailed: onNoTranscript, onError: onRecogniserError,

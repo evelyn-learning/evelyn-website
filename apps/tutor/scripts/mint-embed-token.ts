@@ -80,6 +80,9 @@ if (mode) payload.input_mode = mode;
 // --name → student_name, so the tutor greets the tester as a partner's portal would have it do.
 const studentName = arg('name');
 if (studentName) payload.student_name = studentName;
+// --languages de (or en,ja) → tutor_languages: the lesson's own language first.
+const languages = arg('languages');
+if (languages) payload.tutor_languages = languages.split(',').map((x) => x.trim()).filter(Boolean);
 const plan = arg('plan');
 if (plan) payload.curriculum_module = plan;
 

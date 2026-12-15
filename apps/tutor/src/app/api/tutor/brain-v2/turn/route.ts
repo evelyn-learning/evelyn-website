@@ -11,6 +11,7 @@
  */
 import { v2SwitchLanguages } from '@/lib/tutor/v2/language-switch';
 import { lessonLanguageOf } from '@/lib/tutor/voice/lesson-language';
+import { readHeardAlso } from '@/lib/tutor/voice/second-hearing';
 import { NextRequest } from 'next/server';
 import { V2_BACKGROUND_LINE_CHARS, V2_BACKGROUND_MAX_LINES } from '@/lib/tutor/v2/background';
 import { denyIfNoDemoAccess } from '@/lib/tutor/demo-gate/enforce';
@@ -45,6 +46,7 @@ interface TurnBody {
   roomVoices?: unknown;
   afterNote?: unknown;
   boardTouch?: unknown;
+  heardAlso?: unknown;
 }
 
 const bad = (message: string) => new Response(JSON.stringify({ error: message }), { status: 400, headers: { 'Content-Type': 'application/json' } });
@@ -121,7 +123,7 @@ export async function POST(req: NextRequest) {
       // A client that has gone (interrupted turn, closed tab) is not an error: stop writing, stop the model.
       const send = (event: Record<string, unknown>) => { if (req.signal.aborted) return; try { controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`)); } catch { /* stream already closed */ } };
       try {
-        const facts = { ...(silenceSeconds ? { silenceSeconds } : {}), ...(body.resumed === true ? { resumed: true } : {}), ...(body.resumed === true && body.reopened === true ? { reopened: true } : {}), ...(body.timeCheck === true ? { timeCheck: true } : {}), ...(typeof body.roomVoices === 'number' && body.roomVoices > 0 ? { roomVoices: Math.min(99, Math.round(body.roomVoices)) } : {}), ...(body.afterNote === true ? { afterNote: true } : {}), ...(readBoardTouch(body.boardTouch) ? { boardTouch: readBoardTouch(body.boardTouch)! } : {}), ...(typeof body.languageChangedFrom === 'string' && lessonLanguageOf(body.languageChangedFrom) ? { languageChangedFrom: lessonLanguageOf(body.languageChangedFrom)!.code } : {}) };
+        const facts = { ...(silenceSeconds ? { silenceSeconds } : {}), ...(body.resumed === true ? { resumed: true } : {}), ...(body.resumed === true && body.reopened === true ? { reopened: true } : {}), ...(body.timeCheck === true ? { timeCheck: true } : {}), ...(typeof body.roomVoices === 'number' && body.roomVoices > 0 ? { roomVoices: Math.min(99, Math.round(body.roomVoices)) } : {}), ...(body.afterNote === true ? { afterNote: true } : {}), ...(readBoardTouch(body.boardTouch) ? { boardTouch: readBoardTouch(body.boardTouch)! } : {}), ...(studentSaid !== null && readHeardAlso(body.heardAlso) ? { heardAlso: readHeardAlso(body.heardAlso)! } : {}), ...(typeof body.languageChangedFrom === 'string' && lessonLanguageOf(body.languageChangedFrom) ? { languageChangedFrom: lessonLanguageOf(body.languageChangedFrom)!.code } : {}) };
         const turnInput = {
           session, state, studentSaid, signal: req.signal,
           ...(Object.keys(facts).length ? { facts } : {}),

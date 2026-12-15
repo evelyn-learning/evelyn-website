@@ -2672,6 +2672,10 @@ export const TUTOR_V2_FORMULA_WRITTEN = process.env.NEXT_PUBLIC_TUTOR_V2_FORMULA
 /** Voice recogniser: a language lesson taught in another language listens for the language it teaches too
  *  (voice/lesson-language.ts lessonTeaches; portal-d8faa219: French said in a German lesson arrived as German and
  *  English sound-alikes). Default ON. */
+/** Voice recogniser: such a lesson is also heard by a second recogniser set for the taught language alone, and the tutor
+ *  is given both hearings of each spoken turn (voice/second-hearing.ts; her recording replayed: "to" was "tu sois").
+ *  Default ON. */
+export const TUTOR_STT_SECOND_HEARING = process.env.NEXT_PUBLIC_TUTOR_STT_SECOND_HEARING !== 'off';
 export const TUTOR_STT_TAUGHT_LANGUAGE = process.env.NEXT_PUBLIC_TUTOR_STT_TAUGHT_LANGUAGE !== 'off';
 /** Tutor v2: a spoken language lesson's facts say how its words are heard (v2/facts.ts v2HeardForeignLine): a word of
  *  the language being learned may arrive as a sound-alike, a right answer heard that way is right, no second "I did

@@ -64,6 +64,8 @@ export interface V2TurnRequest {
   afterNote?: boolean;
   /** What the student has set on a movable graph since the last turn (v2/graph-explore.ts). */
   boardTouch?: V2BoardTouch;
+  /** What a second recogniser, set for the taught language, heard of these words (voice/second-hearing.ts). */
+  heardAlso?: string;
   embedToken?: string;
   signal?: AbortSignal;
   onText?: (delta: string) => void;
@@ -81,7 +83,7 @@ export async function streamV2Turn(req: V2TurnRequest): Promise<V2TurnDone> {
   const res = await doFetch('/api/tutor/brain-v2/turn', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(req.embedToken ? { 'x-embed-token': req.embedToken } : {}) },
-    body: JSON.stringify({ session: req.session, state: req.state, studentSaid: req.studentSaid, ...(req.silenceSeconds ? { silenceSeconds: req.silenceSeconds } : {}), ...(req.resumed ? { resumed: true } : {}), ...(req.reopened ? { reopened: true } : {}), ...(req.timeCheck ? { timeCheck: true } : {}), ...(req.roomVoices ? { roomVoices: req.roomVoices } : {}), ...(req.afterNote ? { afterNote: true } : {}), ...(req.boardTouch ? { boardTouch: req.boardTouch } : {}), ...(req.languageChangedFrom ? { languageChangedFrom: req.languageChangedFrom } : {}) }),
+    body: JSON.stringify({ session: req.session, state: req.state, studentSaid: req.studentSaid, ...(req.heardAlso ? { heardAlso: req.heardAlso } : {}), ...(req.silenceSeconds ? { silenceSeconds: req.silenceSeconds } : {}), ...(req.resumed ? { resumed: true } : {}), ...(req.reopened ? { reopened: true } : {}), ...(req.timeCheck ? { timeCheck: true } : {}), ...(req.roomVoices ? { roomVoices: req.roomVoices } : {}), ...(req.afterNote ? { afterNote: true } : {}), ...(req.boardTouch ? { boardTouch: req.boardTouch } : {}), ...(req.languageChangedFrom ? { languageChangedFrom: req.languageChangedFrom } : {}) }),
     signal: req.signal,
   });
   if (!res.ok || !res.body) {

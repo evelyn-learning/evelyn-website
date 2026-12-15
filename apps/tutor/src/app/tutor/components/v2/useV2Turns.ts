@@ -131,6 +131,8 @@ export interface V2TurnsConfig {
   /** Voice: how many times other voices in the room were left out, while the student is still to be told of it
    *  (room-voices.ts). Asked as each turn is sent. */
   roomVoices?: () => number | undefined;
+  /** A language lesson taught in another language: what the second recogniser heard of the words being sent (voice/second-hearing.ts). */
+  heardAlso?: () => Promise<string | null>;
   /** A reviewer's note was closed just before this turn (asked once per note). */
   afterNote?: () => boolean;
   /** Voice: the tutor is speaking or about to, so a slider the student moved waits for the next turn of its own. */
@@ -400,6 +402,8 @@ export function useV2Turns(config: V2TurnsConfig): V2Turns {
     const afterNote = studentSaid !== null && !!p.current.afterNote?.();
     // What the student set on a movable graph since the last turn goes with this one (graph-explore.ts).
     const boardTouch = takeBoardTouch();
+    const heardAlso = studentSaid !== null && typeof brainSaid === 'string' && p.current.heardAlso ? await p.current.heardAlso().catch(() => null) : null;
+    if (heardAlso) p.current.onDebugEvent?.('v2_second_hearing', `${JSON.stringify((studentSaid ?? '').slice(0, 120))} also heard as ${JSON.stringify(heardAlso.slice(0, 120))}`);
     // The first turn after a change of language (below): sent once, with no words of the student's.
     const languageChangedFrom = studentSaid === null ? changedFromRef.current : null;
     if (languageChangedFrom) changedFromRef.current = null;
@@ -412,6 +416,7 @@ export function useV2Turns(config: V2TurnsConfig): V2Turns {
         ...(roomVoices ? { roomVoices } : {}),
         ...(afterNote ? { afterNote: true } : {}),
         ...(boardTouch ? { boardTouch } : {}),
+        ...(heardAlso ? { heardAlso } : {}),
         ...(resumeTurnRef.current ? { resumed: true } : {}),
         ...(resumeTurnRef.current && reopenedRef.current ? { reopened: true } : {}),
         onText: (delta) => {

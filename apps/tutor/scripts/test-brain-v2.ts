@@ -1419,6 +1419,24 @@ async function main() {
       nh.v2SettleNotHeard(stt, true, false);
       check('not heard: an answer that was judged ends the run', stt.notHeard === undefined && !/so far/.test(renderFacts(sess, stt, {} as never)));
     }
+    {
+      const { SecondHearing, readHeardAlso } = await import('../src/lib/tutor/voice/second-hearing');
+      const { v2HeardAlsoLine } = await import('../src/lib/tutor/v2/facts');
+      const h = new SecondHearing();
+      h.update('t1', 'tu', 1000); h.update('t1', 'tu sois', 1400);
+      check('second hearing: the turn that grew is given for the words delivered', h.take('to', 2000) === 'tu sois' && h.take('to', 2100) === null);
+      h.update('t2', 'Ja', 2900); const open = h.settled(2950); h.update('t2', 'Ja.', 3000, true);
+      check('second hearing: complete once its turn has ended', !open && h.settled(3100));
+      check('second hearing: the same words add nothing', h.take('ja', 3500) === null);
+      h.update('t3', 'vieux bruit', 4000); h.update('t4', 'Sois', 30000); h.update('t5', 'S.', 30500);
+      check('second hearing: old turns are left out, new ones joined in order', h.take('Swamp it.', 31000) === 'Sois S.');
+      h.update('t6', 'la voix du tuteur', 40000); h.drop(40500);
+      check('second hearing: dropped words are forgotten', h.take('x', 41000) === null);
+      check('second hearing: a sent one is read as plain text, capped', readHeardAlso('  tu\n sois ') === 'tu sois' && readHeardAlso(5) === null && readHeardAlso('x'.repeat(900))!.length === 300);
+      const also = v2HeardAlsoLine(sess, 'tu sois');
+      check('second hearing: the tutor is given it as a second hearing of the same words', /set for French alone/.test(also) && /"tu sois"/.test(also) && /two hearings/.test(also));
+      check('second hearing: in the facts of a spoken language lesson only', /second hearing/.test(renderFacts(sess, newV2State(0), { heardAlso: 'tu sois' } as never)) && !/second hearing/.test(renderFacts({ ...(sess as object), subject: 'math' } as never, newV2State(0), { heardAlso: 'tu sois' } as never)));
+    }
     const de = ['de'];
     check('check-in: a German instruction to say it hands over', v2ReplyAsks('Bei être heißt sie **sois**. Sag sie mir jetzt einmal nach: que tu sois.', de) && v2ReplyAsks('Ich bin mir nicht sicher, was du meinst. Sag bitte nur **sois** oder **soit**, dann prüfen wir es.', de));
     check('check-in: "look at the board and tell me the letter" hands over', v2ReplyAsks('Ich habe das leider nicht verstanden. Schau auf die Tafel und sag mir nur den Buchstaben der richtigen Form nach „que tu“.', de));
