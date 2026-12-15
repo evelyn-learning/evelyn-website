@@ -34,7 +34,7 @@ const SSE_HEADERS = { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-
 const MAX_STUDENT_CHARS = 8000;
 
 interface TurnBody {
-  session?: { studentName?: unknown; subject?: unknown; level?: unknown; mode?: unknown; languages?: unknown; switchLanguages?: unknown; voiceGender?: unknown; timeBoxMinutes?: unknown; wrapMinutes?: unknown; stopCeilingMinutes?: unknown; lessonPlanId?: unknown; topic?: unknown; background?: unknown; teacher?: unknown; trial?: unknown; levelCheck?: unknown; pronunciation?: unknown };
+  session?: { studentName?: unknown; subject?: unknown; level?: unknown; mode?: unknown; languages?: unknown; switchLanguages?: unknown; voiceGender?: unknown; timeBoxMinutes?: unknown; wrapMinutes?: unknown; stopCeilingMinutes?: unknown; course?: unknown; lessonPlanId?: unknown; topic?: unknown; background?: unknown; teacher?: unknown; trial?: unknown; levelCheck?: unknown; pronunciation?: unknown };
   state?: unknown;
   studentSaid?: unknown;
   silenceSeconds?: unknown;
@@ -107,6 +107,7 @@ export async function POST(req: NextRequest) {
     ...(cfg.pronunciation === true && TUTOR_PRONUNCIATION_ASSESS ? { pronunciation: true } : {}),
     ...(!plan && typeof cfg.topic === 'string' && cfg.topic.trim() ? { topic: cfg.topic.trim().slice(0, 160) } : {}),
     ...(plan ? { plan, topic: `${(plan as { topic?: string }).topic ?? ''} ${(plan as { title?: string }).title ?? ''}`.trim().slice(0, 160) } : {}),
+    ...(typeof cfg.course === 'string' && cfg.course.trim() ? { course: cfg.course.trim().slice(0, 160) } : {}),
     ...(homework ? { homework: homework.problem } : {}),
     ...(homeworkSheet ? { homeworkSheet: homeworkSheet.sheet } : {}),
   };

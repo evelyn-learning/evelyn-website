@@ -2669,3 +2669,11 @@ export const TUTOR_V2_HEARD_KEY = process.env.NEXT_PUBLIC_TUTOR_V2_HEARD_KEY !==
 /** Tutor v2: a formula in letters said aloud and still not on the board after the board check is written by the
  *  engine (v2/turn.ts). Default ON. */
 export const TUTOR_V2_FORMULA_WRITTEN = process.env.NEXT_PUBLIC_TUTOR_V2_FORMULA_WRITTEN !== 'off';
+/** Voice recogniser: a language lesson taught in another language listens for the language it teaches too
+ *  (voice/lesson-language.ts lessonTeaches; portal-d8faa219: French said in a German lesson arrived as German and
+ *  English sound-alikes). Default ON. */
+export const TUTOR_STT_TAUGHT_LANGUAGE = process.env.NEXT_PUBLIC_TUTOR_STT_TAUGHT_LANGUAGE !== 'off';
+/** Tutor v2: a spoken language lesson's facts say how its words are heard (v2/facts.ts v2HeardForeignLine): a word of
+ *  the language being learned may arrive as a sound-alike, a right answer heard that way is right, no second "I did
+ *  not understand" running, and no choice by voice between forms that sound the same. Default ON. */
+export const TUTOR_V2_HEARD_FOREIGN = process.env.NEXT_PUBLIC_TUTOR_V2_HEARD_FOREIGN !== 'off';

@@ -246,13 +246,44 @@ export function lessonVoiceId(languages: readonly string[] | null | undefined, s
   return lang.voices[own === 'male' ? 'male' : 'female'];
 }
 
+/** Letters as a course id writes them: "Französisch" and "franzoesisch" are one word. */
+const fold = (x: string) => x.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFD').replace(/\p{M}/gu, '');
+const languageName = (of: string, inLanguage: string): string | null => {
+  try { return new Intl.DisplayNames([inLanguage], { type: 'language' }).of(of) ?? null; } catch { return null; }
+};
+
+/**
+ * The language a language lesson TEACHES, when it is another than the one it is taught in: French taught in German.
+ * Read from what the lesson says about itself (its topic, title or course id: "franzoesisch-3-lernjahr", "Spanish 2"),
+ * by the language's name in the lesson's own language, in English and in itself. Only for the subject "languages":
+ * a history lesson on the French Revolution teaches no French.
+ *
+ * Why (portal-d8faa219, 2026-12-14): a French lesson taught in German listened for German and English only. "que tu
+ * sois" arrived as "K2 swa", "to swap" and "Swamp it", and the tutor turned the right answer down five times.
+ */
+export function lessonTeaches(subject: string | null | undefined, about: ReadonlyArray<string | null | undefined>, languages: readonly string[] | null | undefined): LessonLanguage | null {
+  if (!/^(?:world[\s_-]*|foreign[\s_-]*|modern[\s_-]*)?languages?$/i.test((subject ?? '').trim())) return null;
+  const own = lessonLanguageOf(languages?.[0]) ?? BY_CODE.get('en')!;
+  const text = fold(about.filter(Boolean).join(' | '));
+  if (!text.trim()) return null;
+  const seen = new Set<string>([own.base]);
+  for (const row of LESSON_LANGUAGES) {
+    if (seen.has(row.base)) continue;
+    seen.add(row.base);
+    const names = [languageName(row.base, own.code), languageName(row.base, 'en'), languageName(row.base, row.base), row.label].filter((x): x is string => !!x).map(fold);
+    if (names.some((nm) => new RegExp(`(?<![a-z])${nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z])`).test(text))) return row;
+  }
+  return null;
+}
+
 /** The recogniser a session listens with: ink-2 unless one of its languages needs ink-preview, with the hints
  *  ink-preview is given (the session's base codes; English always among them, since learners say letters,
- *  numbers and names in it). */
-export function sessionRecogniser(languages: readonly string[] | null | undefined): { model: 'ink-2' | 'ink-preview'; hints: string[] } {
+ *  numbers and names in it). `teaches` (lessonTeaches): the language the lesson teaches is expected too, when
+ *  the recogniser takes hints; an ink-2 session is left as it was. */
+export function sessionRecogniser(languages: readonly string[] | null | undefined, teaches?: LessonLanguage | null): { model: 'ink-2' | 'ink-preview'; hints: string[] } {
   const rows = sessionLanguageRows(languages);
   if (!rows.some((r) => r.sttModel === 'ink-preview')) return { model: 'ink-2', hints: [] };
-  return { model: 'ink-preview', hints: [...new Set([...rows.flatMap((r) => r.sttHints ?? [r.base]), 'en'])].slice(0, 6) };
+  return { model: 'ink-preview', hints: [...new Set([...rows.flatMap((r) => r.sttHints ?? [r.base]), ...(teaches ? [teaches.base] : []), 'en'])].slice(0, 6) };
 }
 
 /** The language the board and the screen's labels are in for a lesson taught in `lang`: its own, or English for

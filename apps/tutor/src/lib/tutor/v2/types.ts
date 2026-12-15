@@ -21,6 +21,9 @@ export interface V2Session {
   subject: string;
   /** What the lesson is about, in a few words (the plan's topic and title). Chooses the figure tools (tools.ts). */
   topic?: string;
+  /** What the host calls the lesson (its course or topic id: "franzoesisch-3-lernjahr"), sent with or without a plan.
+   *  A language course names the language it teaches (voice/lesson-language.ts lessonTeaches). */
+  course?: string;
   level: string;
   mode: 'text' | 'voice';
   /** The session's teaching languages, the lesson's own first (`['en', 'ja']`). A second one brings in the

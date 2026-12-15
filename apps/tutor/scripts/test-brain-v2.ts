@@ -1388,6 +1388,25 @@ async function main() {
     check('sliders: the next turn still has the values, and no move', t2?.values.k === -1.8 && t2?.moved.length === 0 && !store.hasBoardTouch());
     check('sliders: the fact gives the standing values', /stands at a = −0.5, h = 0.9, k = −1.8/.test(boardTouchFact(t2!)) && !/moved/.test(boardTouchFact(t2!).split('.')[0]));
   }
+  {
+    // Session portal-d8faa219 (French taught in German): French answers arrived as German and English sound-alikes.
+    const { lessonTeaches, sessionRecogniser } = await import('../src/lib/tutor/voice/lesson-language');
+    const { v2ReplyAsks } = await import('../src/lib/tutor/v2/one-question');
+    const { v2HeardForeignLine } = await import('../src/lib/tutor/v2/facts');
+    const fr = lessonTeaches('languages', ['franzoesisch-3-lernjahr'], ['de']);
+    check('taught language: a course id names it in the lesson\'s language', fr?.base === 'fr' && lessonTeaches('languages', ['Französisch, 3. Lernjahr'], ['de'])?.base === 'fr' && lessonTeaches('languages', ['Spanish 2'], undefined)?.base === 'es');
+    check('taught language: not the lesson\'s own, not another subject', lessonTeaches('languages', ['Deutsch Grammatik'], ['de']) === null && lessonTeaches('history', ['Französisch'], ['de']) === null && lessonTeaches('languages', ['Der Subjonctif'], ['de']) === null);
+    check('recogniser: it listens for the taught language too', sessionRecogniser(['de'], fr).hints.join(',') === 'de,en,fr' && sessionRecogniser(['de'], null).hints.join(',') === 'de,en' && sessionRecogniser(['en'], fr).model === 'ink-2');
+    const sess = { studentName: 'R', subject: 'languages', topic: 'franzoesisch-3-lernjahr', level: '9-10', mode: 'voice', languages: ['de'] } as never;
+    const line = v2HeardForeignLine(sess, newV2State(0)) ?? '';
+    check('heard: a spoken language lesson is told how its words arrive', /recogniser set for German/.test(line) && /in French/.test(line) && /never a second time running/.test(line) && /said the same way/.test(line));
+    check('heard: a typed lesson and a maths lesson are told nothing', v2HeardForeignLine({ ...(sess as object), mode: 'text' } as never, newV2State(0)) === null && v2HeardForeignLine({ ...(sess as object), subject: 'math' } as never, newV2State(0)) === null);
+    check('heard: the line is in the turn\'s facts', /how you hear them/.test(renderFacts(sess, newV2State(0), {} as never)));
+    const de = ['de'];
+    check('check-in: a German instruction to say it hands over', v2ReplyAsks('Bei être heißt sie **sois**. Sag sie mir jetzt einmal nach: que tu sois.', de) && v2ReplyAsks('Ich bin mir nicht sicher, was du meinst. Sag bitte nur **sois** oder **soit**, dann prüfen wir es.', de));
+    check('check-in: waiting for them hands over', v2ReplyAsks('Kein Problem, nimm dir die Zeit. Sag einfach Bescheid, wenn du weitermachst.', de));
+    check('check-in: an explanation and advice for later still get one', !v2ReplyAsks('Die Formen von être klingen ganz anders. Du musst sie einfach im Kopf behalten.', de) && !v2ReplyAsks('Das war gut. Sag mir die Formen später noch einmal, wenn du sie gelernt hast.', de));
+  }
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed) process.exit(1);
 }

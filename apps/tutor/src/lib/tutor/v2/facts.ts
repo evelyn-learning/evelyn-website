@@ -17,6 +17,8 @@ import { roomVoicesFact } from './room-voices';
 import { boardTouchFact, GRAPH_ON_PAGE_FACT, GRAPH_SLIDERS_FACT, type V2BoardTouch } from './graph-explore';
 import { TUTOR_V2_ANSWER_ON_PAGE, TUTOR_V2_GRAPH_SLIDERS, TUTOR_V2_HEARD_KEY } from '../orchestrator/flags';
 import { goalForProblem } from './progress';
+import { lessonLanguageOf, lessonTeaches } from '../voice/lesson-language';
+import { TUTOR_V2_HEARD_FOREIGN } from '../orchestrator/flags';
 import { leftOpen } from './part-close';
 import { addressFact, discussionOf, effectiveMinutes, lastReplyNotes, offSubject, reflectAsked, reflectAtMinutes, renderThinking, stagePace, untoldCases } from './discussion';
 import { v2NoteTargetsOn } from './note-targets';
@@ -465,6 +467,8 @@ export function renderFacts(session: V2Session, state: V2State, f: V2TurnFacts):
   const keyHeard = v2HeardKeyLine(session, state, f.heard ?? null);
   if (keyHeard) lines.push(keyHeard);
   if (bare) lines.push(bare);
+  const heardForeign = v2HeardForeignLine(session, state);
+  if (heardForeign) lines.push(heardForeign);
   // A lesson that opens on a cover with a figure goes on as it began: the first board was a note listing the lesson's
   // points and formulas, where the run before had opened on a graph (Praveen, portal-5dbd3034).
   if (!state.closed && state.board.pages.every((pg) => pg.items.length === 0) && (session.plan as { metadata?: { cover?: { figure?: unknown } } } | undefined)?.metadata?.cover?.figure) lines.push('the student has opened this lesson on a cover that shows a figure of its subject. The first thing on the board is a picture too (a graph or a diagram of what the lesson is about, drawn with the words that speak of it), not a note listing what the lesson will cover: its points and formulas go up later, each when it is taught');
@@ -553,4 +557,19 @@ export function v2HeardKeyLine(session: V2Session, state: V2State, heard: string
   const want = v2SpokenNumbers(key); const got = v2SpokenNumbers(heard);
   if (!want.length || want.length > 6 || want.join(' ') !== got.join(' ')) return null;
   return `the numbers the student has just said (${got.join(', ').replace(/-/g, '−')}) are the numbers of the answer you hold for the problem on the page, in the same order. A spoken answer comes without brackets, commas or labels: unless their words attach these numbers to the wrong things, it is right, and turning it down would be your mistake`;
+}
+
+/**
+ * A spoken language lesson taught in another language: how the student's words are heard. The recogniser is set for
+ * the lesson's own language, so a word of the language being learned can arrive as a sound-alike in the wrong one.
+ * A French lesson in German got "K2 swa", "to swap" and "Swamp it" for a right answer, was told "I did not understand"
+ * five times running, and was then asked to choose aloud between two forms that sound the same (portal-d8faa219).
+ * Every turn of such a lesson while it is open; null for any other.
+ */
+export function v2HeardForeignLine(session: V2Session, state: V2State, enabled: boolean = TUTOR_V2_HEARD_FOREIGN): string | null {
+  if (!enabled || session.mode !== 'voice' || state.closed) return null;
+  const teaches = lessonTeaches(session.subject, [session.course, session.topic, session.plan?.title, session.plan?.id], session.languages);
+  if (!teaches) return null;
+  const own = (lessonLanguageOf(session.languages?.[0]) ?? lessonLanguageOf('en'))!.label;
+  return `how you hear them: the student's spoken words reach you as text from a recogniser set for ${own}. A word they say in ${teaches.label} can arrive spelled as the nearest ${own} or English sounds: another word altogether, or letters and digits. Before you judge a spoken answer, sound out what arrived: when it sounds like the answer you were waiting for, or close to it, it is that answer, so take it as right and go on (say the form yourself once as you do). When it sounds like nothing you expected, you may say once that it did not come through; never a second time running. After one miss, change what you ask for so that the answer cannot be misheard: put the choices on the board with a letter or a number each and ask for the letter, or ask them to spell it or to type it. Never ask them to choose aloud between forms that are said the same way, or to tell such forms apart by ear: ask for the spelling or the letter of the choice. A wrong spelling in what arrived is the recogniser's, never theirs`;
 }

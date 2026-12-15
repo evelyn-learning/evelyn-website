@@ -366,6 +366,8 @@ export function useV2Turns(config: V2TurnsConfig): V2Turns {
       ...(p.current.sessionMaxMinutes && p.current.sessionStopCeilingMinutes ? { stopCeilingMinutes: p.current.sessionStopCeilingMinutes } : {}),
       ...(p.current.lessonPlanId ? { lessonPlanId: p.current.lessonPlanId } : {}),
       ...(p.current.topic && !p.current.lessonPlanId ? { topic: p.current.topic } : {}),
+      // What the host calls the lesson, plan or not: a language course names the language it teaches (facts.ts v2HeardForeignLine).
+      ...(p.current.topic ? { course: p.current.topic } : {}),
       ...(p.current.background?.length || memoryRef.current.length ? { background: [...(p.current.background ?? []), ...memoryRef.current].slice(0, V2_BACKGROUND_MAX_LINES) } : {}),
       ...(p.current.teacher ? { teacher: p.current.teacher } : {}),
       ...(p.current.trial ? { trial: true } : {}),
