@@ -1404,6 +1404,7 @@ async function main() {
     check('heard: the line is in the turn\'s facts', /how you hear them/.test(renderFacts(sess, newV2State(0), {} as never)));
     const de = ['de'];
     check('check-in: a German instruction to say it hands over', v2ReplyAsks('Bei être heißt sie **sois**. Sag sie mir jetzt einmal nach: que tu sois.', de) && v2ReplyAsks('Ich bin mir nicht sicher, was du meinst. Sag bitte nur **sois** oder **soit**, dann prüfen wir es.', de));
+    check('check-in: "look at the board and tell me the letter" hands over', v2ReplyAsks('Ich habe das leider nicht verstanden. Schau auf die Tafel und sag mir nur den Buchstaben der richtigen Form nach „que tu“.', de));
     check('check-in: waiting for them hands over', v2ReplyAsks('Kein Problem, nimm dir die Zeit. Sag einfach Bescheid, wenn du weitermachst.', de));
     check('check-in: an explanation and advice for later still get one', !v2ReplyAsks('Die Formen von être klingen ganz anders. Du musst sie einfach im Kopf behalten.', de) && !v2ReplyAsks('Das war gut. Sag mir die Formen später noch einmal, wenn du sie gelernt hast.', de));
   }
