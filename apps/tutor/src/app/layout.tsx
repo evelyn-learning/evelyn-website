@@ -6,6 +6,7 @@ import {
   GoogleTagManagerNoscript,
 } from "@core/components/analytics/GoogleTagManager";
 import { SiteJsonLd } from "./components/SiteJsonLd";
+import TranslationGuard from './TranslationGuard';
 
 const inter = Inter({
   subsets: ["latin"],
@@ -122,6 +123,7 @@ export default function RootLayout({
       <GoogleTagManager />
       <body className="flex min-h-screen flex-col font-sans">
         <GoogleTagManagerNoscript />
+        <TranslationGuard />
         {children}
       </body>
     </html>
