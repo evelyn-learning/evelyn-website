@@ -32,7 +32,7 @@ export function stripToolTalk(text: string): string {
 }
 
 /** The tools that never draw: a reply that writes one of them as markup has slipped. */
-const CONTROL_NAMES = ['record_thinking', 'set_goal_status', 'update_session_note', 'end_lesson', 'keep_listening', 'track_gap', 'switch_language'];
+const CONTROL_NAMES = ['record_thinking', 'set_goal_status', 'update_session_note', 'end_lesson', 'keep_listening', 'track_gap', 'switch_language', 'answer_not_heard'];
 
 /**
  * Takes control tools written as markup out of a reply as it streams. Board blocks are written inline, and now

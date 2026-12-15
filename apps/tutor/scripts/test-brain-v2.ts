@@ -1399,9 +1399,26 @@ async function main() {
     check('recogniser: it listens for the taught language too', sessionRecogniser(['de'], fr).hints.join(',') === 'de,en,fr' && sessionRecogniser(['de'], null).hints.join(',') === 'de,en' && sessionRecogniser(['en'], fr).model === 'ink-2');
     const sess = { studentName: 'R', subject: 'languages', topic: 'franzoesisch-3-lernjahr', level: '9-10', mode: 'voice', languages: ['de'] } as never;
     const line = v2HeardForeignLine(sess, newV2State(0)) ?? '';
-    check('heard: a spoken language lesson is told how its words arrive', /recogniser set for German/.test(line) && /in French/.test(line) && /never a second time running/.test(line) && /said the same way/.test(line));
+    check('heard: a spoken language lesson is told how its words arrive', /recogniser set for German/.test(line) && /in French/.test(line) && /do not ask for the same words again/.test(line) && /said the same way/.test(line) && /never ask for it aloud/.test(line));
     check('heard: a typed lesson and a maths lesson are told nothing', v2HeardForeignLine({ ...(sess as object), mode: 'text' } as never, newV2State(0)) === null && v2HeardForeignLine({ ...(sess as object), subject: 'math' } as never, newV2State(0)) === null);
     check('heard: the line is in the turn\'s facts', /how you hear them/.test(renderFacts(sess, newV2State(0), {} as never)));
+    {
+      const nh = await import('../src/lib/tutor/v2/answer-not-heard');
+      const { v2ReadCarried } = await import('../src/lib/tutor/v2/state-carry');
+      const stt = newV2State(0);
+      check('not heard: the ladder runs in a spoken language lesson taught in another language only', nh.v2NotHeardOn(sess, stt) && !nh.v2NotHeardOn({ ...(sess as object), mode: 'text' } as never, stt) && !nh.v2NotHeardOn({ ...(sess as object), subject: 'math' } as never, stt) && !nh.v2NotHeardOn(sess, { closed: true } as never));
+      const a1 = nh.v2ApplyNotHeard(stt, 100); const a1b = nh.v2ApplyNotHeard(stt, 100);
+      check('not heard: the first miss asks another way, and a second call in the turn does not count twice', /first time/.test(a1) && /yes or no/.test(a1) && /number/.test(a1) && a1 === a1b && stt.notHeard?.n === 1);
+      nh.v2SettleNotHeard(stt, true, true); nh.v2SettleNotHeard(stt, false, false);
+      const a2 = nh.v2ApplyNotHeard(stt, 200);
+      check('not heard: the second miss asks for typing', /second time/.test(a2) && /type/.test(a2) && stt.notHeard?.n === 2);
+      const a3 = nh.v2ApplyNotHeard(stt, 300);
+      check('not heard: the third gives the answer and goes on', /third time/.test(a3) && /go straight on/.test(a3) && a1 !== a2 && a2 !== a3);
+      check('not heard: the count is in the facts and comes back with the state', /so far: 3/.test(renderFacts(sess, stt, {} as never)) && v2ReadCarried({ notHeard: { n: 3, at: 300 } }).notHeard?.n === 3 && v2ReadCarried({ notHeard: { n: 'x' } }).notHeard === undefined);
+      { const c = { ...newV2State(0), notHeard: { n: 3, at: 1 } }; nh.v2SettleNotHeard(c, true, true); const d = { ...newV2State(0), notHeard: { n: 2, at: 1 } }; nh.v2SettleNotHeard(d, true, true); check('not heard: the third step closes the question, the second does not', c.notHeard === undefined && d.notHeard?.n === 2); }
+      nh.v2SettleNotHeard(stt, true, false);
+      check('not heard: an answer that was judged ends the run', stt.notHeard === undefined && !/so far/.test(renderFacts(sess, stt, {} as never)));
+    }
     const de = ['de'];
     check('check-in: a German instruction to say it hands over', v2ReplyAsks('Bei être heißt sie **sois**. Sag sie mir jetzt einmal nach: que tu sois.', de) && v2ReplyAsks('Ich bin mir nicht sicher, was du meinst. Sag bitte nur **sois** oder **soit**, dann prüfen wir es.', de));
     check('check-in: "look at the board and tell me the letter" hands over', v2ReplyAsks('Ich habe das leider nicht verstanden. Schau auf die Tafel und sag mir nur den Buchstaben der richtigen Form nach „que tu“.', de));

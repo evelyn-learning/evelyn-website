@@ -24,7 +24,8 @@ export const V2_MAX_UNHEARD = 4;
  *  the close; final review I6: read whatever STATE_CARRY says, as the held page is (its own switch, CLOSE_INVITES_QUESTIONS,
  *  and its scope are applied in v2ScopeCarried): with STATE_CARRY off it was dropped every turn, and every close after the
  *  invitation was refused and the invitation asked again. */
-type Carried = Pick<V2State, 'heldPage' | 'summaryBegunAt' | 'repliesSinceBoard' | 'boardProblems' | 'closeInvitedAt' | 'closeReopened' | 'closeAsk' | 'closeCheck' | 'closeCheckLate' | 'closeCheckDeferredAt' | 'closeAskLast' | 'closeReowed' | 'visitPages' | 'clockPausedMs' | 'timeFit' | 'practiceSaid' | 'moveOnAsked' | 'optionalLeft' | 'summaryHandOver' | 'cardsOwed' | 'unheard' | 'partStart'>;
+type Carried = Pick<V2State, 'notHeard' | 'heldPage' | 'summaryBegunAt' | 'repliesSinceBoard' | 'boardProblems' | 'closeInvitedAt' | 'closeReopened' | 'closeAsk' | 'closeCheck' | 'closeCheckLate' | 'closeCheckDeferredAt' | 'closeAskLast' | 'closeReowed' | 'visitPages' | 'clockPausedMs' | 'timeFit' | 'practiceSaid' | 'moveOnAsked' | 'optionalLeft' | 'summaryHandOver' | 'cardsOwed' | 'unheard' | 'partStart'>;
+import { v2ReadNotHeard } from './answer-not-heard';
 const ID = /^[\w.:-]{1,80}$/;
 export function v2ReadCarried(raw: unknown, enabled: boolean = TUTOR_V2_STATE_CARRY): Carried {
   const s = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof V2State, unknown>>;
@@ -45,6 +46,8 @@ export function v2ReadCarried(raw: unknown, enabled: boolean = TUTOR_V2_STATE_CA
   if (typeof s.summaryHandOver === 'number' && Number.isInteger(s.summaryHandOver) && s.summaryHandOver > 0 && s.summaryHandOver < 10000) out.summaryHandOver = s.summaryHandOver;
   // Task 7g (CARD_EVERY_SENTENCE): the sentences owed a card, whatever STATE_CARRY says (its own switch; scope in v2ScopeCarried).
   if (Array.isArray(s.cardsOwed)) { const list = s.cardsOwed.filter((x): x is string => typeof x === 'string' && !!x.trim()).slice(0, V2_MAX_CARDS_OWED).map((x) => x.slice(0, PROBLEM_CHARS)); if (list.length) out.cardsOwed = list; }
+  // The run of spoken answers not made out (answer-not-heard.ts): its own switch; a lesson it does not run in never counts.
+  { const nh = v2ReadNotHeard(s.notHeard); if (nh) out.notHeard = nh; }
   // Task 7i (STAY_IN_PART): the sentences of the last reply not heard (its own switch; scope in v2ScopeCarried).
   if (Array.isArray(s.unheard)) { const list = s.unheard.filter((x): x is string => typeof x === 'string' && !!x.trim()).slice(0, V2_MAX_UNHEARD).map((x) => x.slice(0, PROBLEM_CHARS)); if (list.length) out.unheard = list; }
   const h = s.heldPage as Partial<NonNullable<V2State['heldPage']>> | undefined;

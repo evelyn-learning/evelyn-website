@@ -42,6 +42,7 @@ import { V2_JA_SCRIPT, v2AnswerAsksOrDeclines, v2GoForPart, v2AskedParts, v2Opti
 import { heardAsWords } from './heard';
 import { v2IsPracticeAsk, v2LanguagesSection } from './languages';
 import { v2LessonLanguageSection } from './lesson-language-section';
+import { V2_NOT_HEARD_TOOL, V2_NOT_HEARD_TOOL_NAME, v2ApplyNotHeard, v2NotHeardOn, v2SettleNotHeard } from './answer-not-heard';
 import { V2_SWITCH_LANGUAGE_TOOL_NAME, v2ApplySwitchLanguage, v2CurrentLanguage, v2LanguageChangedNote, v2LanguageSwitchSection, v2SwitchLanguageTool } from './language-switch';
 import { boardTaughtIn, lessonLanguageOf, taughtIn } from '../voice/lesson-language';
 import { v2ReadsByClauses } from './language-pack';
@@ -353,6 +354,7 @@ export const V2_MAX_OWN_ANSWERS = 5;
 
 function applyControlTool(state: V2State, session: V2Session, name: string, args: Record<string, unknown>, nowMs: number, studentSaid: string | null = null, ctx: V2ControlCtx = { tf: v2TimeFlags() }): string {
   if (name === 'keep_listening') return 'listening';
+  if (name === V2_NOT_HEARD_TOOL_NAME) return v2ApplyNotHeard(state, nowMs);
   if (name === V2_SWITCH_LANGUAGE_TOOL_NAME) return v2ApplySwitchLanguage(state, session, args, nowMs);
   // The student's own stop counts as their request whatever reason the close gives: a refused close tells the tutor
   // to ask what they would like next, a new question to a student who is leaving (stop-signal.ts).
@@ -770,7 +772,10 @@ export async function runV2Turn(given: V2TurnInput): Promise<V2TurnResult> {
   // A session that may change language has the tool for it (language-switch.ts); one that may not has no such tool.
   const switchTool = session.switchLanguages?.length ? [v2SwitchLanguageTool(session.switchLanguages)] : [];
   const toolsBefore = discussion ? base : session.homeworkSheet ? [...base, V2_SET_CURRENT_PROBLEM_TOOL, V2_NOTE_OWN_ANSWER_TOOL] : session.homework ? [...base, V2_NOTE_OWN_ANSWER_TOOL] : partnerTools.length ? [...base, ...partnerTools] : base;
-  const tools = switchTool.length ? [...toolsBefore, ...switchTool] : toolsBefore;
+  // A spoken language lesson taught in another language: the tool that counts an answer not made out (answer-not-heard.ts).
+  const notHeardOn = !discussion && v2NotHeardOn(session, state);
+  const toolsHeard = notHeardOn ? [...toolsBefore, V2_NOT_HEARD_TOOL] : toolsBefore;
+  const tools = switchTool.length ? [...toolsHeard, ...switchTool] : toolsHeard;
   let messages: Anthropic.MessageParam[] = [...withCacheMark(state.history), userNow];
 
   const stored: Anthropic.MessageParam[] = [{ role: 'user', content: [{ type: 'text', text: studentText }] }];
@@ -2389,6 +2394,8 @@ export async function runV2Turn(given: V2TurnInput): Promise<V2TurnResult> {
   const replyQuestions = spoken.length > 0 ? v2ReplyQuestions(spoken.join(' ')) : [];
   const pronAsks = TUTOR_V2_PRONUNCIATION_PAGE && noteTargets && spoken.length > 0 && (toolCalls.some((c) => c.name === 'practise_pronunciation' && /^armed/.test(c.outcome)) || (TUTOR_V2_ASK_NO_CHECKIN && (session.languages?.length ?? 0) >= 2 && v2AsksTheLearner(stripBoardBlocks(spoken.join(' ')))));
   if (session.mode === 'voice' && !state.closed && !input.signal?.aborted && spoken.length && !framesDropped && !toolCalls.some((c) => c.name === 'keep_listening' || c.name === 'end_lesson' || c.name === V2_SWITCH_LANGUAGE_TOOL_NAME) && !replyAsks && !pronAsks && !saysGoodbye && !endsOnRepeat(spoken.join(' '))
+    // A reply that asked for the answer another way (answer-not-heard.ts: a number, typing) has handed over in any language.
+    && !(toolCalls.some((c) => c.name === V2_NOT_HEARD_TOOL_NAME) && (state.notHeard?.n ?? 3) < 3)
     // A reply that put up a problem has asked: the card is the ask ("Now a word problem…" got "Is that clear, or shall I go over it again?", portal-b854b3d7).
     && !(TUTOR_V2_NO_CHECKIN_AFTER_PROBLEM && toolCalls.some((c) => c.name === 'show_problem' && !/^not /.test(c.outcome)))
     // With the close due the tutor is saying goodbye: "Good work today." was followed by "Are you with me so far?" (portal-84f8660d).
@@ -2582,6 +2589,7 @@ export async function runV2Turn(given: V2TurnInput): Promise<V2TurnResult> {
   // Fed back as a fact next turn: how long the tutor has been talking without writing.
   const painted = toolCalls.some((c) => !V2_CONTROL_TOOL_NAMES.has(c.name) && !/^not /.test(c.outcome));
   state.repliesSinceBoard = painted ? 0 : (state.repliesSinceBoard ?? 0) + 1;
+  if (notHeardOn && !input.signal?.aborted) v2SettleNotHeard(state, input.studentSaid !== null, toolCalls.some((c) => c.name === V2_NOT_HEARD_TOOL_NAME));
   if (boardProblems.length) state.boardProblems = boardProblems; else delete state.boardProblems;
   // Task 7g (CARD_EVERY_SENTENCE): the sentences of their answer this reply put on no card are owed in the next facts, once. Not
   // when the reply says it did not catch them (replay v2audio-7: a card after "I didn't catch that"), was cut, or closed.

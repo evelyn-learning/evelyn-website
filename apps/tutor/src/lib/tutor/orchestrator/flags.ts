@@ -2676,4 +2676,7 @@ export const TUTOR_STT_TAUGHT_LANGUAGE = process.env.NEXT_PUBLIC_TUTOR_STT_TAUGH
 /** Tutor v2: a spoken language lesson's facts say how its words are heard (v2/facts.ts v2HeardForeignLine): a word of
  *  the language being learned may arrive as a sound-alike, a right answer heard that way is right, no second "I did
  *  not understand" running, and no choice by voice between forms that sound the same. Default ON. */
+/** Tutor v2: in such a lesson the engine counts the answers that could not be made out and gives the tutor a different
+ *  way to ask each time (v2/answer-not-heard.ts: a guess or numbered choices, typing, then the answer given). Default ON. */
+export const TUTOR_V2_NOT_HEARD_LADDER = process.env.NEXT_PUBLIC_TUTOR_V2_NOT_HEARD_LADDER !== 'off';
 export const TUTOR_V2_HEARD_FOREIGN = process.env.NEXT_PUBLIC_TUTOR_V2_HEARD_FOREIGN !== 'off';

@@ -227,6 +227,9 @@ export interface V2State {
   /** Task 7i (STAY_IN_PART): the sentences of the last reply the learner did not hear (a barge-in cut them: interrupted.ts
    *  trimToSpoken), named in the next turn's facts once, then cleared. */
   unheard?: string[];
+  /** Spoken answers running that could not be made out, on the question in hand (answer-not-heard.ts): how many, and
+   *  the turn (its clock) that counted the last. */
+  notHeard?: { n: number; at: number };
   /** Task 7f C (PART_MIN_PRACTICE), spoken labelled-plan lessons: practice sentences of their own the learner has said, per
    *  plan part id. */
   practiceSaid?: Record<string, number>;
