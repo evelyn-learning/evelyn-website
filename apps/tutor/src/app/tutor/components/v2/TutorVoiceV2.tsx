@@ -130,6 +130,9 @@ const BOARD_HOLD_MAX_MS = 45000;
 /** How long after a note closes the next words are told to the tutor as coming after a pause. */
 const AFTER_NOTE_MS = 45_000;
 
+/** Switched off by hand, the recogniser still gets this much silence, so words said just before the switch end as a turn (useCartesiaInkWS setMuted). */
+const MUTE_TAIL_MS = 1500;
+
 export default function TutorVoiceV2(props: TutorVoiceV2Props) {
   const S = useSessionStrings();
   const p = useRef(props); p.current = props;
@@ -1021,11 +1024,11 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
 
   // The student's switch for their microphone. Off, nothing in the room reaches the tutor; a student in a noisy
   // room keeps it off while they listen and turns it on to speak (v1 had the button; v2 had lost it).
-  const recogniserRef = useRef<{ setMuted: (muted: boolean) => void } | null>(null); recogniserRef.current = TUTOR_STT_ENGINE_INK2 ? ink : perception;
+  const recogniserRef = useRef<{ setMuted: (muted: boolean, tailMs?: number) => void } | null>(null); recogniserRef.current = TUTOR_STT_ENGINE_INK2 ? ink : perception;
   const toggleMic = useCallback(() => {
     const muted = !micMutedRef.current;
     micMutedRef.current = muted;
-    recogniserRef.current?.setMuted(muted);
+    recogniserRef.current?.setMuted(muted, MUTE_TAIL_MS);
     p.current.onDebugEvent?.('v2_mic', muted ? 'switched off by the student' : 'switched on by the student');
     if (!muted) handUnmuteAtRef.current = Date.now();
     else {

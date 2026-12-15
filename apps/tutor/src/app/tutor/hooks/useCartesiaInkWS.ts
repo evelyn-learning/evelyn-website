@@ -172,7 +172,7 @@ export interface UseCartesiaInkWSResult {
   state: PerceptionState;
   connect: () => Promise<void>;
   disconnect: () => void;
-  setMuted: (muted: boolean) => void;
+  setMuted: (muted: boolean, tailMs?: number) => void;
   /** Snapshot of recent mic-energy frames for the sustained-energy barge-in
    *  gate. Shape-identical to usePerceptionWS.getEnergyWindow so the wiring
    *  in VoiceTutorRealtime can read either hook through one ref. */
@@ -280,6 +280,7 @@ export function useCartesiaInkWS(options: UseCartesiaInkWSOptions): UseCartesiaI
   // Task 27 §G: the swap subscription of the live capture graph.
   const micSwapUnsubRef = useRef<(() => void) | null>(null);
   const mutedRef = useRef<boolean>(false);
+  const muteTailUntilRef = useRef<number>(0);
   // Rolling mic-energy window (round-5 echo fix, 2026-07-27). Until now this
   // hook exposed NO energy signal, so VoiceTutorRealtime hard-nulled the
   // barge-in energy gate on the Ink2 path (`getPerceptionEnergyWindowRef =
@@ -402,6 +403,10 @@ export function useCartesiaInkWS(options: UseCartesiaInkWSOptions): UseCartesiaI
 
       processor.onaudioprocess = (e) => {
         if (mutedRef.current) {
+          // The student's own switch (setMuted with a tail): a short run of silence still goes to the recogniser, so words said just
+          // before the switch end as a turn of their own. Sent nothing, that turn never ended and the words were lost (local
+          // test embed-1797344948100: an answer said and the microphone switched off at once, twice).
+          if (Date.now() < muteTailUntilRef.current) { const ws = wsRef.current; if (ws && ws.readyState === WebSocket.OPEN) { try { ws.send(new Float32Array(e.inputBuffer.length).buffer); } catch {} } }
           // Push a zero frame too: a muted mic carries no energy, and leaving
           // the window frozen would let the gate read pre-mute frames as a
           // still-live run.
@@ -831,7 +836,8 @@ export function useCartesiaInkWS(options: UseCartesiaInkWSOptions): UseCartesiaI
     };
   }, [logPrefix, state]);
 
-  const setMuted = useCallback((muted: boolean) => {
+  const setMuted = useCallback((muted: boolean, tailMs?: number) => {
+    muteTailUntilRef.current = muted && tailMs ? Date.now() + tailMs : 0;
     // Local mute — Cartesia's Ink 2 API has no documented equivalent
     // of OpenAI Realtime's `input_audio_buffer.clear` server-side command,
     // so there's nothing to send over the WS here; muting stops the
