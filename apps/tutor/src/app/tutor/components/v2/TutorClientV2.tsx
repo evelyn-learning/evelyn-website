@@ -127,7 +127,8 @@ export function V2Composer({ composerSlot, closed, busy, onSend, placeholder, au
           ) : (
             <span className={`h-2 w-2 rounded-full ${look.dot} ${status?.state === 'thinking' || status?.state === 'processing' || status?.state === 'speaking' ? 'animate-pulse' : ''}`} aria-hidden />
           )}
-          {look.label}
+          {/* Keyed: a browser's page translation replaces this text with its own element, and a changed label then never showed ("I'm thinking" stayed up over a switched-off microphone, local test 2026-12-15). A new element per label is drawn afresh. */}
+          <span key={look.label}>{look.label}</span>
         </span>
       )}
       <input

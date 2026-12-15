@@ -985,7 +985,7 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
   // A tap on a numbered choice on the board is the student's answer, as if typed (v2/board-choices.ts).
   const heardFnRef = useRef(heard); heardFnRef.current = heard;
   const takesTaps = teachesRef.current && listening;
-  useEffect(() => (takesTaps ? onBoardChoice((c) => heardFnRef.current(boardChoiceSaid(c), { typed: true })) : undefined), [takesTaps]);
+  useEffect(() => (takesTaps ? onBoardChoice((c) => { p.current.onDebugEvent?.('v2_board_choice', `tapped ${boardChoiceSaid(c).slice(0, 120)}`); heardFnRef.current(boardChoiceSaid(c), { typed: true }); }) : undefined), [takesTaps]);
   const onFrameBoth = useCallback((f: Float32Array) => { secondRef.current?.push(f); if (pronunciationOn) onStudentFrame(f); else pushStudentChunkRef.current(f); }, [pronunciationOn, onStudentFrame]);
   const ink = useCartesiaInkWS({
     enabled: listening && TUTOR_STT_ENGINE_INK2,
