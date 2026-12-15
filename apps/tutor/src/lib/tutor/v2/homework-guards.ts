@@ -19,7 +19,7 @@ import { taughtIn } from '../voice/lesson-language';
  * 2026-11-24: the wording these checks read, for a lesson taught in another language (voice/lesson-language.ts).
  * One row per language, each the counterpart of an English pattern below. A text is read against every row of a
  * language with a script of its own (Chinese, Japanese, Hindi), since a short Japanese sentence may hold no kana;
- * the French and Spanish rows only in a lesson taught in them (guardRows). Without them the checks either never fired in such a lesson (a
+ * the French, Spanish and German rows only in a lesson taught in them (guardRows). Without them the checks either never fired in such a lesson (a
  * question ending in ？ was not a question, 可能是 11？ not a guess) or misread it (你是不是… as a denial, the 對 of
  * 對邊 as credit). The wording is general: nothing here names a subject or a topic.
  */
@@ -40,7 +40,11 @@ interface GuardWords {
 /** A word of any script standing alone (\b knows only ASCII letters). */
 const B = '(?<![\\p{L}\\p{M}])';
 const E = '(?![\\p{L}\\p{M}])';
-const GUARD_WORDS: Readonly<Record<'zh' | 'ja' | 'hi' | 'fr' | 'es' | 'ru', GuardWords>> = {
+/** German: "again" as one word or two (nochmal, noch mal, noch einmal). */
+const NOCHMAL = 'noch\\s*(?:ein)?mal';
+/** German: "stimmt" taken back in the same breath (stimmt nicht, stimmt leider noch nicht). */
+const STIMMT_NICHT = '\\s+(?:(?:leider|so|aber|noch|ganz)\\s+){0,2}nicht';
+const GUARD_WORDS: Readonly<Record<'zh' | 'ja' | 'hi' | 'fr' | 'es' | 'ru' | 'de', GuardWords>> = {
   zh: {
     assent: /^\s*(?:對|对|是|是的|好|好的|嗯|可以|行|不是|不對|不对|不|沒有|没有)\s*[.!。！]*\s*$/u,
     wh: /什麼|什么|甚麼|哪|為何|为何|怎麼|怎么|怎樣|怎样|如何|多少|幾|几|誰|谁/u,
@@ -128,6 +132,24 @@ const GUARD_WORDS: Readonly<Record<'zh' | 'ja' | 'hi' | 'fr' | 'es' | 'ru', Guar
     creditsReasoning: new RegExp(`${B}(?:ты\\s+(?:сама?\\s+)?(?:вычислил|посчитал|понял|заметил|увидел|наш[её]л|нашла|показал|доказал|объяснил|рассудил|решил|применил|использовал|разложил|упростил|раскрыл|перев[её]л|исправил|проверил|догадал)[а-яё]*|ты\\s+сама?|сама?\\s+(?:реши|наш|вычисли|посчита|поня|замети|догада|справи)[а-яё]*|самостоятельно|шаг\\s+за\\s+шагом|по\\s+шагам|после\\s+того,?\\s+как\\s+ты)${E}`, 'iu'),
     doubts: new RegExp(`${B}(?:мне\\s+не\\s+следовало|я\\s+не\\s+должен\\s+был|я\\s+не\\s+должна\\s+была|зря\\s+я|я\\s+(?:подтвердил|сказал|засчитал)а?${E}[^.!?]{0,80}(?:слишком\\s+рано|раньше\\s+времени)|(?:только|просто|всего\\s+лишь)\\s+(?:догадка|предположение)|ты\\s+(?:просто\\s+|только\\s+)?угадала?|наугад|наудачу|ещ[её]\\s+не\\s+(?:проверен[оа]?|подтвержд[её]н[оа]?)|без\\s+(?:решения|объяснения|вычислений|выкладок)|в\\s+(?:мо[её]м\\s+)?(?:прошлом|предыдущем)\\s+ответе\\s+я)${E}`, 'iu'),
   },
+  // 2026-12-13: German, written in English's letters ("was", "also", "fast", "war" are words of both), so its row is
+  // read only in a lesson taught in it, as the French and Spanish rows are. A German yes / no question opens with its
+  // verb ("Ist x gleich 4?", "Hast du noch was?"), which is how one is told from a w-question; "was" after such a verb
+  // is "etwas" unless a comma sets off a clause ("Weißt du, was x ist?"). genau is credit only where it stands by
+  // itself ("Genau!"; "schau genau hin" is none), and Klasse is a school class.
+  de: {
+    assent: /^\s*(?:ja|jo|jep|jap|doch|nein|nee|nö|ok|okay|gut|klar|genau|richtig|stimmt|alles\s+klar|in\s+ordnung)\s*[.!]*\s*$/iu,
+    wh: new RegExp(`${B}(?:was|wie|warum|wieso|weshalb|weswegen|welch(?:e[rsnm]?)?|wo|wer|wen|wem|wann|wohin|woher|womit|wodurch|woran|worauf|wofür|wozu)${E}`, 'iu'),
+    yesNo: new RegExp(`[,\\s](?:oder|oder\\s+nicht|ja|ne|gell|nicht\\s+wahr|richtig|ok|okay|klar|einverstanden|verstanden|alles\\s+klar|in\\s+ordnung|stimmt's|verstehst\\s+du(?:\\s+das)?|siehst\\s+du(?:\\s+das)?|kommst\\s+du\\s+mit)\\s*\\?\\s*$|^\\W*(?:ist|sind|stimmt|gilt|hast\\s+du|kannst\\s+du|siehst\\s+du|verstehst\\s+du|kommst\\s+du|möchtest\\s+du|willst\\s+du|weißt\\s+du|sollen\\s+wir|wollen\\s+wir|machen\\s+wir|können\\s+wir|soll\\s+ich|darf\\s+ich)${E}(?![^?]*,\\s*(?:was|wie|warum|wieso|weshalb|welch|wo|wer|wann))`, 'iu'),
+    asksQuantity: new RegExp(`${B}(?:wie\\s*viele?|wert|zahl|anzahl|summe|produkt|differenz|quotient|ergebnis|antwort|lösung|fläche|flächeninhalt|umfang|volumen|prozent|prozentsatz|wahrscheinlichkeit|steigung|länge|grad|koeffizient|exponent|nenner|zähler|wie\\s+(?:groß|lang|hoch|weit|schnell|alt|oft)|was\\s+(?:ergibt|macht|kommt\\s+(?:da\\s+)?(?:he)?raus|bekommst\\s+du|erhältst\\s+du|ist\\s+[a-z]${E})|(?:ist\\s+)?gleich|berechne|rechne|vereinfache|bestimme)${E}|\\d\\s*[-+×x*/÷^]\\s*\\d|=\\s*\\?`, 'iu'),
+    // ja only where it opens a sentence and judges ("Ja, …"); richtig and korrekt never after nicht ("nicht ganz richtig").
+    credit: new RegExp(`(?:^|[.!?…]\\s*)ja[,.!]|(?:^|[.!?…,]\\s*)(?:ganz\\s+)?genau\\s*[,.!]|${B}(?<!nicht\\s)(?<!nicht\\s+ganz\\s)(?<!nicht\\s+so\\s+ganz\\s)(?<!noch\\s+nicht\\s)(?<!noch\\s+nicht\\s+ganz\\s)(?<!leider\\s+nicht\\s)(?:richtig|korrekt|stimmt(?!${STIMMT_NICHT})|exakt|super|prima|sehr\\s+gut|gut\\s+gemacht|toll|perfekt|ausgezeichnet|hervorragend|bravo|so\\s+ist\\s+es|du\\s+hast\\s+recht|die\\s+richtige\\s+antwort|gute\\s+arbeit)${E}`, 'iu'),
+    denial: new RegExp(`${B}(?:nicht\\s+(?:ganz|so\\s+ganz|richtig|korrekt|die\\s+richtige)|noch\\s+nicht(?:\\s+ganz)?|stimmt${STIMMT_NICHT}|leider\\s+(?:nicht|nein|falsch)|falsch|(?<!kein\\s)(?<!keine\\s)(?<!keinen\\s)(?<!ohne\\s)fehler|verrechnet|vertan|fast|beinahe|knapp\\s+daneben|(?:schau|sieh|guck)(?:e|\\s+es\\s+dir|\\s+dir\\s+das|\\s+mal)?\\s+${NOCHMAL}|überprüfe|prüfe|rechne\\s+(?:(?:das|es)\\s+)?(?:${NOCHMAL}\\s+)?nach|(?:versuch|probier)(?:e|'s)?\\s+(?:es\\s+)?${NOCHMAL}|denk\\s+${NOCHMAL}|vorsicht|achtung|pass\\s+auf)${E}|^\\W*nein(?![\\p{L}])`, 'iu'),
+    opensWithCredit: new RegExp(`^\\W*(?:ja|richtig|korrekt|(?:ganz\\s+)?genau|stimmt(?!${STIMMT_NICHT})|exakt|(?:völlig|absolut|vollkommen)\\s+richtig|super|prima|sehr\\s+gut|gut\\s+gemacht|toll|perfekt|ausgezeichnet|hervorragend|bravo|so\\s+ist\\s+es)${E}`, 'iu'),
+    reasoning: new RegExp(`${B}(?:weil|deshalb|deswegen|daher|darum|also|somit|folglich|das\\s+(?:ergibt|macht|heißt)|geteilt|dividiert|multipliziert|malgenommen|subtrahiert|abgezogen|addiert|dazugezählt|eingesetzt|ausgeklammert|gekürzt|vereinfacht|umgestellt|aufgelöst|(?<=\\d\\s*)mal(?=\\s*\\d))${E}|=.*=`, 'iu'),
+    creditsReasoning: new RegExp(`${B}du\\s+hast${E}[^.!?]{0,60}?${B}(?:berechnet|ausgerechnet|gerechnet|nachgerechnet|verstanden|bemerkt|gemerkt|gesehen|erkannt|entdeckt|gefunden|herausgefunden|gezeigt|bewiesen|erklärt|überlegt|gelöst|angewendet|angewandt|benutzt|verwendet|ausgeklammert|faktorisiert|vereinfacht|umgeformt|umgestellt|eingesetzt|korrigiert|überprüft|geprüft)${E}|${B}(?:du\\s+selbst|ganz\\s+allein|von\\s+allein|selbstständig|selbständig|eigenständig|schritt\\s+für\\s+schritt|indem\\s+du|nachdem\\s+du)${E}`, 'iu'),
+    doubts: new RegExp(`${B}(?:ich\\s+hätte${E}[^.!?]{0,60}nicht${E}[^.!?]{0,40}sollen|(?:zu\\s+früh|vorschnell|voreilig)\\s+(?:bestätigt|gesagt|gewertet|zugestimmt)|(?:nur|bloß|lediglich|einfach)\\s+(?:eine\\s+)?(?:vermutung|schätzung)|(?:nur|bloß|einfach|bestimmt|wohl)\\s+geraten|du\\s+hast\\s+geraten|(?:nur|bloß|reiner?)\\s+(?:ein\\s+)?(?:zufall|glück)|zufallstreffer|glückstreffer|auf\\s+gut\\s+glück|noch\\s+nicht\\s+(?:überprüft|bestätigt|geprüft)|ohne\\s+(?:deinen\\s+|den\\s+|einen\\s+|jeden\\s+|eine\\s+|deine\\s+)?(?:rechenweg|lösungsweg|begründung|rechnung)|in\\s+meiner\\s+(?:letzten|vorigen|vorherigen)\\s+antwort)${E}`, 'iu'),
+  },
 };
 /**
  * 2026-11-24 (a typed Hinglish test): Hindi typed in Latin letters, as the tutor and students type it in a typed
@@ -150,15 +172,16 @@ const HINDI_TYPED: GuardWords = {
 };
 
 /** The rows a text is read against: those of a script of their own (Chinese, Japanese, Hindi, Russian) always; French,
- *  Spanish and Hindi typed in Latin letters only in a lesson taught in that language (`languages`: the session's). */
+ *  Spanish, German and Hindi typed in Latin letters only in a lesson taught in that language (`languages`: the session's). */
 const SCRIPT_ROWS: readonly GuardWords[] = [GUARD_WORDS.zh, GUARD_WORDS.ja, GUARD_WORDS.hi, GUARD_WORDS.ru];
 const HI_ROWS: readonly GuardWords[] = [...SCRIPT_ROWS, HINDI_TYPED];
 const FR_ROWS: readonly GuardWords[] = [...SCRIPT_ROWS, GUARD_WORDS.fr];
 const ES_ROWS: readonly GuardWords[] = [...SCRIPT_ROWS, GUARD_WORDS.es];
+const DE_ROWS: readonly GuardWords[] = [...SCRIPT_ROWS, GUARD_WORDS.de];
 export type GuardLanguages = readonly string[] | null | undefined;
 function guardRows(languages: GuardLanguages): readonly GuardWords[] {
   const base = taughtIn(languages)?.base;
-  return base === 'fr' ? FR_ROWS : base === 'es' ? ES_ROWS : base === 'hi' ? HI_ROWS : SCRIPT_ROWS;
+  return base === 'fr' ? FR_ROWS : base === 'es' ? ES_ROWS : base === 'de' ? DE_ROWS : base === 'hi' ? HI_ROWS : SCRIPT_ROWS;
 }
 const anyRow = (pick: (w: GuardWords) => RegExp, text: string, languages?: GuardLanguages) => guardRows(languages).some((w) => pick(w).test(text));
 
@@ -193,7 +216,7 @@ const BARE_NUMBER_HI = /^\s*[-−]?\d[\d,]*(?:\.\d+)?(?:\s*\/\s*\d+)?\s*[\p{Scri
 /** The same with one Russian word after it ("23 курицы", "5 км."). */
 const BARE_NUMBER_RU = /^\s*[-−]?\d[\d,]*(?:\.\d+)?(?:\s*\/\s*\d+)?\s*\p{Script=Cyrillic}{1,14}\s*[.!]*\s*$/u;
 
-/** The message is a number alone ("3", "-2.5", "400 J"). `languages`: the session's, for an answer worded in French or Spanish. */
+/** The message is a number alone ("3", "-2.5", "400 J"). `languages`: the session's, for an answer worded in French, Spanish or German. */
 export const isBareNumber = (said: string | null, languages?: GuardLanguages) => { const t = answerText(String(said ?? ''), languages); return BARE_NUMBER.test(t) || BARE_NUMBER_CJK.test(t) || BARE_NUMBER_HI.test(t) || BARE_NUMBER_RU.test(t); };
 
 /**
@@ -334,6 +357,7 @@ export const V2_VERDICT_OPENERS_BY_LANGUAGE: Readonly<Record<string, { correct: 
   fr: { correct: "Oui, c'est ça.", incorrect: 'Pas tout à fait.', mixed: '' },
   es: { correct: 'Sí, correcto.', incorrect: 'No del todo.', mixed: '' },
   ru: { correct: 'Да, верно.', incorrect: 'Не совсем.', mixed: '' },
+  de: { correct: 'Ja, richtig.', incorrect: 'Nicht ganz.', mixed: '' },
 };
 /** A typed session's, for a language typed in another script than it is spoken from (lesson-lines.ts TYPED): Hinglish. */
 const V2_VERDICT_OPENERS_TYPED: Readonly<Record<string, { correct: string; incorrect: string; mixed: string }>> = {

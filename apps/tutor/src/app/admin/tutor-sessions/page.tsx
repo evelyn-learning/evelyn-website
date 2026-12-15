@@ -12,6 +12,7 @@ import { gradeUsageReport } from "@/lib/tutor/portal/grade-usage-report";
 import { PracticeGradingView, formatUsd } from "./PracticeGradingView";
 import { sessionActiveSeconds } from "@/lib/tutor/recordings/active-seconds";
 import { readPoolSnapshot } from "@/lib/tutor/portal/partner-pool-store";
+import { SESSION_VIA_TITLE as VIA_TITLE, sessionViaLabel } from "@/lib/tutor/portal/client-sdk";
 
 const PAGE_SIZE = 50;
 
@@ -416,6 +417,11 @@ export default async function TutorSessionsPage({ searchParams }: PageProps) {
                             {s.sourcePartnerId ? (
                               <span className="inline-flex rounded px-1.5 py-0.5 text-[10px] font-medium bg-slate-100 text-slate-600">
                                 {String(s.sourcePartnerId)}
+                              </span>
+                            ) : null}
+                            {String(s.source) === 'embed' && s.sourcePartnerId ? (
+                              <span className="inline-flex rounded px-1.5 py-0.5 text-[10px] font-medium bg-slate-100 text-slate-600" title={VIA_TITLE}>
+                                Via: {sessionViaLabel(s.clientSdk)}
                               </span>
                             ) : null}
                           </div>

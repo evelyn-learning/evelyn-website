@@ -2673,6 +2673,7 @@ function EmbedSessionInner({ config, embedToken }: { config: EmbedConfig; embedT
         endControlVisible={uiOptions.endControl}
         toolsLow={uiOptions.toolsLow}
         toolCluster={uiOptions.toolCluster}
+        toolsCollapsed={uiOptions.toolsCollapsed}
         onMilestone={handleMilestone}
         onTranscriptUpdate={setTranscript}
         onWhiteboardCommand={(cmds, meta) => {

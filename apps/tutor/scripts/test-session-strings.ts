@@ -1,14 +1,14 @@
 /* The session's chrome wording per lesson language: every dictionary is complete, an English lesson is unchanged. */
 import assert from 'node:assert/strict';
-import { EN, ZH_TW, ZH_CN, JA, HI, FR, ES, RU, sessionStrings, type SessionStrings } from '../src/lib/tutor/i18n/session-strings';
+import { EN, ZH_TW, ZH_CN, JA, HI, FR, ES, RU, DE, sessionStrings, type SessionStrings } from '../src/lib/tutor/i18n/session-strings';
 import { LESSON_LANGUAGES, boardLanguage } from '../src/lib/tutor/voice/lesson-language';
 import { answerText } from '../src/lib/tutor/voice/answer-text';
 
 let n = 0; const t = (name: string, f: () => void) => { f(); n++; console.log('PASS', name); };
 
-const DICTS: Array<[string, SessionStrings]> = [['zh-TW', ZH_TW], ['zh-CN', ZH_CN], ['ja', JA], ['hi', HI], ['fr', FR], ['es', ES], ['ru', RU]];
+const DICTS: Array<[string, SessionStrings]> = [['zh-TW', ZH_TW], ['zh-CN', ZH_CN], ['ja', JA], ['hi', HI], ['fr', FR], ['es', ES], ['ru', RU], ['de', DE]];
 /** Words that are the same in English and the language (2026-11-24): the right wording, not an English value left in place. */
-const SAME_WORD: Readonly<Record<string, readonly string[]>> = { fr: ['micAuto'], es: ['micManual', 'humor'] };
+const SAME_WORD: Readonly<Record<string, readonly string[]>> = { fr: ['micAuto'], es: ['micManual', 'humor'], de: ['micAuto', 'humor'] };
 
 /** A function-valued key called with stand-in arguments (numbers print as digits, a title as itself). */
 const call = (f: (...a: never[]) => unknown): unknown => (f as (...a: unknown[]) => unknown)(2, 3);
@@ -60,6 +60,7 @@ t('a lesson taught in another language gets its dictionary', () => {
   assert.equal(sessionStrings(['es']), ES); assert.equal(sessionStrings(['es-419']), ES); assert.equal(sessionStrings(['es-MX']), ES);
   assert.equal(sessionStrings(['en', 'hi']), EN); assert.equal(sessionStrings(['en', 'fr']), EN); assert.equal(sessionStrings(['en', 'es']), EN);
   assert.equal(sessionStrings(['ru']), RU); assert.equal(sessionStrings(['ru-RU']), RU); assert.equal(sessionStrings(['russian']), RU); assert.equal(sessionStrings(['en', 'ru']), EN);
+  assert.equal(sessionStrings(['de']), DE); assert.equal(sessionStrings(['de-DE']), DE); assert.equal(sessionStrings(['german']), DE); assert.equal(sessionStrings(['en', 'de']), EN);
 });
 
 t('a language whose board is English reads English labels: Hinglish', () => {
@@ -132,6 +133,21 @@ t('Russian is in Cyrillic, «ты», with nothing that takes a gender', () => {
   assert.equal(answerText(`${RU.quickNotSure.text}, может быть 4`, ['ru']), "I don't know, maybe 4"); assert.equal(answerText(`${RU.quickNotSure.text}, может быть 4`), "I don't know, maybe 4");
 });
 
+t('German is du, with ä ö ü ß, and nothing that takes a gender', () => {
+  assert.equal(DE.send, 'Senden'); assert.equal(DE.endPause, 'Beenden / Pause'); assert.equal(DE.fullScreen, 'Vollbild'); assert.equal(DE.pageOf(1, 3), 'Seite 1 von 3'); assert.equal(DE.sessionEnded, 'Diese Sitzung ist beendet');
+  const all = allText(DE).join('\n');
+  // du, never Sie; no word for the learner that takes a gender; no umlaut written out as ae / oe / ue.
+  assert.ok(/(?<![\p{L}])(?:du|dein(?:e[mnrs]?)?|dich|dir)(?![\p{L}])/u.test(all)); assert.ok(!/(?<![\p{L}])(?:Sie|Ihnen|Ihr(?:e[mnrs]?)?)(?![\p{L}])/u.test(all), 'de: Sie');
+  assert.ok(!/(?<![\p{L}])(?:Schüler(?:in)?|Lernende[rn]?|Student(?:in)?)(?![\p{L}])/u.test(all), 'de: a gendered word for the learner');
+  assert.ok(!/(?:loesen|naechste|schliessen|hoere|ueber|zurueck|fuer|waehle)/i.test(all), 'de: an umlaut written out');
+  assert.ok(/[äöü]/.test(all) && /ß/.test(all));
+  // Short enough for the buttons they sit on.
+  for (const k of ['send', 'finish', 'endShort', 'finishShort', 'pen', 'eraser', 'clear', 'draw', 'mic', 'voice', 'tools', 'harder', 'easier'] as const) assert.ok(DE[k].length <= 16, `de.${k} is long for a button: "${DE[k]}"`);
+  assert.equal(DE.minLeft(5), 'noch 5 Min.'); assert.equal(DE.gradeN(8), 'Klasse 8'); assert.equal(DE.gradeN('general'), 'general'); assert.equal(DE.solvedN(3), '✓ 3 gelöst'); assert.equal(DE.problemN(4), 'Aufgabe 4');
+  assert.deepEqual([DE.quickYes.text, DE.quickNo.text, DE.quickNotSure.text, DE.quickTrue.text, DE.quickFalse.text], ['Ja', 'Nein', 'Ich weiß es nicht', 'Wahr', 'Falsch']);
+  // The not-sure chip's text is read as not knowing, with the session and without.
+  assert.equal(answerText(`${DE.quickNotSure.text}, vielleicht 4`, ['de']), "I don't know, maybe 4"); assert.equal(answerText(`${DE.quickNotSure.text}, vielleicht 4`), "I don't know, maybe 4");
+});
 t('strings with variables carry them', () => {
   assert.equal(FR.minLeft(1), '1 min restante'); assert.equal(FR.minLeft(5), '5 min restantes'); assert.equal(ES.minLeft(1), '1 min restante'); assert.equal(ES.minLeft(5), '5 min restantes'); assert.equal(HI.minLeft(5), '5 मिनट बचे');
   assert.equal(HI.gradeN(8), 'कक्षा 8'); assert.equal(FR.gradeN(8), 'niveau 8'); assert.equal(ES.gradeN(8), '8.º grado'); for (const d of [HI, FR, ES]) assert.equal(d.gradeN('general'), 'general');

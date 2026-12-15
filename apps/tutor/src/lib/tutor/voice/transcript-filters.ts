@@ -421,7 +421,8 @@ export function isNoiseTranscript(text: string, opts?: NoiseFilterOpts): boolean
   // which is the right layer for that decision — not the noise filter).
   const MATH_VAR_LETTERS = new Set(['a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z']);
   // 2026-11-24: "sí" with its accent is the Spanish yes and nothing else.
-  const SHORT_ANSWER_WORDS = new Set(['no', 'ok', 'up', 'sí']);
+  // 2026-12-13: "ja" and "nö" are the German yes and no, two letters each, and nothing in English.
+  const SHORT_ANSWER_WORDS = new Set(['no', 'ok', 'up', 'sí', 'ja', 'nö']);
   // Phase-3 live round (2026-07-23, session-1784762966829): the student
   // answered "6." to "what number times 4 gives us 12?" — dropped here as
   // a ≤2-char single word, the tutor never responded, and the session

@@ -5,6 +5,7 @@ import { connectDB } from "@core/db";
 import { DemoSession } from "@/models";
 import type { IGeoLocation } from "@core/models/DemoInteraction";
 import crypto from "crypto";
+import { isAutomatedDemoTraffic } from "@core/demo/bot-filter";
 
 // Reuse geo cache and helpers from track route pattern
 const geoCache = new Map<string, { data: IGeoLocation; timestamp: number }>();
@@ -79,6 +80,22 @@ function hashIP(ip: string): string {
   return crypto.createHash("sha256").update(ip + process.env.NEXTAUTH_SECRET || "salt").digest("hex").slice(0, 16);
 }
 
+// Student work never goes into the analytics, whatever the browser sends
+// (a page loaded before 2026-12-09 still posts these keys). We told a school
+// district in writing that submitted work is kept only as long as it takes
+// to show the result.
+const STUDENT_WORK_KEYS = ["submittedText", "essayText", "studentName"];
+function stripStudentWork(metadata: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+  if (!metadata || typeof metadata !== "object") return undefined;
+  const kept = Object.fromEntries(Object.entries(metadata).filter(([k]) => !STUDENT_WORK_KEYS.includes(k)));
+  return Object.keys(kept).length ? kept : undefined;
+}
+
+/** Only a same-site path is kept: the value comes from the browser. */
+function cleanPage(page: unknown): string | undefined {
+  return typeof page === "string" && page.startsWith("/") ? page.slice(0, 200) : undefined;
+}
+
 export async function POST(request: NextRequest) {
   try {
     // Skip tracking for logged-in admin users
@@ -116,6 +133,7 @@ export async function POST(request: NextRequest) {
       interactions,
       ended,
       duration,
+      page,
     } = body;
 
     // Validate required fields
@@ -144,12 +162,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, skipped: "filtered-location" });
     }
 
+    // Crawlers are not demo visitors (see bot-filter.ts).
+    if (isAutomatedDemoTraffic(userAgent, location?.org)) {
+      return NextResponse.json({ success: true, skipped: "bot" });
+    }
+
     // Cap content length server-side
     const sanitizedInteractions = interactions.map((i: { type: string; role?: string; content?: string; metadata?: Record<string, unknown>; timestamp?: string }) => ({
       type: i.type,
       role: i.role || undefined,
       content: i.content ? i.content.slice(0, 2000) : undefined,
-      metadata: i.metadata || undefined,
+      metadata: stripStudentWork(i.metadata),
       timestamp: i.timestamp ? new Date(i.timestamp) : new Date(),
     }));
 
@@ -174,6 +197,7 @@ export async function POST(request: NextRequest) {
         deviceType,
         ipHash: hashIP(ip),
         location: location || undefined,
+        page: cleanPage(page),
       },
       $push: {
         interactions: { $each: sanitizedInteractions },

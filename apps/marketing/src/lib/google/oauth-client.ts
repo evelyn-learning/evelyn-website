@@ -17,6 +17,10 @@ export const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/documents.readonly',
 ];
 
+/** School workspace sign-in: who the person is, nothing else. Classroom
+ *  access is asked for only when a teacher connects Classroom. */
+export const GOOGLE_SIGN_IN_SCOPES = ['openid', 'email', 'profile'];
+
 export function getOAuthClient(): OAuth2Client {
   // Namespaced under GOOGLE_CLASSROOM_* so production can keep separate
   // GOOGLE_CLIENT_ID/SECRET values for GA/GSC tooling.

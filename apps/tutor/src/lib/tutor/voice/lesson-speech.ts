@@ -78,7 +78,26 @@ const WORDS: Readonly<Record<string, Words>> = {
     power: (b, e) => (e === '2' ? `${b} в квадрате` : e === '3' ? `${b} в кубе` : `${b} в степени ${e}`),
     percent: (n) => `${n} ${russianCount(n, 'процент', 'процента', 'процентов')}`,
   },
+  // 2026-12-13: German, as a maths teacher there says it ("zwei x plus drei gleich elf", "x Quadrat", "drei Viertel",
+  // "Wurzel aus 16"). Nobody has yet listened to it.
+  de: {
+    equals: 'gleich', plus: 'plus', minus: 'minus', negative: 'minus ', times: 'mal', over: 'geteilt durch',
+    lt: 'kleiner als', gt: 'größer als', le: 'kleiner oder gleich', ge: 'größer oder gleich', ne: 'ungleich', approx: 'ungefähr gleich', sqrt: 'Wurzel aus ', degree: ' Grad',
+    fraction: germanFraction,
+    power: (b, e) => (e === '2' ? `${b} Quadrat` : `${b} hoch ${e}`),
+    percent: (n) => `${n} Prozent`,
+  },
 };
+
+const GERMAN_PARTS: Readonly<Record<string, string>> = { 2: 'Halbe', 3: 'Drittel', 4: 'Viertel', 5: 'Fünftel', 6: 'Sechstel', 7: 'Siebtel', 8: 'Achtel', 9: 'Neuntel', 10: 'Zehntel', 100: 'Hundertstel' };
+/** A fraction in German: 1/2 ein Halb, 1/3 ein Drittel, 3/4 3 Viertel, 3/2 3 Halbe; with a letter or a larger number
+ *  in it, "x durch 2". */
+function germanFraction(n: string, d: string): string {
+  const part = GERMAN_PARTS[d];
+  if (!part || !/^\d{1,2}$/.test(n) || Number(n) === 0) return `${n} durch ${d}`;
+  if (n === '1') return d === '2' ? 'ein Halb' : `ein ${part}`;
+  return `${n} ${part}`;
+}
 
 /** The form of a Russian noun after a number: 1 градус, 2 градуса, 5 градусов; a decimal takes the second form
  *  (3.5 градуса). */
@@ -103,8 +122,8 @@ function russianFraction(n: string, d: string): string {
  *  Latin letter (x beside Cyrillic is read as the Cyrillic х). */
 const RUSSIAN_LETTERS: Readonly<Record<string, string>> = { x: 'икс', y: 'игрек', z: 'зет' };
 
-const PLUS_MINUS: Readonly<Record<string, string>> = { zh: '正負', ja: 'プラスマイナス', hi: 'प्लस माइनस', 'hi-Latn': 'plus minus', fr: 'plus ou moins', es: 'más o menos', ru: 'плюс-минус' };
-const PI: Readonly<Record<string, string>> = { zh: '圓周率', ja: 'パイ', hi: 'पाई', 'hi-Latn': 'pi', fr: 'pi', es: 'pi', ru: 'пи' };
+const PLUS_MINUS: Readonly<Record<string, string>> = { zh: '正負', ja: 'プラスマイナス', hi: 'प्लस माइनस', 'hi-Latn': 'plus minus', fr: 'plus ou moins', es: 'más o menos', ru: 'плюс-минус', de: 'plus minus' };
+const PI: Readonly<Record<string, string>> = { zh: '圓周率', ja: 'パイ', hi: 'पाई', 'hi-Latn': 'pi', fr: 'pi', es: 'pi', ru: 'пи', de: 'Pi' };
 
 /** A number, a letter or a short bracket-free term: what stands either side of an operator. */
 const TERM = '[A-Za-z0-9.]+';
@@ -126,6 +145,9 @@ export function speakNotation(sentence: string, base: string): string {
   const w = WORDS[base];
   if (!w) return sentence;
   let s = unwrapLatex(sentence);
+  // German joins words with a hyphen all the time (x-Achse, y-Wert, Mathe-Aufgabe): a hyphen set tight between
+  // letters, with a word of two letters or more on one side, is no minus (kept aside until the end). "x-y" still is one.
+  if (base === 'de') s = s.replace(/(?<=\p{L})-(?=\p{L}{2})|(?<=\p{L}{2})-(?=\p{L})/gu, '\u2010');
   // Fractions and roots first: their braces go before the bare-symbol rules read what is inside.
   for (let k = 0; k < 3; k++) s = s.replace(new RegExp(`\\\\[dt]?frac\\s*${GROUP}\\s*${GROUP}`, 'g'), (_m, n: string, d: string) => ` ${w.fraction(n.trim(), d.trim())} `);
   s = s.replace(new RegExp(`\\\\sqrt\\s*${GROUP}`, 'g'), (_m, a: string) => ` ${w.sqrt}${a.trim()} `).replace(/√\s*/g, w.sqrt);
@@ -155,6 +177,7 @@ export function speakNotation(sentence: string, base: string): string {
   // Russian: x, y and z by their names (икс, игрек, зет).
   if (base === 'ru') s = s.replace(/(?<![\p{L}\p{N}])[xyz](?![\p{L}\p{N}])/giu, (m) => RUSSIAN_LETTERS[m.toLowerCase()]!);
   if (base === 'hi-Latn') s = digitsToEnglishWords(s);
+  if (base === 'de') s = s.replace(/\u2010/g, '-');
   return s.replace(/[ \t]{2,}/g, ' ').replace(/\s+([，。！？、,.!?।])/g, '$1').trim();
 }
 

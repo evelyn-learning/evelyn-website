@@ -32,12 +32,17 @@ export interface DashSessionRow {
   languages: string[]; subject: string; topic: string; inputMode: string; messages: number; test: boolean;
 }
 export interface DashStudentRow { studentId: string; sessions: number; minutes: number; lastSessionAt: string; languages: string[] }
-export interface DashApiLogRow { at: string; method: string; path: string; status: number; error: string | null; ms: number }
+export interface DashApiLogRow { at: string; method: string; path: string; status: number; error: string | null; ms: number; /** The developer package that made the call (`js/0.1.2`); null for a direct call. */ client?: string | null }
+export interface DashLinkReject { label: string; count: number }
 export interface DashAdminPartnerRow {
   partnerId: string; name: string; status: 'active' | 'suspended'; plan: string; createdAt: string;
   owner: { email: string; name: string; company: string } | null; people: number;
   pooled: boolean; capMinutes: number; usedMinutes: number;
   sessions: number; sessions7d: number; lastSessionAt: string | null; firstSessionAt: string | null;
+  /** The last 14 days: sessions and API calls by what made them, and the most common User-Agent of direct calls. */
+  integration?: { sessions: Array<{ label: string; count: number }>; calls: Array<{ label: string; count: number }>; directAgent: string | null };
+  /** First-use dates, link options, distinct students per day, API errors, rejected links, call origins. */
+  records?: import('@/lib/tutor/partner-dashboard/usage-records').UsageRecords;
 }
 export interface DashPack { id: string; label: string; minutes: number; usd: number; perMinute: number }
 export interface DashPurchase {

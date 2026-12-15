@@ -29,6 +29,8 @@ export interface IDemoSession extends Document {
   deviceType: "mobile" | "tablet" | "desktop";
   ipHash?: string;
   location?: IGeoLocation;
+  /** Path of the page the demo was on (recorded since 2026-12-09). */
+  page?: string;
 }
 
 const DemoSessionInteractionSchema = new Schema<IDemoSessionInteraction>(
@@ -98,6 +100,9 @@ const DemoSessionSchema = new Schema<IDemoSession>(
       default: "desktop",
     },
     ipHash: {
+      type: String,
+    },
+    page: {
       type: String,
     },
     location: {

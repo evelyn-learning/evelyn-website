@@ -80,6 +80,16 @@ test('a company name becomes a partner id; reserved and unusable names do not', 
   for (const bad of ['', 'ab', '学習', 'Evelyn', 'evelyn-marketing', 'admin', 'Test', 'lmtest', '123 Go', 'sandbox']) assert.equal(partnerIdFromCompany(bad), null, bad);
   assert.ok(partnerIdFromCompany('x'.repeat(80))!.length <= 28);
 });
+test('a placeholder company name (Personal, None, N/A, Self…) is not a name: it gets a random id', async () => {
+  // 12-06: a developer who typed "Personal" became partner `personal`; the next one would be `personal-3f2a1b`.
+  for (const filler of ['Personal', 'personal', 'None', 'N/A', 'NA', 'Self', 'Self-employed', 'Individual', 'Independent',
+    'Freelance', 'Freelancer', 'Private', 'Home', 'Me', 'Myself', 'My company', 'Student', 'Nothing', 'Not applicable',
+    'Company', 'Startup', 'Unknown', 'Hobby', 'Personal project', 'TBD', 'Just me', '-', 'Indie', 'Solo']) {
+    assert.equal(partnerIdFromCompany(filler), null, filler);
+  }
+  for (const real of ['Personal Tutors Ltd', 'Idea journal', 'Home School Hub', 'Solo Learning Co']) assert.ok(partnerIdFromCompany(real), real);
+  assert.match(await pickPartnerId('Personal', async () => false, () => 'ab12'), /^sb-ab12ab12$/);
+});
 test('a taken id gets a random tail; a name that gives none gets a random id', async () => {
   let n = 0; const rand = () => `r${n++}`;
   assert.equal(await pickPartnerId('Crimsora', async (id) => id === 'crimsora', rand), 'crimsora-r0');

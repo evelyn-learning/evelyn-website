@@ -52,13 +52,13 @@ function main() {
       { partner_id: 'crimsora', features: {} }, { partner_id: 'crimsora', features: { text_mode: true } },
       { partner_id: 'GreenApple-Other' }, { partner_id: 42 }, { features: 'x' },
     ]) {
-      assert.deepEqual(resolveEmbedUiOptions(cfg as never), { humorControl: true, mobileFinish: false, voiceMute: false, paceChip: true, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: false }, JSON.stringify(cfg));
+      assert.deepEqual(resolveEmbedUiOptions(cfg as never), { humorControl: true, mobileFinish: false, voiceMute: false, paceChip: true, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: false, toolsCollapsed: false }, JSON.stringify(cfg));
     }
   });
 
   test('partner default: greenapple hides Humor and gets the labelled mobile Finish with no token change', () => {
-    assert.deepEqual(resolveEmbedUiOptions({ partner_id: 'greenapple' }), { humorControl: false, mobileFinish: true, voiceMute: false, paceChip: true, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: true });
-    assert.deepEqual(resolveEmbedUiOptions({ partner_id: 'greenapple', features: { text_mode: true } }), { humorControl: false, mobileFinish: true, voiceMute: false, paceChip: true, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: true });
+    assert.deepEqual(resolveEmbedUiOptions({ partner_id: 'greenapple' }), { humorControl: false, mobileFinish: true, voiceMute: false, paceChip: true, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: true, toolsCollapsed: false });
+    assert.deepEqual(resolveEmbedUiOptions({ partner_id: 'greenapple', features: { text_mode: true } }), { humorControl: false, mobileFinish: true, voiceMute: false, paceChip: true, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: true, toolsCollapsed: false });
   });
 
   test('partner default: gameclass gets the tutor-voice mute and no duplicate pace pill; nobody else does', () => {
@@ -71,14 +71,14 @@ function main() {
     assert.equal(resolveEmbedUiOptions({ partner_id: 'gameclass' }).toolsLow, true);
     assert.equal(resolveEmbedUiOptions({ partner_id: 'greenapple', features: { tool_cluster: false } }).toolCluster, false);
     assert.equal(resolveEmbedUiOptions({ features: { tool_cluster: true } }).toolCluster, true);
-    assert.deepEqual(resolveEmbedUiOptions({ partner_id: 'gameclass' }), { humorControl: true, mobileFinish: false, voiceMute: true, paceChip: false, videoControl: true, sessionTimer: true, endControl: true, toolsLow: true, toolCluster: true });
+    assert.deepEqual(resolveEmbedUiOptions({ partner_id: 'gameclass' }), { humorControl: true, mobileFinish: false, voiceMute: true, paceChip: false, videoControl: true, sessionTimer: true, endControl: true, toolsLow: true, toolCluster: true, toolsCollapsed: true });
     assert.deepEqual(
       resolveEmbedUiOptions({ partner_id: 'gameclass', features: { voice_mute: false, pace_chip: true } }),
-      { humorControl: true, mobileFinish: false, voiceMute: false, paceChip: true, videoControl: true, sessionTimer: true, endControl: true, toolsLow: true, toolCluster: true },
+      { humorControl: true, mobileFinish: false, voiceMute: false, paceChip: true, videoControl: true, sessionTimer: true, endControl: true, toolsLow: true, toolCluster: true, toolsCollapsed: true },
     );
     assert.deepEqual(
       resolveEmbedUiOptions({ partner_id: 'crimsora', features: { voice_mute: true, pace_chip: false } }),
-      { humorControl: true, mobileFinish: false, voiceMute: true, paceChip: false, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: false },
+      { humorControl: true, mobileFinish: false, voiceMute: true, paceChip: false, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: false, toolsCollapsed: false },
     );
   });
   test('videoControl: default off; the video-lesson partner default on; an explicit token boolean wins', () => {
@@ -93,6 +93,11 @@ function main() {
     assert.equal(o.endControl, false);
     assert.equal(resolveEmbedUiOptions({ partner_id: 'academy' }).toolsLow, false);
     assert.equal(resolveEmbedUiOptions({ partner_id: 'gameclass', features: { tools_low: false } }).toolsLow, false);
+    // Wrench folded by default for GameClass (Skyler, 2026-12-04); a token can say otherwise either way.
+    assert.equal(resolveEmbedUiOptions({ partner_id: 'gameclass' }).toolsCollapsed, true);
+    assert.equal(resolveEmbedUiOptions({ partner_id: 'gameclass', features: { tools_collapsed: false } }).toolsCollapsed, false);
+    assert.equal(resolveEmbedUiOptions({ partner_id: 'greenapple' }).toolsCollapsed, false);
+    assert.equal(resolveEmbedUiOptions({ features: { tools_collapsed: true } }).toolsCollapsed, true);
   });
   test('voice mute + pace pill are wired: option → TutorSession prop → control; mute goes through the handle', () => {
     const embed = src('src/app/tutor-portal/embed/page.tsx');
@@ -110,23 +115,23 @@ function main() {
   test('explicit token fields win over the partner default, in both directions', () => {
     assert.deepEqual(
       resolveEmbedUiOptions({ partner_id: 'greenapple', features: { humor_control: true, mobile_finish: false } }),
-      { humorControl: true, mobileFinish: false, voiceMute: false, paceChip: true, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: true },
+      { humorControl: true, mobileFinish: false, voiceMute: false, paceChip: true, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: true, toolsCollapsed: false },
     );
     assert.deepEqual(
       resolveEmbedUiOptions({ partner_id: 'crimsora', features: { humor_control: false, mobile_finish: true } }),
-      { humorControl: false, mobileFinish: true, voiceMute: false, paceChip: true, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: false },
+      { humorControl: false, mobileFinish: true, voiceMute: false, paceChip: true, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: false, toolsCollapsed: false },
     );
-    assert.deepEqual(resolveEmbedUiOptions({ partner_id: 'crimsora', features: { humor_control: false } }), { humorControl: false, mobileFinish: false, voiceMute: false, paceChip: true, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: false });
+    assert.deepEqual(resolveEmbedUiOptions({ partner_id: 'crimsora', features: { humor_control: false } }), { humorControl: false, mobileFinish: false, voiceMute: false, paceChip: true, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: false, toolsCollapsed: false });
   });
 
   test('only real booleans count as explicit (a malformed claim falls back to the default)', () => {
     assert.deepEqual(
       resolveEmbedUiOptions({ partner_id: 'crimsora', features: { humor_control: 'false', mobile_finish: 1 } } as never),
-      { humorControl: true, mobileFinish: false, voiceMute: false, paceChip: true, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: false },
+      { humorControl: true, mobileFinish: false, voiceMute: false, paceChip: true, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: false, toolsCollapsed: false },
     );
     assert.deepEqual(
       resolveEmbedUiOptions({ partner_id: 'greenapple', features: { humor_control: null, mobile_finish: 'no' } } as never),
-      { humorControl: false, mobileFinish: true, voiceMute: false, paceChip: true, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: true },
+      { humorControl: false, mobileFinish: true, voiceMute: false, paceChip: true, videoControl: false, sessionTimer: true, endControl: true, toolsLow: false, toolCluster: true, toolsCollapsed: false },
     );
   });
 

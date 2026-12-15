@@ -26,6 +26,7 @@ export const BUNDLED_LANGUAGES: readonly Language[] = Object.freeze([
   { code: 'fr', label: 'Français', english: 'French', firstTopic: 'Les équations du premier degré' },
   { code: 'es', label: 'Español', english: 'Spanish', firstTopic: 'Ecuaciones de primer grado' },
   { code: 'ru', label: 'Русский', english: 'Russian', firstTopic: 'Линейные уравнения' },
+  { code: 'de', label: 'Deutsch', english: 'German', firstTopic: 'Lineare Gleichungen' },
 ]);
 
 function isLanguage(value: unknown): value is Language {

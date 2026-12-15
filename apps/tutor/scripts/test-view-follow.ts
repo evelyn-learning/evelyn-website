@@ -9,7 +9,7 @@
  *
  * Run: npx tsx scripts/test-view-follow.ts
  */
-import { shouldFollowNewRender, trailingNavSuppressesFollow, pageTargetedCardHoldsView, isPageTargetedSentence } from '../src/lib/tutor/whiteboard/view-follow';
+import { shouldFollowNewRender, trailingNavSuppressesFollow, pageTargetedCardHoldsView, isPageTargetedSentence, revealScrollTop, revealRoomPx } from '../src/lib/tutor/whiteboard/view-follow';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -170,6 +170,31 @@ check(
   check('38B: the canvas view-follow consults the hold before following', canvas.includes('if (pageTargetedCardHoldsView({ pageTargeted: isPageTargetedSentence(c as any), targetIndex: target, currentIndex: currentIndexRef.current })) break;'), true);
   const vtr = fs.readFileSync(path.join(__dirname, '..', 'src/app/tutor/components/VoiceTutorRealtime.tsx'), 'utf8');
   check('38B: the routing decision still sends the student card to the previous page', vtr.includes("onDebugEvent?.('student_card_on_previous_page',"), true);
+}
+
+// Reveal above the floating dock (GameClass, Skyler 2026-12-04): a new item
+// used to come to rest 28 px above the pane's bottom edge, behind the dock.
+{
+  const eq = (name: string, actual: number, expected: number) => check(`${name} [${actual}]`, actual === expected, true);
+  const pane = { scrollMt: 0, pinCover: 0, clientHeight: 600 };
+  eq('reveal: no cover keeps the old 28 px room', revealRoomPx(0), 28);
+  eq('reveal: room = the cover + a gap', revealRoomPx(80), 92);
+  // A 40 px line at 700: old rest put its bottom at 572 in the pane, under a dock covering the last 80 px (from 520).
+  const rest = revealScrollTop({ ...pane, top: 700, height: 40, scrollTop: 100, bottomCover: 80 });
+  eq('reveal: short new line below the view is raised above the dock', rest, 700 + 40 + 92 - 600);
+  check('reveal: its bottom edge ends above the dock', 700 + 40 - rest <= 600 - 80, true);
+  eq('reveal: no cover, same line rests as before', revealScrollTop({ ...pane, top: 700, height: 40, scrollTop: 100, bottomCover: 0 }), 700 + 40 + 28 - 600);
+  eq('reveal: item in view but behind the dock is raised', revealScrollTop({ ...pane, top: 540, height: 40, scrollTop: 0, bottomCover: 80 }), 72);
+  eq('reveal: item in clear view leaves the scroll alone', revealScrollTop({ ...pane, top: 300, height: 100, scrollTop: 50, bottomCover: 80 }), 50);
+  eq('reveal: item above the view is shown from its top', revealScrollTop({ ...pane, top: 300, height: 100, scrollTop: 400, bottomCover: 80 }), 300);
+  eq('reveal: item taller than the clear part of the pane is shown from its top', revealScrollTop({ ...pane, top: 700, height: 540, scrollTop: 100, bottomCover: 80 }), 700);
+  eq('reveal: a sticky pin above still counts', revealScrollTop({ ...pane, pinCover: 60, top: 300, height: 100, scrollTop: 400, bottomCover: 80 }), 240);
+  const canvas = fs.readFileSync(path.join(__dirname, '..', 'src/app/tutor/components/whiteboard/WhiteboardCanvas.tsx'), 'utf8');
+  const stage = fs.readFileSync(path.join(__dirname, '..', 'src/app/tutor/components/session/SessionStage.tsx'), 'utf8');
+  check('reveal: the canvas measures what covers its bottom', canvas.includes("document.querySelectorAll<HTMLElement>('[data-wb-bottom-cover]')") && canvas.includes('bottomCover: bottomCoverPx(container)'), true);
+  check('reveal: the dock is marked as the cover', stage.includes('<div ref={dockRef} data-wb-bottom-cover '), true);
+  check('reveal: an item that grows after it is placed is revealed again', canvas.includes("scrollElementIntoContainer(container, el, 'reveal'); watchGrowth(container, el);"), true);
+  check('reveal: kill switch defaults ON', canvas.includes("process.env.NEXT_PUBLIC_TUTOR_WB_REVEAL_CLEAR_DOCK !== 'off'"), true);
 }
 
 if (failures > 0) {

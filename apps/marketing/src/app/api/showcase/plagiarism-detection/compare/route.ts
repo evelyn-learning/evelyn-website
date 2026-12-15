@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
+import { schoolGate } from '@/lib/schools/session';
 import { checkDailyLimit } from '@core/utils/rate-limit';
 import { checkCopyscape, type CopyscapeResult } from '@core/utils/copyscape';
 
@@ -32,13 +33,18 @@ function checkRateLimit(ip: string): boolean {
 export async function POST(request: NextRequest) {
   const ip = getIP(request);
 
-  if (!checkRateLimit(ip)) {
-    return NextResponse.json({ error: 'Too many requests.' }, { status: 429 });
-  }
+  const gate = await schoolGate(request, 'plagiarism', 'compare');
+  if (gate.kind === 'blocked') return gate.response;
 
-  const daily = checkDailyLimit(ip, 'showcase-medium', 50);
-  if (!daily.allowed) {
-    return NextResponse.json({ error: 'Daily limit reached.' }, { status: 429 });
+  if (gate.kind === 'public') {
+    if (!checkRateLimit(ip)) {
+      return NextResponse.json({ error: 'Too many requests.' }, { status: 429 });
+    }
+
+    const daily = checkDailyLimit(ip, 'showcase-medium', 50);
+    if (!daily.allowed) {
+      return NextResponse.json({ error: 'Daily limit reached.' }, { status: 429 });
+    }
   }
 
   try {
@@ -211,6 +217,7 @@ Analyze both versions independently for AI generation and plagiarism, then compa
       },
     };
 
+    if (gate.kind === 'school') await gate.record();
     return NextResponse.json({ result });
   } catch (error) {
     console.error('Comparison error:', error);

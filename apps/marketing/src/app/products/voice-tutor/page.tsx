@@ -98,7 +98,7 @@ function DemoSection() {
 
         <div className="max-w-4xl mx-auto space-y-8">
           {/* Live demo — real embed behind a click-to-start cover */}
-          <DemoTracker productId="voice-tutor" productTitle="AI Voice Tutor" mode="voice">
+          <DemoTracker productId="voice-tutor" productTitle="AI Voice Tutor" mode="voice" gate={false}>
             <VoiceTutorLiveDemo />
           </DemoTracker>
 

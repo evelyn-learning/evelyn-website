@@ -4,6 +4,7 @@ import { extractTextFromDriveFile } from '@/lib/google/drive-extract';
 import { analyzeText, type AnalyzeContext } from '@/lib/plagiarism/analyze-text';
 import { GoogleAuthError } from '@/lib/google/token-refresh';
 import type { ClassroomSubmission } from '@/lib/google/types';
+import { schoolGate, memberTeacherId } from '@/lib/schools/session';
 
 interface AnalyzedSubmission {
   id: string;
@@ -42,11 +43,9 @@ async function processOne(
     const extracted = await extractTextFromDriveFile(teacherId, attachment.driveFileId);
     const wordCount = extracted.text.trim().split(/\s+/).length;
 
-    // Observability: log extracted-text fingerprint so we can diagnose why the
-    // same essay scores differently across PDF / Word / Google Doc. Logs the
-    // length, mimeType, and first/last 200 chars (no full text — FERPA).
-    const head = extracted.text.slice(0, 200).replace(/\n/g, '\\n');
-    const tail = extracted.text.slice(-200).replace(/\n/g, '\\n');
+    // Observability: log the size and type of what was extracted, so we can
+    // diagnose why the same essay scores differently across PDF / Word /
+    // Google Doc. None of the text itself is logged: it is student work.
     console.log(
       '[classroom.analyze] extracted',
       JSON.stringify({
@@ -56,8 +55,6 @@ async function processOne(
         fileName: extracted.fileName,
         chars: extracted.text.length,
         words: wordCount,
-        head,
-        tail,
       })
     );
 
@@ -144,7 +141,11 @@ export async function POST(
     body = {};
   }
 
-  const teacherId = body.teacherId;
+  const gate = await schoolGate(req, 'plagiarism', 'classroom');
+  if (gate.kind === 'blocked') return gate.response;
+
+  // A school member can only read their own Classroom, whatever id is sent.
+  const teacherId = gate.kind === 'school' ? memberTeacherId(gate.ctx) ?? undefined : body.teacherId;
   if (!teacherId) {
     return NextResponse.json({ error: 'teacherId required' }, { status: 400 });
   }
@@ -156,6 +157,8 @@ export async function POST(
     const analyzed = await runWithConcurrency(turnedIn, CONCURRENCY, sub =>
       processOne(teacherId, sub, body.context)
     );
+
+    if (gate.kind === 'school') await gate.record(analyzed.filter(a => a.status === 'complete').length);
 
     const skipped = submissions
       .filter(s => s.attachments.length === 0)

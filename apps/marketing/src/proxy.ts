@@ -14,7 +14,10 @@ import type { NextRequest } from 'next/server';
  */
 const APEX_HOST = 'evelynlearning.com';
 const WWW_HOST = `www.${APEX_HOST}`;
-const SINGLE_HOST_PREFIXES = ['/admin', '/api/auth'];
+// /schools/app: the school workspace calls /api/auth/google/* from the page,
+// and a fetch cannot follow the hop to the other host. (/schools itself, the
+// public sign-in page, stays on www.)
+const SINGLE_HOST_PREFIXES = ['/admin', '/api/auth', '/schools/app'];
 
 /**
  * Keystone (Castle Rock's review site) lives at /keystone/* in this app and is

@@ -9,6 +9,7 @@ import { formatRelativeTime } from "@/lib/tutor/recordings/relative-time";
 import { sessionActiveSeconds } from "@/lib/tutor/recordings/active-seconds";
 import { resolveSessionSpan } from "@/lib/tutor/recordings/session-span";
 import { isTestSession } from "@/lib/tutor/recordings/filters";
+import { SESSION_VIA_TITLE as VIA_TITLE, sessionViaLabel } from "@/lib/tutor/portal/client-sdk";
 import ReplayPlayer from "../components/ReplayPlayer";
 import ExportSessionPDFButton from "@/components/session/ExportSessionPDFButton";
 import SpokenTranscript from "../components/SpokenTranscript";
@@ -99,6 +100,9 @@ export default async function SessionDetailPage({ params }: SessionPageProps) {
                 )}
                 {session.sourcePartnerId && (
                   <span className="inline-flex rounded px-2 py-0.5 text-xs font-medium bg-slate-100 text-slate-600">{session.sourcePartnerId}</span>
+                )}
+                {session.source === 'embed' && session.sourcePartnerId && (
+                  <span className="inline-flex rounded px-2 py-0.5 text-xs font-medium bg-slate-100 text-slate-600" title={VIA_TITLE}>Via: {sessionViaLabel(session.clientSdk)}</span>
                 )}
                 {session.sourceHost && (
                   <span className="inline-flex rounded px-2 py-0.5 text-xs font-medium bg-amber-50 text-amber-700">{String(session.sourceHost).replace(/^https?:\/\//, '')}</span>

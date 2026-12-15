@@ -33,6 +33,11 @@ export interface IAnalysisHistory extends Document {
   // Stored as Mixed since the shape is rich and the model is the source of truth.
   result: Record<string, unknown>;
 
+  /** Set for a school member's results (school workspace). */
+  schoolId?: Types.ObjectId;
+  /** When the school's retention period ends; MongoDB deletes the row then. */
+  expiresAt?: Date;
+
   createdAt: Date;
 }
 
@@ -65,11 +70,16 @@ const AnalysisHistorySchema = new Schema<IAnalysisHistory>(
     plagiarismVerdict: { type: String, required: true },
 
     result: { type: Schema.Types.Mixed, required: true },
+
+    schoolId: { type: Schema.Types.ObjectId, ref: 'School' },
+    expiresAt: { type: Date },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );
 
 AnalysisHistorySchema.index({ teacherId: 1, createdAt: -1 });
+// Rows without expiresAt (results saved outside a school) are never expired.
+AnalysisHistorySchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const AnalysisHistory =
   (mongoose.models.AnalysisHistory as mongoose.Model<IAnalysisHistory>) ||

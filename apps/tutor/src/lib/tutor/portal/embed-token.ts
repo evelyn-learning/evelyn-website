@@ -26,6 +26,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { getPartnerSecret } from './auth';
 import { resolvePartnerTokenSecrets } from './partner-token-secrets';
+import { recordLinkReject } from './link-reject';
 
 export type EmbedEnforceMode = 'off' | 'log' | 'on';
 
@@ -345,10 +346,18 @@ export async function checkEmbedAuthAsync(opts: {
   token: string | null;
   expectedStudentId?: string;
   route: string;
+  /** Origin of the embedding page, when the route knows it: kept with a rejected link (link-reject.ts). */
+  sourceHost?: unknown;
 }): Promise<EmbedAuthDecision> {
   const mode = embedEnforceMode();
   if (mode === 'off') return { allow: true };
-  return applyEmbedAuthDecision(await verifyEmbedTokenAsync(opts.token), mode, opts);
+  const decision = applyEmbedAuthDecision(await verifyEmbedTokenAsync(opts.token), mode, opts);
+  // A token that was sent and refused is one line in the rejected-link log (2026-12-14). Not awaited, never
+  // throws, and the decision above is already made: it cannot change what the route does.
+  if (decision.reason !== undefined && opts.token) {
+    recordLinkReject({ token: opts.token, claimedPartnerId: embedTokenPartnerClaim(opts.token), reason: decision.reason, host: opts.sourceHost });
+  }
+  return decision;
 }
 
 /** Shared tail of both checkEmbedAuth entry points: student binding, then enforce mode. */

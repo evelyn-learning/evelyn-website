@@ -209,6 +209,13 @@ export default async function AdminDashboard() {
               Demo Analytics
             </Link>
             <Link
+              href="/admin/schools"
+              className="inline-flex items-center rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700"
+            >
+              <Globe className="mr-2 h-4 w-4" />
+              Schools
+            </Link>
+            <Link
               href="/admin/showcase"
               className="inline-flex items-center rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-sm font-medium text-white hover:from-emerald-600 hover:to-teal-600"
             >

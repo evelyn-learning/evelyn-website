@@ -2,6 +2,16 @@
 
 All notable changes to `evelyn-tutor`. The package follows semantic versioning.
 
+## 0.1.2
+
+- **The package identifies itself.** Every session token it signs carries an `sdk` claim with the package's name and version (`py/0.1.2`). Every signed API call (`usage`, `sessions_summary`, the worksheet calls) carries the same value in an `x-evelyn-client` header and a `User-Agent` of the form `evelyn-tutor-python/0.1.2 python/3.12`, in place of the standard library's. Name and version only: nothing about the machine, the app or the students. The request signature is unchanged (it does not cover headers).
+- `create_session_token` now refuses a claim named `sdk`, because the package sets it.
+- A token is therefore one claim longer than the same claims signed by hand, and no longer byte-identical to the Node package's (each names itself); `verify_session_token` reads both.
+
+## 0.1.1
+
+- **Languages.** German (`de`) is added to the bundled language list (`BUNDLED_LANGUAGES`, the fallback of `fetch_languages` and `languages()`).
+
 ## 0.1.0
 
 First release.

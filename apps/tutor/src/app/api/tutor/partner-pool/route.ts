@@ -14,6 +14,7 @@ import { connectDB } from '@core/db';
 import { checkEmbedAuthAsync } from '@/lib/tutor/portal/embed-token';
 import { poolFlagOn } from '@/lib/tutor/portal/partner-pool';
 import { readPoolSnapshot } from '@/lib/tutor/portal/partner-pool-store';
+import { recordLinkReject } from '@/lib/tutor/portal/link-reject';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +39,9 @@ export async function GET(req: NextRequest) {
   }
   const snap = await readPoolSnapshot(partnerId);
   if (!snap.pooled) return NextResponse.json({ pooled: false });
+  // A link opened with no minutes left cannot start: one line in the rejected-link log (portal/link-reject.ts).
+  // Only for a token that verified; not awaited, and the answer below is unchanged.
+  if (snap.exhausted && auth.reason === undefined) recordLinkReject({ token, claimedPartnerId: partnerId, reason: 'pool_exhausted' });
   return NextResponse.json({
     pooled: true,
     cap_sec: snap.capSec,

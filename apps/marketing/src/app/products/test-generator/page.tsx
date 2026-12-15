@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { FAQ } from '@/components/ui/FAQ';
 import { productFAQs } from '@/data/faqs/products';
 import { DemoTracker } from '@/components/demos/DemoTracker';
+import { LiveDemoOnly, DemoCtaLabel } from '@/components/demos/LiveDemoOnly';
 
 const PracticeTestGenerator = dynamic(
   () => import('@/components/demos/PracticeTestGenerator'),
@@ -43,7 +44,7 @@ function ProductHero() {
               </p>
               <div className="flex flex-wrap gap-4">
                 <a href="#demo" className="px-6 py-3 bg-white text-emerald-600 font-semibold rounded-xl hover:bg-emerald-50 transition">
-                  Try Live Demo
+                  <DemoCtaLabel productId="test-generator" />
                 </a>
                 <Link href="/contact?product=test-generator" className="px-6 py-3 bg-transparent border-2 border-white/50 text-white font-semibold rounded-xl hover:bg-white/10 transition">
                   Get Pricing
@@ -86,6 +87,7 @@ function DemoSection() {
   return (
     <section id="demo" className="py-16 bg-slate-50">
       <div className="container-wide">
+        <LiveDemoOnly productId="test-generator">
         <div className="text-center mb-8">
           <span className="inline-flex items-center gap-2 bg-emerald-100 text-emerald-700 px-4 py-1 rounded-full text-sm font-medium mb-4">
             <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
@@ -96,6 +98,7 @@ function DemoSection() {
             Select a test type, subject, and difficulty. Generate unique questions instantly.
           </p>
         </div>
+        </LiveDemoOnly>
         <div className="max-w-5xl mx-auto">
           <DemoTracker productId="test-generator" productTitle="AI Practice Test Generator">
             <PracticeTestGenerator />

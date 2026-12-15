@@ -134,3 +134,47 @@ export function pageTargetedCardHoldsView(args: {
 export function isPageTargetedSentence(c: { action: string } & Record<string, unknown>): boolean {
   return c.action === 'showSentence' && (c.targetPageTitle !== undefined || c.targetPageIndex !== undefined);
 }
+
+/**
+ * Where the board's scroll should rest so a NEW item is seen ("reveal").
+ *
+ * The board moves only as far as it takes: an item already in view leaves
+ * the scroll alone; one below the view is raised until its bottom edge
+ * clears the pane's bottom; one taller than the pane is shown from its top.
+ *
+ * `bottomCover` is how much of the pane's bottom is covered by something
+ * floating over it (the voice dock). The pane runs to the stage's bottom
+ * edge and the dock sits on top of it, so "in view" must mean "above the
+ * dock". It used to mean "28 px above the pane's bottom edge", which is
+ * BEHIND the dock: a short new line came to rest wholly under it, and the
+ * student had to scroll to find out anything had been written (GameClass,
+ * Skyler 2026-12-04).
+ *
+ * Returns the scroll position unclamped; the caller clamps to the pane's
+ * scroll range. Pure, script-tested (scripts/test-view-follow.ts).
+ */
+export const REVEAL_ROOM_PX = 28;
+export const REVEAL_COVER_GAP_PX = 12;
+export function revealRoomPx(bottomCover: number): number {
+  return Math.max(REVEAL_ROOM_PX, (bottomCover > 0 ? bottomCover : 0) + REVEAL_COVER_GAP_PX);
+}
+export function revealScrollTop(a: {
+  /** The item's top, in the pane's scroll coordinates. */
+  top: number;
+  height: number;
+  scrollMt: number;
+  /** Height of a sticky pin above the item, 0 if none. */
+  pinCover: number;
+  clientHeight: number;
+  scrollTop: number;
+  bottomCover: number;
+}): number {
+  const room = revealRoomPx(a.bottomCover);
+  const fits = a.height + a.scrollMt + a.pinCover + room <= a.clientHeight;
+  const topAligned = a.top - a.scrollMt - a.pinCover;
+  const bottomAligned = a.top + a.height + room - a.clientHeight;
+  if (!fits) return topAligned;
+  if (a.scrollTop > topAligned) return topAligned;
+  if (a.scrollTop < bottomAligned) return bottomAligned;
+  return a.scrollTop;
+}

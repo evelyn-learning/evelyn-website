@@ -36,6 +36,11 @@ assert(toolsRowDefaultOpen({ sessionMode: 'text', isMdUp: true, textToolRail: fa
 assert(toolsRowDefaultOpen({ sessionMode: 'text', isMdUp: false, textToolRail: false }) === false, 'flag off: collapsed on phones');
 assert(toolsRowDefaultOpen({ sessionMode: 'voice', isMdUp: true, textToolRail: false }) === true, 'voice: open (md+)');
 assert(toolsRowDefaultOpen({ sessionMode: 'voice', isMdUp: false, textToolRail: false }) === true, 'voice: open (phones)');
+// Embed option toolsCollapsed (GameClass, 2026-12-04): the wrench alone in every mode and width.
+assert(toolsRowDefaultOpen({ sessionMode: 'voice', isMdUp: true, textToolRail: false, collapsed: true }) === false, 'toolsCollapsed: voice starts folded (md+)');
+assert(toolsRowDefaultOpen({ sessionMode: 'voice', isMdUp: false, textToolRail: false, collapsed: true }) === false, 'toolsCollapsed: voice starts folded (phones)');
+assert(toolsRowDefaultOpen({ sessionMode: 'text', isMdUp: true, textToolRail: false, collapsed: true }) === false, 'toolsCollapsed: text starts folded');
+assert(toolsRowDefaultOpen({ sessionMode: 'voice', isMdUp: true, textToolRail: false, collapsed: false }) === true, 'toolsCollapsed off: voice open as before');
 
 // ---- source wiring (on comment-stripped code) ----
 const dir = join(__dirname, '..', 'src/app/tutor/components/session');

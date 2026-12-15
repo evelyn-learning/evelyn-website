@@ -427,10 +427,16 @@ KEYSTONE_QUIET_MIN="${KEYSTONE_QUIET_MIN:-15}"
 # the same care is NEXT_SERVER_ACTIONS_ENCRYPTION_KEY in .env.local.production: with it a button on an old page
 # still finds its action in the new build (without it every build gave every action a new id).
 STATIC_KEEP_DAYS="${STATIC_KEEP_DAYS:-7}"
+# Requests from the box itself (127.0.0.1) are not a person: this script's own check of /login after each deploy
+# was being counted, so on 12-09 every deploy blocked the next one for 15 minutes with nobody in Keystone.
 keystone_in_use() {
   run_remote_command "L=/var/log/nginx/keystone.access.log; \
-    recent=\$(find \$L -mmin -$KEYSTONE_QUIET_MIN 2>/dev/null | wc -l | tr -d ' '); \
-    last=\$(tail -1 \$L 2>/dev/null | awk '{print \$4}' | tr -d '['); \
+    last=\$(tail -500 \$L 2>/dev/null | awk '\$1 != \"127.0.0.1\" {t=\$4} END {print t}' | tr -d '['); \
+    recent=0; \
+    if [ -n \"\$last\" ]; then \
+      ts=\$(date -d \"\$(echo \"\$last\" | sed 's|/| |g; s|:| |')\" +%s 2>/dev/null || echo 0); \
+      [ \$(( \$(date +%s) - ts )) -lt $(( KEYSTONE_QUIET_MIN * 60 )) ] && recent=1; \
+    fi; \
     locks=\$(mongosh --quiet 'mongodb://127.0.0.1:2710/castle_rock_review' --eval 'print(db.locks.countDocuments({expiresAt:{\$gt:new Date()}}))' 2>/dev/null | tail -1 | tr -dc '0-9'); \
     echo \"\$recent|\${locks:-0}|\$last\""
 }

@@ -1,6 +1,7 @@
 import { DEFAULT_API_HOST, type Usage } from './client.js';
 import { EvelynApiError, explainError, SANDBOX_URL } from './errors.js';
 import { signRequest } from './signing.js';
+import { clientHeaders } from './stamp.js';
 import { VERSION } from './version.js';
 
 /** One line of the doctor's report. */
@@ -74,7 +75,7 @@ async function checkSetup(env: NodeJS.ProcessEnv, fetchImpl: typeof fetch): Prom
   let text: string;
   try {
     response = await fetchImpl(`${host}${USAGE_PATH}`, {
-      headers: { ...signRequest({ method: 'GET', path: USAGE_PATH, partnerId, secret, timestamp: sentAt }) },
+      headers: { ...signRequest({ method: 'GET', path: USAGE_PATH, partnerId, secret, timestamp: sentAt }), ...clientHeaders() },
       signal: AbortSignal.timeout(15000),
     });
     text = await response.text();

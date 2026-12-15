@@ -72,6 +72,7 @@ test('initialize → tools/list → tools/call evelyn_create_session_url returns
     assert.deepEqual(claims.tutor_languages, ['zh-TW']);
     assert.equal(claims.exp - claims.iat, 900);
     assert.equal(claims.expires_in_seconds, undefined);
+    assert.match(claims.sdk, /^js-mcp\/\d+\.\d+\.\d+$/, 'a link made by the MCP server says so');
     assert.ok(!made.text.includes(secret));
 
     assert.deepEqual((await server.call('ping')).result, {});
@@ -128,7 +129,7 @@ test('tools that need no keys: docs, key instructions, scaffold, doctor', async 
     assert.equal((await server.tool('evelyn_scaffold', { framework: 'rails' })).isError, true);
 
     const languages = await server.tool('evelyn_languages');
-    assert.deepEqual(JSON.parse(languages.text.split('\n\n')[0]).map((language) => language.code), ['en', 'ja', 'zh-TW', 'zh-CN', 'hi', 'hi-Latn', 'fr', 'es', 'ru']);
+    assert.deepEqual(JSON.parse(languages.text.split('\n\n')[0]).map((language) => language.code), ['en', 'ja', 'zh-TW', 'zh-CN', 'hi', 'hi-Latn', 'fr', 'es', 'ru', 'de']);
 
     const doctor = await server.tool('evelyn_doctor');
     assert.match(doctor.text, /FAIL {2}EVELYN_PARTNER_ID: not set/);

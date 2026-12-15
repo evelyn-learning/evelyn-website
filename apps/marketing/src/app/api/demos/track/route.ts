@@ -5,6 +5,7 @@ import { connectDB } from "@core/db";
 import { DemoInteraction, DemoSession } from "@/models";
 import type { IGeoLocation } from "@core/models/DemoInteraction";
 import crypto from "crypto";
+import { isAutomatedDemoTraffic, isBotUserAgent } from "@core/demo/bot-filter";
 
 // Simple in-memory cache for IP geolocation (to avoid hitting rate limits)
 const geoCache = new Map<string, { data: IGeoLocation; timestamp: number }>();
@@ -86,12 +87,22 @@ function hashIP(ip: string): string {
   return crypto.createHash("sha256").update(ip + process.env.NEXTAUTH_SECRET || "salt").digest("hex").slice(0, 16);
 }
 
+/** Only a same-site path is kept: the value comes from the browser. */
+function cleanPage(page: unknown): string | undefined {
+  return typeof page === "string" && page.startsWith("/") ? page.slice(0, 200) : undefined;
+}
+
 export async function POST(request: NextRequest) {
   try {
     // Skip tracking for logged-in admin users
     const session = await getServerSession(authOptions);
     if (session?.user) {
       return NextResponse.json({ success: true, skipped: "admin" });
+    }
+
+    // Crawlers are not demo visitors (see bot-filter.ts).
+    if (isBotUserAgent(request.headers.get("user-agent"))) {
+      return NextResponse.json({ success: true, skipped: "bot" });
     }
 
     // Get IP for rate limiting
@@ -114,6 +125,7 @@ export async function POST(request: NextRequest) {
       sessionId,
       duration,
       referrer,
+      page,
       metadata,
       // New client-side fields
       language,
@@ -157,6 +169,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, skipped: "filtered-location" });
     }
 
+    if (isAutomatedDemoTraffic(userAgent, location?.org)) {
+      return NextResponse.json({ success: true, skipped: "bot" });
+    }
+
     const now = new Date();
 
     // Create interaction record
@@ -169,6 +185,7 @@ export async function POST(request: NextRequest) {
       duration: duration || undefined,
       deviceType,
       referrer: referrer || request.headers.get("referer") || undefined,
+      page: cleanPage(page),
       userAgent: userAgent.slice(0, 500), // Limit length
       ipHash: hashIP(ip),
       // Location from IP geolocation
@@ -198,6 +215,7 @@ export async function POST(request: NextRequest) {
               deviceType,
               ipHash: hashIP(ip),
               location: location || undefined,
+              page: cleanPage(page),
               interactions: [],
               "summary.totalInteractions": 0,
               "summary.messageCount": 0,

@@ -2,6 +2,16 @@
 
 All notable changes to `@evelynlearning/tutor`. The package follows semantic versioning.
 
+## 0.1.2
+
+- **The package identifies itself.** Every session token it signs carries an `sdk` claim with the package's name and version (`js/0.1.2`; `js-cli/0.1.2` from the command line, `js-mcp/0.1.2` from the MCP server). Every signed API call (`usage`, `sessions.summary`, the worksheet calls, `doctor`) carries the same value in an `x-evelyn-client` header and a `User-Agent` of the form `evelyn-tutor-js/0.1.2 node/22`. Name and version only: nothing about the machine, the app or the students. The request signature is unchanged (it does not cover headers).
+- `createSessionToken` now refuses a claim named `sdk`, because the package sets it. `SessionTokenPayload` gains the optional `sdk` field.
+- A token is therefore one claim longer than the same claims signed by hand; `verifySessionToken` reads both.
+
+## 0.1.1
+
+- **Languages.** German (`de`) is added to the bundled language list (`BUNDLED_LANGUAGES`, the fallback of `fetchLanguages` and `languages()`) and to the `LessonLanguage` type.
+
 ## 0.1.0
 
 First release.

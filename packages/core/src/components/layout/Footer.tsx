@@ -50,9 +50,11 @@ interface FooterProps {
    * The links are absolute (another host), so they render as plain anchors.
    */
   developerLinks?: FooterLink[];
+  /** Footer "Schools" group (marketing site only). */
+  schoolLinks?: FooterLink[];
 }
 
-export function Footer({ developerLinks }: FooterProps = {}) {
+export function Footer({ developerLinks, schoolLinks }: FooterProps = {}) {
   return (
     <footer className="bg-gray-900 text-gray-300">
       <div className="container-wide py-12 md:py-16">
@@ -177,6 +179,22 @@ export function Footer({ developerLinks }: FooterProps = {}) {
                 </li>
               ))}
             </ul>
+            {schoolLinks && schoolLinks.length > 0 && (
+              <>
+                <h3 className="mt-8 text-sm font-semibold uppercase tracking-wider text-white">
+                  Schools
+                </h3>
+                <ul className="mt-4 space-y-3">
+                  {schoolLinks.map((link) => (
+                    <li key={link.name}>
+                      <Link href={link.href} className="text-sm text-gray-400 hover:text-white transition-colors">
+                        {link.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             {developerLinks && developerLinks.length > 0 && (
               <>
                 <h3 className="mt-8 text-sm font-semibold uppercase tracking-wider text-white">

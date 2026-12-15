@@ -1,5 +1,5 @@
 /**
- * Numbers a learner SAYS in Hindi, French, Spanish, Russian or English words, written as digits.
+ * Numbers a learner SAYS in Hindi, French, Spanish, Russian, German or English words, written as digits.
  *
  * 2026-11-24, with the Hindi, Hinglish, French and Spanish lessons. The recogniser writes a spoken number as a
  * word as often as a digit ("x बराबर चार", "ça fait douze", "la respuesta es treinta y dos", "answer four है"), and
@@ -18,10 +18,15 @@
  * says after "равен", "больше" and "из" are listed beside the plain one. один is a number and "a / one" ("один
  * вопрос", "одну минуту").
  *
+ * 2026-12-13, German: a number is written as ONE word however long it is (einundzwanzig, zweihundertfünfunddreißig,
+ * dreitausendfünfhundert), with the unit said before the ten. No table can list them, so a German word is read by
+ * its parts (germanNumber), and words said one after another are one number only where German would write them as
+ * one ("zwei hundert" is 200; "zwei drei" is not a number). ein is a number and "a" ("ein Drittel", "ein Problem").
+ *
  * One table per language; nothing here names a subject. Pure. Client-safe.
  */
 
-export type NumberWordLanguage = 'hi' | 'fr' | 'es' | 'ru' | 'en';
+export type NumberWordLanguage = 'hi' | 'fr' | 'es' | 'ru' | 'de' | 'en';
 
 /** A word as the tables key it: lower case, Latin accents and the Devanagari nukta dropped, ँ read as ं
  *  (पाँच / पांच, हज़ार / हजार, dieciséis / dieciseis). */
@@ -63,6 +68,55 @@ function valueMap(inOrder: string, more: Record<string, number> = {}): Map<strin
   inOrder.split(/\s+/).filter(Boolean).forEach((entry, i) => { for (const w of entry.split('|')) m.set(norm(w), i); });
   for (const [w, v] of Object.entries(more)) for (const x of w.split('|')) m.set(norm(x), v);
   return m;
+}
+
+// ── German: one word per number ──────────────────────────────────────────────────────────────────────────────
+// Keys are as `norm` leaves them: the umlaut dropped (fünf → funf, zwölf → zwolf), ß kept (dreißig; dreissig is read too).
+const DE_UNIT: Readonly<Record<string, number>> = { ein: 1, zwei: 2, zwo: 2, drei: 3, vier: 4, funf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9 };
+const DE_TEEN: Readonly<Record<string, number>> = { zehn: 10, elf: 11, zwolf: 12, dreizehn: 13, vierzehn: 14, funfzehn: 15, sechzehn: 16, siebzehn: 17, achtzehn: 18, neunzehn: 19 };
+const DE_TEN: Readonly<Record<string, number>> = { zwanzig: 20, 'dreißig': 30, dreissig: 30, vierzig: 40, funfzig: 50, sechzig: 60, siebzig: 70, achtzig: 80, neunzig: 90 };
+const DE_UNIT_AND_TEN = new RegExp(`^(${Object.keys(DE_UNIT).join('|')})und(${Object.keys(DE_TEN).join('|')})$`);
+/** 1–99 as German says it: eins, zwölf, siebzehn, zwanzig, einundzwanzig. `last`: nothing follows it, so "eins" may close it. */
+function germanBelow100(s: string, last: boolean): number | null {
+  if (last && s === 'eins') return 1;
+  if (s in DE_UNIT) return DE_UNIT[s]!;
+  if (s in DE_TEEN) return DE_TEEN[s]!;
+  if (s in DE_TEN) return DE_TEN[s]!;
+  const m = DE_UNIT_AND_TEN.exec(s);
+  return m ? DE_UNIT[m[1]!]! + DE_TEN[m[2]!]! : null;
+}
+/** 1–999: [unit]hundert[[und]rest]. */
+function germanBelow1000(s: string, last: boolean): number | null {
+  const at = s.indexOf('hundert');
+  if (at < 0) return germanBelow100(s, last);
+  const head = s.slice(0, at); let tail = s.slice(at + 7);
+  const h = head === '' ? 1 : DE_UNIT[head];
+  if (!h) return null;
+  if (tail === '') return h * 100;
+  if (tail.startsWith('und') && tail.length > 3) tail = tail.slice(3);
+  const rest = germanBelow100(tail, last);
+  return rest === null ? null : h * 100 + rest;
+}
+/** The value of one German number word as keyed (null and the halves among them), or null when it is not one. */
+function germanNumber(s: string): number | null {
+  if (!s || s.length > 60) return null;
+  if (s === 'null') return 0;
+  if (s === 'anderthalb' || s === 'eineinhalb') return 1.5;
+  if (s === 'zweieinhalb') return 2.5;
+  const at = s.indexOf('tausend');
+  if (at < 0) return germanBelow1000(s, true);
+  const head = s.slice(0, at); let tail = s.slice(at + 7);
+  const k = head === '' ? 1 : germanBelow1000(head, false);
+  if (!k) return null;
+  if (tail === '') return k * 1000;
+  if (tail.startsWith('und') && tail.length > 3) tail = tail.slice(3);
+  const rest = germanBelow1000(tail, true);
+  return rest === null ? null : k * 1000 + rest;
+}
+/** German's "table": every word germanNumber reads. */
+class GermanNumbers extends Map<string, number> {
+  override has(key: string): boolean { return germanNumber(key) !== null; }
+  override get(key: string): number | undefined { return germanNumber(key) ?? undefined; }
 }
 
 const TABLES: Readonly<Record<NumberWordLanguage, NumberWords>> = {
@@ -130,6 +184,19 @@ const TABLES: Readonly<Record<NumberWordLanguage, NumberWords>> = {
     small: setOf('да ну а э эм хм так значит тогда это ответ будет получается получится получилось выходит наверное кажется вроде думаю я мне что нет может быть'),
     notVariable: new Set(),
   },
+  de: {
+    value: new GermanNumbers(),
+    weak: setOf('ein'),
+    point: setOf('komma'),
+    before: setOf('gleich ist sind ergibt macht plus minus mal durch hoch vielleicht'),
+    beforePair: new Set(['ist gleich', 'geteilt durch', 'dividiert durch', 'multipliziert mit', 'kommt raus', 'kommt heraus'].map((p) => p.split(' ').map(norm).join(' '))),
+    after: setOf('plus minus mal geteilt durch gleich hoch'),
+    unit: setOf('prozent grad halb halbe drittel viertel fünftel sechstel siebtel achtel neuntel zehntel hundertstel'),
+    lead: new Set(),
+    close: setOf('glaube denke oder raus heraus'),
+    small: setOf('ja nein nee äh ähm hm also dann das es ist sind die antwort ergebnis ich glaube denke vielleicht macht ergibt kommt raus heraus oder wäre'),
+    notVariable: new Set(),
+  },
   en: {
     value: valueMap('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen', { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100, thousand: 1000 }),
     // "a hundred" is not 100 written twice: a multiplier alone is a number only in a number's place.
@@ -158,6 +225,8 @@ const HINDI_PART: ReadonlyMap<string, number> = new Map([[norm('साढ़े'
  * `words`: the tokens as keyed (norm). French builds 70–99 from 60 and 4 × 20; Hindi has a word for each of 0–99.
  */
 export function numberWordsValue(words: readonly string[], lang: NumberWordLanguage): number | null {
+  // German writes a number as one word: words said apart are one number where they make one written together.
+  if (lang === 'de') return words.length && words.every((w) => germanNumber(w) !== null) && (words.length === 1 || words.every((w) => Number.isInteger(germanNumber(w)!))) ? germanNumber(words.join('')) : null;
   const table = TABLES[lang].value;
   let total = 0; let cur = 0; let open = true; // open: nothing below a hundred has been said in this group yet
   let lastBig = Infinity;
@@ -348,5 +417,5 @@ export function heardNumberWords(text: string, langs: readonly NumberWordLanguag
 /** The number-word languages of a lesson taught in `base` (voice/lesson-language.ts): its own and English. None for
  *  an English lesson (the recogniser writes English numbers as digits already) and for a language with no table. */
 export function numberWordLanguages(base: string | null | undefined): NumberWordLanguage[] {
-  return base === 'hi' || base === 'fr' || base === 'es' || base === 'ru' ? [base, 'en'] : [];
+  return base === 'hi' || base === 'fr' || base === 'es' || base === 'ru' || base === 'de' ? [base, 'en'] : [];
 }

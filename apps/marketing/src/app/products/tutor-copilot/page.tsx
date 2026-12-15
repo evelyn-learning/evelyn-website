@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { FAQ } from '@/components/ui/FAQ';
 import { productFAQs } from '@/data/faqs/products';
 import { DemoTracker } from '@/components/demos/DemoTracker';
+import { LiveDemoOnly, DemoCtaLabel } from '@/components/demos/LiveDemoOnly';
 
 const TutoringCoPilot = dynamic(
   () => import('@/components/demos/TutoringCoPilot'),
@@ -43,7 +44,7 @@ function ProductHero() {
               </p>
               <div className="flex flex-wrap gap-4">
                 <a href="#demo" className="px-6 py-3 bg-white text-orange-600 font-semibold rounded-xl hover:bg-orange-50 transition">
-                  Try Live Demo
+                  <DemoCtaLabel productId="tutor-copilot" />
                 </a>
                 <Link href="/contact?product=tutor-copilot" className="px-6 py-3 bg-transparent border-2 border-white/50 text-white font-semibold rounded-xl hover:bg-white/10 transition">
                   Get Pricing
@@ -86,6 +87,7 @@ function DemoSection() {
   return (
     <section id="demo" className="py-16 bg-slate-900">
       <div className="container-wide">
+        <LiveDemoOnly productId="tutor-copilot">
         <div className="text-center mb-8">
           <span className="inline-flex items-center gap-2 bg-purple-500/20 text-purple-300 px-4 py-1 rounded-full text-sm font-medium mb-4">
             <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
@@ -96,6 +98,7 @@ function DemoSection() {
             Simulate a tutoring session. Send student messages and see real-time AI suggestions.
           </p>
         </div>
+        </LiveDemoOnly>
         <div className="max-w-7xl mx-auto">
           <DemoTracker productId="tutor-copilot" productTitle="AI Tutoring Co-Pilot">
             <TutoringCoPilot />

@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { PORTAL_LINKS } from '@/lib/portal-links';
+import { FEATURED_PRODUCT_IDS, isFeaturedProduct, quietToolsRequestAccess } from '@/config/featuredProducts';
 import {
   getAllProducts,
   productCategories,
@@ -9,7 +10,13 @@ import {
   type DemoStatus,
 } from '@/data/products';
 
-const FLAGSHIP_IDS = ['voice-tutor', 'academy', 'virtual-labs', 'plagiarism-detection', 'essay-ai'];
+// Same six as the Products menu (packages/core Header), in the same order.
+const FLAGSHIP_IDS: string[] = [...FEATURED_PRODUCT_IDS];
+
+/** Tools outside the six show "Request Demo": their page has no live demo. */
+function badgeStatus(product: Product): DemoStatus {
+  return quietToolsRequestAccess() && !isFeaturedProduct(product.id) ? 'request' : product.demoStatus;
+}
 
 function getProductsByIds(ids: string[]): Product[] {
   const all = getAllProducts();
@@ -44,7 +51,7 @@ function HeroSection() {
         <div className="max-w-3xl">
           <span className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-sm border border-white/20 rounded-full px-4 py-2 mb-8">
             <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse" />
-            <span className="text-emerald-300 text-sm font-medium">5 flagship products with live demos</span>
+            <span className="text-emerald-300 text-sm font-medium">6 flagship products with live demos</span>
           </span>
 
           <h1 className="text-4xl md:text-5xl font-bold text-white mb-6">
@@ -143,7 +150,7 @@ function ProductCard({ product }: { product: Product }) {
 
       {/* Footer */}
       <div className="p-4 flex items-center justify-between">
-        <DemoBadge status={product.demoStatus} />
+        <DemoBadge status={badgeStatus(product)} />
         <span className="text-sm text-slate-500 group-hover:text-primary-600 flex items-center gap-1">
           Learn more
           <ArrowRight className="w-3 h-3" />
@@ -168,7 +175,7 @@ function MediumProductCard({ product }: { product: Product }) {
         <p className="text-sm text-slate-500 line-clamp-2">{product.tagline}</p>
       </div>
       <div className="px-5 pb-4 flex items-center justify-between">
-        <DemoBadge status={product.demoStatus} />
+        <DemoBadge status={badgeStatus(product)} />
         <span className="text-sm text-slate-400 group-hover:text-primary-600 flex items-center gap-1">
           <ArrowRight className="w-3 h-3" />
         </span>
@@ -220,6 +227,12 @@ function ProductsSection() {
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
+        </div>
+
+        {/* Everything else, by category */}
+        <div id="more-tools" className="scroll-mt-32 mb-10 border-t border-slate-200 pt-12">
+          <h2 className="text-2xl md:text-3xl font-bold text-slate-900 mb-2">More AI tools</h2>
+          <p className="text-slate-600">The full catalogue, grouped by what each tool does.</p>
         </div>
 
         {/* Category Sections */}

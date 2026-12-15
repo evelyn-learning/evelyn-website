@@ -19,6 +19,8 @@ export interface IDemoInteraction extends Document {
   duration?: number; // seconds spent on demo
   deviceType: "mobile" | "tablet" | "desktop";
   referrer?: string;
+  /** Path of the page the demo was on (recorded since 2026-12-09). */
+  page?: string;
   userAgent?: string;
   ipHash?: string; // Hashed IP for uniqueness without storing actual IP
   // Location data (from IP geolocation)
@@ -66,6 +68,9 @@ const DemoInteractionSchema = new Schema<IDemoInteraction>(
       default: "desktop",
     },
     referrer: {
+      type: String,
+    },
+    page: {
       type: String,
     },
     userAgent: {

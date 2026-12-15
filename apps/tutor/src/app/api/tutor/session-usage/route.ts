@@ -11,6 +11,10 @@ import { TutorSession, type ITutorSession } from "@/models/TutorSession";
 import { extractClientIp } from "@/lib/tutor/recordings/client-ip";
 import { lookupGeo } from "@/lib/tutor/recordings/geo";
 import { checkEmbedAuthAsync, embedEnforceMode } from "@/lib/tutor/portal/embed-token";
+import { CLIENT_SDK_CLAIM, readClientSdk } from "@/lib/tutor/portal/client-sdk";
+import { parseEmbedConfig } from "@/lib/tutor/portal/parse-embed-config";
+import { linkAllowsLanguageSwitch } from "@/lib/tutor/partner-dashboard/usage-records";
+import { noteFirstUse } from "@/lib/tutor/partner-dashboard/first-use";
 import { demoGateSecret } from "@/lib/tutor/demo-gate/gate";
 import { DEMO_GRANT_COOKIE, verifyDemoGrant } from "@/lib/tutor/demo-gate/grant";
 import { isStaleSessionReuse } from "@/lib/tutor/portal/session-id-reuse";
@@ -158,11 +162,19 @@ export async function POST(req: NextRequest) {
     // The verified token's owner (only when a token was verified): a session
     // already owned by another student/partner is never written by this caller.
     let tokenOwner: { studentId?: string; partnerId?: string } | null = null;
+    // Which developer package made the link (portal/client-sdk.ts): the token's `sdk` claim, kept only in
+    // its strict form. A label for the owner's pages: it is read from the token as sent (like the body's
+    // sourcePartnerId when nothing was verified), dropped when the token was checked and failed, and no
+    // decision in this route or in the lesson depends on it.
+    let clientSdk = readClientSdk(parseEmbedConfig<Record<string, unknown>>(token)?.[CLIENT_SDK_CLAIM]);
+    // The link's language-switch option, for the owner's view (same rules as the stamp above).
+    let linkLanguageSwitch = linkAllowsLanguageSwitch(parseEmbedConfig<Record<string, unknown>>(token));
     if (body.studentId) {
       const auth = await checkEmbedAuthAsync({
         token,
         expectedStudentId: String(body.studentId),
         route: "session-usage:POST",
+        sourceHost: body.sourceHost,
       });
       if (!auth.allow) {
         // A whole session went unsaved behind these 401s with nothing in the log to say why (2026-11-11).
@@ -170,6 +182,8 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "unauthorized", reason: auth.reason }, { status: 401 });
       }
       tokenPartnerId = auth.payload?.partner_id ?? null;
+      if (auth.reason !== undefined) clientSdk = undefined;
+      if (auth.reason !== undefined) linkLanguageSwitch = undefined;
       if (auth.payload) {
         if (typeof auth.payload.student_id === "string" && auth.payload.student_id) identityStudentId = auth.payload.student_id.slice(0, 200);
         if (typeof auth.payload.partner_id === "string" && auth.payload.partner_id) identityPartnerId = auth.payload.partner_id.slice(0, 200);
@@ -249,6 +263,8 @@ export async function POST(req: NextRequest) {
     if (identityPartnerId) setOnInsertFields.sourcePartnerId = identityPartnerId;
     if (body.sourceHost && typeof body.sourceHost === 'string')
       setOnInsertFields.sourceHost = body.sourceHost.slice(0, 200);
+    if (clientSdk) setOnInsertFields.clientSdk = clientSdk;
+    if (linkLanguageSwitch !== undefined) setOnInsertFields.linkLanguageSwitch = linkLanguageSwitch;
 
     // Fields that can be updated on every upsert
     if (body.studentName !== undefined)
@@ -524,6 +540,15 @@ export async function POST(req: NextRequest) {
       // Answer from the document as written, not from the pre-write read:
       // the figures then include whatever another mount saved in between.
       attemptPlan = planAttemptSave({ existing: session, attemptStartMs: attemptStart.getTime(), attemptDurationSec: attemptDuration });
+    }
+
+    // The partner's first session row and first completed session are dated once on its account row
+    // (partner-dashboard/first-use.ts). No write once dated; never awaited. The partner is the verified
+    // token's when one was verified, and the row's own otherwise (as the row itself is attributed).
+    const firstUsePartner = tokenOwner?.partnerId ?? (embedEnforceMode() === "off" ? session?.sourcePartnerId : undefined);
+    if (firstUsePartner && session) {
+      if (isNewSession) noteFirstUse(firstUsePartner, "firstSessionStartedAt");
+      if (body.status === "completed") noteFirstUse(firstUsePartner, "firstSessionCompletedAt");
     }
 
     // Learner home (task 4): a completed save starts the learner summary.

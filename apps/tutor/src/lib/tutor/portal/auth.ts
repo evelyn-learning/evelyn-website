@@ -11,7 +11,8 @@
  * explicitly wrapped with `withPortalAuth`.
  */
 
-import { recordPartnerApiCall } from '@/lib/tutor/partner-dashboard/api-log';
+import { apiCallClientFields, apiCallIp, recordPartnerApiCall } from '@/lib/tutor/partner-dashboard/api-log';
+import { noteFirstUse } from '@/lib/tutor/partner-dashboard/first-use';
 import { NextResponse, type NextRequest } from 'next/server';
 import {
   PORTAL_PARTNER_HEADER,
@@ -161,7 +162,10 @@ export function withPortalAuth<C = unknown>(handler: PortalRouteHandler<C>) {
         else if (typeof body?.error === 'string') error = body.error;
       }
       const authed = res.status !== 401;
-      recordPartnerApiCall({ partnerId: req.headers.get(PORTAL_PARTNER_HEADER), authed, method: req.method, pathname: new URL(req.url).pathname, status: res.status, error, startedMs });
+      recordPartnerApiCall({ partnerId: req.headers.get(PORTAL_PARTNER_HEADER), authed, method: req.method, pathname: new URL(req.url).pathname, status: res.status, error, startedMs, ...apiCallClientFields(req.headers), ip: apiCallIp(req.headers) });
+      // The partner's first authenticated call is dated once (partner-dashboard/first-use.ts): 401 is a call
+      // that did not prove who it was, 403 one that is not allowed (suspended, endpoint closed).
+      if (res.status !== 401 && res.status !== 403) noteFirstUse(req.headers.get(PORTAL_PARTNER_HEADER), 'firstApiCallAt');
     } catch { /* never the call's problem */ }
     return res;
   };

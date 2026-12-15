@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { checkDailyLimit } from '@core/utils/rate-limit';
 import { analyzeText } from '@/lib/plagiarism/analyze-text';
+import { schoolGate } from '@/lib/schools/session';
+import { PUBLIC_FREE_CHECKS_PER_DAY, PUBLIC_FREE_LIMIT_MESSAGE, publicPaidToolFromReferer } from '@/lib/schools/core';
 
 interface RateLimitEntry { count: number; resetTime: number; }
 const rateLimitStore = new Map<string, RateLimitEntry>();
@@ -29,13 +31,20 @@ function checkRateLimit(ip: string): boolean {
 export async function POST(request: NextRequest) {
   const ip = getIP(request);
 
-  if (!checkRateLimit(ip)) {
-    return NextResponse.json({ error: 'Too many requests. Please wait a moment.' }, { status: 429 });
-  }
+  // A signed-in school member is counted against the school, not against
+  // the public per-IP limits (a whole school shares one IP address).
+  const gate = await schoolGate(request, 'plagiarism', 'single');
+  if (gate.kind === 'blocked') return gate.response;
 
-  const daily = checkDailyLimit(ip, 'showcase-medium', 50);
-  if (!daily.allowed) {
-    return NextResponse.json({ error: 'Daily usage limit reached. Please try again tomorrow.' }, { status: 429 });
+  if (gate.kind === 'public') {
+    if (!checkRateLimit(ip)) {
+      return NextResponse.json({ error: 'Too many requests. Please wait a moment.' }, { status: 429 });
+    }
+
+    const daily = checkDailyLimit(ip, 'showcase-medium', 50);
+    if (!daily.allowed) {
+      return NextResponse.json({ error: 'Daily usage limit reached. Please try again tomorrow.' }, { status: 429 });
+    }
   }
 
   try {
@@ -50,7 +59,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Please provide at least 50 words.' }, { status: 400 });
     }
 
+    // The public product page: one free check per browser, and this many per connection per day.
+    if (
+      gate.kind === 'public' &&
+      publicPaidToolFromReferer(request.headers.get('referer')) &&
+      !checkDailyLimit(ip, 'free-plagiarism', PUBLIC_FREE_CHECKS_PER_DAY).allowed
+    ) {
+      return NextResponse.json({ error: PUBLIC_FREE_LIMIT_MESSAGE }, { status: 429 });
+    }
+
     const result = await analyzeText({ text, context });
+    if (gate.kind === 'school') await gate.record();
     return NextResponse.json({ result });
   } catch (error) {
     console.error('Plagiarism analysis error:', error);
