@@ -36,6 +36,9 @@ export const boardChoiceSaid = (c: BoardChoice): string => `${c.n}. ${c.text}`;
 type Listener = (choice: BoardChoice) => void;
 let listener: Listener | null = null;
 const chosen = new Map<string, number>();
+let lastTapMs = 0;
+/** Two taps closer than this are one (a double tap). */
+const TAP_APART_MS = 1500;
 
 /** A lesson that takes taps on choices listens here; the board draws buttons only while one does. */
 export function onBoardChoice(fn: Listener): () => void {
@@ -43,9 +46,13 @@ export function onBoardChoice(fn: Listener): () => void {
   return () => { if (listener === fn) listener = null; };
 }
 export const boardChoicesLive = (): boolean => listener !== null;
-/** The student tapped a choice of the note `noteId`. One tap a note. */
-export function tapBoardChoice(noteId: string, choice: BoardChoice): boolean {
-  if (!listener || chosen.has(noteId)) return false;
+/** The student tapped a choice of the note `noteId`. A wrong choice is not the end of the question (local test
+ *  embed-1797346585169: told "not quite, look at the three forms again", the buttons were dead), so another choice can be
+ *  tapped; the same one again, or a second tap at once, is not taken. */
+export function tapBoardChoice(noteId: string, choice: BoardChoice, nowMs: number = Date.now()): boolean {
+  if (!listener || chosen.get(noteId) === choice.n || nowMs - lastTapMs < TAP_APART_MS) return false;
+  lastTapMs = nowMs;
+  chosen.delete(noteId);
   chosen.set(noteId, choice.n);
   if (chosen.size > 200) chosen.delete(chosen.keys().next().value as string);
   listener(choice);

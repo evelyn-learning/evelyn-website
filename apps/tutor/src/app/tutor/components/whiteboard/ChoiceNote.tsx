@@ -12,9 +12,9 @@ export default function ChoiceNote({ noteId, choices, hint }: { noteId: string; 
       {choices.lead && <p className="mb-2 text-lg"><InlineMathText text={choices.lead} /></p>}
       <div className="grid gap-2">
         {choices.choices.map((c) => (
-          <button key={c.n} type="button" disabled={taken !== null} data-choice={c.n}
+          <button key={c.n} type="button" disabled={taken === c.n} data-choice={c.n}
             onClick={() => { if (tapBoardChoice(noteId, c)) setTaken(c.n); }}
-            className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-lg transition-colors ${taken === c.n ? 'border-blue-500 bg-blue-50' : taken !== null ? 'border-slate-200 bg-white opacity-60' : 'border-slate-300 bg-white hover:border-blue-400 hover:bg-blue-50 active:bg-blue-100'}`}>
+            className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-lg transition-colors ${taken === c.n ? 'border-blue-500 bg-blue-50' : 'border-slate-300 bg-white hover:border-blue-400 hover:bg-blue-50 active:bg-blue-100'}`}>
             <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-base font-semibold ${taken === c.n ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700'}`}>{c.n}</span>
             <span className="min-w-0"><InlineMathText text={c.text} /></span>
           </button>

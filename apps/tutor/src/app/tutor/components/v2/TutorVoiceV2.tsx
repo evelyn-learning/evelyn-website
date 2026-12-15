@@ -131,7 +131,7 @@ const BOARD_HOLD_MAX_MS = 45000;
 const AFTER_NOTE_MS = 45_000;
 
 /** Switched off by hand, the recogniser still gets this much silence, so words said just before the switch end as a turn (useCartesiaInkWS setMuted). */
-const MUTE_TAIL_MS = 1500;
+const MUTE_TAIL_MS = 4000;
 
 export default function TutorVoiceV2(props: TutorVoiceV2Props) {
   const S = useSessionStrings();

@@ -1445,7 +1445,8 @@ async function main() {
       let got = '';
       check('choices: no tap is taken while no lesson listens', !bc.boardChoicesLive() && !bc.tapBoardChoice('n1', c!.choices[0]!));
       const off = bc.onBoardChoice((x) => { got = bc.boardChoiceSaid(x); });
-      check('choices: a tap reaches the lesson as the number and its answer, once a note', bc.tapBoardChoice('n1', c!.choices[0]!) && got === '1. que tu sois' && !bc.tapBoardChoice('n1', c!.choices[1]!) && bc.boardChoiceTaken('n1') === 1);
+      check('choices: a tap reaches the lesson as the number and its answer, once a note', bc.tapBoardChoice('n1', c!.choices[0]!, 10_000) && got === '1. que tu sois' && !bc.tapBoardChoice('n1', c!.choices[1]!, 10_500) && !bc.tapBoardChoice('n1', c!.choices[0]!, 20_000) && bc.boardChoiceTaken('n1') === 1);
+      check('choices: after a wrong choice another one can be tapped', bc.tapBoardChoice('n1', c!.choices[1]!, 30_000) && got === '2. que tu es' && bc.boardChoiceTaken('n1') === 2);
       off();
       check('choices: the lesson gone, taps stop', !bc.boardChoicesLive());
     }
