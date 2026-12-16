@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { PLAGIARISM_VERDICTS, getVerdict } from './constants';
+import { WEB_SEARCH_UNAVAILABLE_NOTICE, webSearchMissing } from '@/lib/plagiarism/report';
 import type { EnhancedAnalysisResult } from './types';
 
 interface PlagiarismPanelProps {
@@ -11,6 +12,7 @@ interface PlagiarismPanelProps {
 export default function PlagiarismPanel({ result }: PlagiarismPanelProps) {
   const { plagiarism } = result;
   const verdict = getVerdict(plagiarism.score, PLAGIARISM_VERDICTS);
+  const noWebSearch = webSearchMissing(result);
 
   return (
     <div className={`p-5 rounded-xl border ${verdict.border} ${verdict.bg}`}>
@@ -49,6 +51,12 @@ export default function PlagiarismPanel({ result }: PlagiarismPanelProps) {
         </span>
         <span>Copied</span>
       </div>
+
+      {noWebSearch && (
+        <p role="note" className="mb-3 px-3 py-2 bg-amber-50 border border-amber-300 rounded-lg text-xs font-medium text-amber-900">
+          {WEB_SEARCH_UNAVAILABLE_NOTICE}
+        </p>
+      )}
 
       {/* Copyscape overall match indicator */}
       {plagiarism.copyscapePercent != null && plagiarism.copyscapePercent > 0 && (
@@ -117,7 +125,9 @@ export default function PlagiarismPanel({ result }: PlagiarismPanelProps) {
 
       {plagiarism.sourceMatches.length === 0 && (
         <p className="text-xs text-gray-500 italic">
-          No source matches found. Web search and pattern analysis found no plagiarism indicators.
+          {noWebSearch
+            ? 'Pattern analysis found no plagiarism indicators.'
+            : 'No source matches found. Web search and pattern analysis found no plagiarism indicators.'}
         </p>
       )}
     </div>

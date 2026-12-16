@@ -12,9 +12,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ courses });
   } catch (err) {
     if (err instanceof GoogleAuthError) {
-      return NextResponse.json({ error: err.message, code: err.code }, { status: 401 });
+      return NextResponse.json({ error: 'Please reconnect Google Classroom.', code: err.code }, { status: 401 });
     }
-    const msg = err instanceof Error ? err.message : 'Failed to list courses';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error('[classroom.courses] Failed to list courses:', err);
+    return NextResponse.json({ error: 'Your courses could not be loaded. Please try again.' }, { status: 500 });
   }
 }

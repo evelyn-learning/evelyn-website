@@ -16,9 +16,9 @@ export async function GET(
     return NextResponse.json({ submissions });
   } catch (err) {
     if (err instanceof GoogleAuthError) {
-      return NextResponse.json({ error: err.message, code: err.code }, { status: 401 });
+      return NextResponse.json({ error: 'Please reconnect Google Classroom.', code: err.code }, { status: 401 });
     }
-    const msg = err instanceof Error ? err.message : 'Failed to list submissions';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error('[classroom.submissions] Failed to list submissions:', err);
+    return NextResponse.json({ error: 'Submissions could not be loaded. Please try again.' }, { status: 500 });
   }
 }

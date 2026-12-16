@@ -16,9 +16,9 @@ export async function GET(
     return NextResponse.json({ assignments });
   } catch (err) {
     if (err instanceof GoogleAuthError) {
-      return NextResponse.json({ error: err.message, code: err.code }, { status: 401 });
+      return NextResponse.json({ error: 'Please reconnect Google Classroom.', code: err.code }, { status: 401 });
     }
-    const msg = err instanceof Error ? err.message : 'Failed to list assignments';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error('[classroom.assignments] Failed to list assignments:', err);
+    return NextResponse.json({ error: 'Assignments could not be loaded. Please try again.' }, { status: 500 });
   }
 }

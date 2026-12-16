@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { schoolGate } from '@/lib/schools/session';
 import { checkDailyLimit } from '@core/utils/rate-limit';
 import { checkCopyscape, type CopyscapeResult } from '@core/utils/copyscape';
+import { COMPARE_MAX_TOKENS, parseReport } from '@/lib/plagiarism/report';
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -119,7 +120,7 @@ Analyze both versions independently for AI generation and plagiarism, then compa
     const [response, originalCopyscape, revisedCopyscape] = await Promise.all([
       anthropic.messages.create({
         model: 'claude-sonnet-4-6',
-        max_tokens: 4000,
+        max_tokens: COMPARE_MAX_TOKENS,
         system: systemPrompt,
         messages: [{ role: 'user', content: userPrompt }],
       }),
@@ -130,12 +131,7 @@ Analyze both versions independently for AI generation and plagiarism, then compa
     const textContent = response.content.find(block => block.type === 'text');
     const responseText = textContent?.type === 'text' ? textContent.text : '';
 
-    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      return NextResponse.json({ error: 'Comparison failed. Please try again.' }, { status: 500 });
-    }
-
-    const parsed = JSON.parse(jsonMatch[0]);
+    const parsed = parseReport(responseText, response.stop_reason);
 
     // Add verdicts and merge Copyscape results
     const addVerdicts = (
@@ -192,6 +188,7 @@ Analyze both versions independently for AI generation and plagiarism, then compa
           score: plagScore,
           sourceMatches,
           copyscapePercent: copyscapePercent > 0 ? copyscapePercent : undefined,
+          webSearchRan: copyscape !== null,
           verdict: plagScore <= 15 ? 'No significant matches found'
             : plagScore <= 35 ? 'Minor similarities detected'
             : plagScore <= 60 ? 'Notable similarities — review recommended'
@@ -217,7 +214,8 @@ Analyze both versions independently for AI generation and plagiarism, then compa
       },
     };
 
-    if (gate.kind === 'school') await gate.record();
+    // Not charged when the web search did not run for both versions.
+    if (gate.kind === 'school' && originalCopyscape && revisedCopyscape) await gate.record();
     return NextResponse.json({ result });
   } catch (error) {
     console.error('Comparison error:', error);

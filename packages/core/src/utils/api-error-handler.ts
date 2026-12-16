@@ -108,7 +108,8 @@ export function handleFetchError(error: unknown): APIErrorInfo {
 
   return {
     type: 'unknown',
-    message: error instanceof Error ? error.message : ERROR_MESSAGES.unknown,
+    // Never the raw message: it can be a JSON parser or library error.
+    message: ERROR_MESSAGES.unknown,
     retryable: true,
   };
 }

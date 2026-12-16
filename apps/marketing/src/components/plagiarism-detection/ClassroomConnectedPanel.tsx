@@ -73,7 +73,7 @@ export default function ClassroomConnectedPanel({
         }
         setCourses(data.courses || []);
       } catch (err) {
-        if (!cancelled) setCoursesError(err instanceof Error ? err.message : 'Failed to load courses');
+        if (!cancelled) setCoursesError('Your courses could not be loaded. Please try again.');
       } finally {
         if (!cancelled) setCoursesLoading(false);
       }
@@ -224,7 +224,7 @@ export default function ClassroomConnectedPanel({
         });
       }
     } catch (err) {
-      setAnalyzeError(err instanceof Error ? err.message : 'Batch analysis failed');
+      setAnalyzeError('The submissions could not be analyzed. Please try again.');
     } finally {
       setAnalyzing(false);
     }

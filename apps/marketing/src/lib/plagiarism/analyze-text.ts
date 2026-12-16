@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { checkCopyscape, type CopyscapeResult } from '@core/utils/copyscape';
+import { REPORT_MAX_TOKENS, parseReport } from './report';
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -32,6 +33,8 @@ export interface AnalyzeResult {
     verdict: string;
     sourceMatches: SourceMatchResult[];
     copyscapePercent?: number;
+    /** false = the web search did not run, so the score is the model's estimate only. */
+    webSearchRan?: boolean;
   };
   overallScore: number;
   overallVerdict: string;
@@ -252,7 +255,7 @@ IMPORTANT:
   const [claudeResponse, copyscapeResult] = await Promise.all([
     anthropic.messages.create({
       model: 'claude-sonnet-4-6',
-      max_tokens: 3000,
+      max_tokens: REPORT_MAX_TOKENS,
       // temperature: 0 makes Claude near-deterministic for identical input —
       // teachers re-running the same submission should see the same scores.
       temperature: 0,
@@ -264,10 +267,7 @@ IMPORTANT:
 
   const textContent = claudeResponse.content.find(b => b.type === 'text');
   const responseText = textContent?.type === 'text' ? textContent.text : '';
-  const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) throw new Error('Analysis response could not be parsed.');
-
-  const parsed = JSON.parse(jsonMatch[0]);
+  const parsed = parseReport(responseText, claudeResponse.stop_reason);
 
   const copyscapeMatches = mergeCopyscapeResults(copyscapeResult, parsed);
   const claudePlagScore = parsed.plagiarism?.score ?? 0;
@@ -355,6 +355,7 @@ IMPORTANT:
       score: plagScore,
       sourceMatches: copyscapeMatches,
       copyscapePercent: copyscapePercent > 0 ? copyscapePercent : undefined,
+      webSearchRan: copyscapeResult !== null,
       verdict: getVerdict(plagScore, plagVerdicts),
     },
     overallScore,

@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ ok: true });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'disconnect_failed';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error('[auth.google] disconnect_failed:', err);
+    return NextResponse.json({ error: 'Google could not be disconnected. Please try again.' }, { status: 500 });
   }
 }

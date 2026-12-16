@@ -47,6 +47,7 @@ export interface EnhancedAnalysisResult {
     verdict: string;
     sourceMatches: SourceMatch[];
     copyscapePercent?: number; // overall % matched by Copyscape
+    webSearchRan?: boolean;    // false = the web search did not run; absent on older saved results
   };
   overallScore: number;
   overallVerdict: string;

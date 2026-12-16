@@ -64,8 +64,8 @@ export async function GET(req: NextRequest) {
       .lean();
     return NextResponse.json({ items });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Failed to load history';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error('[plagiarism.history] Failed to load history:', err);
+    return NextResponse.json({ error: 'History could not be loaded. Please try again.' }, { status: 500 });
   }
 }
 
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ id: String(doc._id) });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Failed to save history';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error('[plagiarism.history] Failed to save history:', err);
+    return NextResponse.json({ error: 'The result could not be saved to history.' }, { status: 500 });
   }
 }

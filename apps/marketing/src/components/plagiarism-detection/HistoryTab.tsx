@@ -49,7 +49,7 @@ export default function HistoryTab() {
       }
       setItems(data.items || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load history');
+      setError('History could not be loaded. Please try again.');
     } finally {
       setLoading(false);
     }

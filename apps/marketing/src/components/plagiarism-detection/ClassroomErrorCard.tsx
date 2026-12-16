@@ -19,11 +19,12 @@ const MESSAGES: Record<string, string> = {
   callback_failed: 'Sign-in failed. Please try connecting again.',
   access_denied: 'Permission was denied at the consent screen. Reconnect and accept the requested scopes.',
   INVALID_GRANT: 'Your Google Classroom access has expired or was revoked. Please reconnect.',
+  REFRESH_FAILED: 'Your Google Classroom connection needs to be renewed. Please reconnect.',
   NOT_CONNECTED: 'No Classroom connection found for this teacher.',
 };
 
 export default function ClassroomErrorCard({ errorCode, onReconnect }: Props) {
-  const message = MESSAGES[errorCode] || `Connection error (${errorCode}). Please reconnect.`;
+  const message = MESSAGES[errorCode] || 'Connection error. Please reconnect.';
   return (
     <div className="bg-white rounded-2xl shadow-lg p-8 text-center border border-red-200">
       <div className="max-w-md mx-auto">

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { listSubmissions } from '@/lib/google/classroom-client';
 import { extractTextFromDriveFile } from '@/lib/google/drive-extract';
 import { analyzeText, type AnalyzeContext } from '@/lib/plagiarism/analyze-text';
+import { webSearchMissing } from '@/lib/plagiarism/report';
 import { GoogleAuthError } from '@/lib/google/token-refresh';
 import type { ClassroomSubmission } from '@/lib/google/types';
 import { schoolGate, memberTeacherId } from '@/lib/schools/session';
@@ -107,7 +108,10 @@ async function processOne(
       driveFileId: attachment.driveFileId,
       submittedAt: sub.submittedAt,
       status: 'error',
-      error: msg,
+      // The detail above is for our log; the teacher gets plain wording.
+      error: msg.startsWith('Unsupported Drive attachment')
+        ? 'This file type is not supported. Please use a Google Doc, Word, PDF or text file.'
+        : 'This submission could not be analyzed. Please try again.',
     };
   }
 }
@@ -158,7 +162,8 @@ export async function POST(
       processOne(teacherId, sub, body.context)
     );
 
-    if (gate.kind === 'school') await gate.record(analyzed.filter(a => a.status === 'complete').length);
+    // A check whose web search did not run is not charged.
+    if (gate.kind === 'school') await gate.record(analyzed.filter(a => a.result && !webSearchMissing(a.result)).length);
 
     const skipped = submissions
       .filter(s => s.attachments.length === 0)
@@ -176,9 +181,9 @@ export async function POST(
     return NextResponse.json({ submissions: [...analyzed, ...skipped] });
   } catch (err) {
     if (err instanceof GoogleAuthError) {
-      return NextResponse.json({ error: err.message, code: err.code }, { status: 401 });
+      return NextResponse.json({ error: 'Please reconnect Google Classroom.', code: err.code }, { status: 401 });
     }
-    const msg = err instanceof Error ? err.message : 'Batch analysis failed';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error('[classroom.analyze] failed:', err);
+    return NextResponse.json({ error: 'The submissions could not be analyzed. Please try again.' }, { status: 500 });
   }
 }

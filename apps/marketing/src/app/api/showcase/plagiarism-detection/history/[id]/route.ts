@@ -29,8 +29,8 @@ export async function GET(
     }
     return NextResponse.json({ item });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Failed to load';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error('[plagiarism.history] Failed to load:', err);
+    return NextResponse.json({ error: 'This result could not be loaded. Please try again.' }, { status: 500 });
   }
 }
 
@@ -53,7 +53,7 @@ export async function DELETE(
     }
     return NextResponse.json({ ok: true });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Failed to delete';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error('[plagiarism.history] Failed to delete:', err);
+    return NextResponse.json({ error: 'This result could not be deleted. Please try again.' }, { status: 500 });
   }
 }

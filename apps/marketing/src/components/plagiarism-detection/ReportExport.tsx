@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { WEB_SEARCH_UNAVAILABLE_NOTICE, webSearchMissing } from '@/lib/plagiarism/report';
 import type { EnhancedAnalysisResult, ReportMetadata } from './types';
 import { formatReportDate } from './utils';
 
@@ -91,6 +92,10 @@ export default function ReportExport({ result, submittedText, enabled = true, co
 
     const recsHTML = result.recommendations.map(r => `<li style="margin-bottom: 4px;">${r}</li>`).join('');
 
+    const noWebSearchHTML = (r: EnhancedAnalysisResult) => webSearchMissing(r)
+      ? `<p style="font-size: 12px; color: #78350f; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 6px; padding: 8px 12px; margin: 12px 0;"><strong>Note:</strong> ${WEB_SEARCH_UNAVAILABLE_NOTICE}</p>`
+      : '';
+
     let comparisonHTML = '';
     if (opts?.isComparison && opts.comparisonData) {
       const cd = opts.comparisonData;
@@ -137,6 +142,7 @@ export default function ReportExport({ result, submittedText, enabled = true, co
             <div class="verdict">${rv.plagiarism.verdict}</div>
           </div>
         </div>
+        ${noWebSearchHTML(rv)}
         ${rv.annotations.length > 0 ? `<h3 style="font-size: 14px; margin-top: 16px;">Revised Submission &mdash; Flagged Passages</h3>${revisedFlaggedHTML}` : '<p style="color: #16a34a; font-size: 13px;">No flagged passages in revised submission.</p>'}
 
         ${cd.changes.removedText.length > 0 ? `<h3 style="font-size: 14px; margin-top: 16px;">Removed Passages</h3>${cd.changes.removedText.map(t => `<div style="padding: 8px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; margin-bottom: 6px; font-size: 13px; color: #991b1b; text-decoration: line-through; font-style: italic;">"${t}"</div>`).join('')}` : ''}
@@ -206,6 +212,8 @@ export default function ReportExport({ result, submittedText, enabled = true, co
   </div>
 
   ${result.aiDetection.modelAttribution ? `<p style="font-size: 13px; color: #7c3aed; font-style: italic;">${result.aiDetection.modelAttribution}</p>` : ''}
+
+  ${noWebSearchHTML(result)}
 
   ${result.plagiarism.sourceMatches.length > 0 ? `<h2>Plagiarism Source Matches</h2>
   ${result.plagiarism.copyscapePercent ? `<p style="font-size: 12px; color: #1d4ed8; margin-bottom: 12px;">Web search found ${result.plagiarism.copyscapePercent}% of submitted text matching online sources.</p>` : ''}

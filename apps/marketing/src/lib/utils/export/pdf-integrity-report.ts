@@ -1,4 +1,5 @@
 import { sanitize as baseSanitize } from '@core/utils/export/pdf-course-export';
+import { WEB_SEARCH_UNAVAILABLE_NOTICE, webSearchMissing } from '@/lib/plagiarism/report';
 import type { EnhancedAnalysisResult, ReportMetadata } from '@/components/plagiarism-detection/types';
 
 export interface ComparisonPDFData {
@@ -178,6 +179,11 @@ export async function exportIntegrityReportPDF(
   const plVLines: string[] = pdf.splitTextToSize(sanitizeForPDF(result.plagiarism.verdict), cardWidth - 10);
   pdf.text(plVLines, rightX + 4, y + 24);
   y += 36;
+
+  if (webSearchMissing(result)) {
+    drawWrappedText(`Note: ${WEB_SEARCH_UNAVAILABLE_NOTICE}`, margin, contentWidth, { size: 9, style: 'bold', color: [146, 64, 14] });
+    y += 4;
+  }
 
   // ── Plagiarism Source Matches ──
   const sourceMatches = result.plagiarism.sourceMatches || [];
@@ -473,6 +479,11 @@ export async function exportIntegrityReportPDF(
     pdf.text(rvPlVLines, rightX + 4, y + 24);
     y += 36;
 
+    if (webSearchMissing(rv)) {
+      drawWrappedText(`Note: ${WEB_SEARCH_UNAVAILABLE_NOTICE}`, margin, contentWidth, { size: 9, style: 'bold', color: [146, 64, 14] });
+      y += 4;
+    }
+
     // Revised flagged passages
     const rvAnnotations = rv.annotations || [];
     if (rvAnnotations.length > 0) {
@@ -657,6 +668,11 @@ export async function generateIntegrityReportBlob(
   drawWrappedText(`AI Detection: ${result.aiDetection.score}% -- ${result.aiDetection.verdict}`, margin, contentWidth, { size: 10, style: 'normal', color: [88, 28, 135], lineHeight: 6 });
   drawWrappedText(`Plagiarism: ${result.plagiarism.score}% -- ${result.plagiarism.verdict}`, margin, contentWidth, { size: 10, style: 'normal', color: [154, 52, 18], lineHeight: 6 });
   y += 4;
+
+  if (webSearchMissing(result)) {
+    drawWrappedText(`Note: ${WEB_SEARCH_UNAVAILABLE_NOTICE}`, margin, contentWidth, { size: 9, style: 'bold', color: [146, 64, 14] });
+    y += 4;
+  }
 
   // Source Matches
   const blobSourceMatches = result.plagiarism.sourceMatches || [];

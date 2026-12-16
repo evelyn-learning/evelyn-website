@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { checkDailyLimit } from '@core/utils/rate-limit';
 import { analyzeText } from '@/lib/plagiarism/analyze-text';
+import { webSearchMissing } from '@/lib/plagiarism/report';
 import { schoolGate } from '@/lib/schools/session';
 import { PUBLIC_FREE_CHECKS_PER_DAY, PUBLIC_FREE_LIMIT_MESSAGE, publicPaidToolFromReferer } from '@/lib/schools/core';
 
@@ -69,7 +70,8 @@ export async function POST(request: NextRequest) {
     }
 
     const result = await analyzeText({ text, context });
-    if (gate.kind === 'school') await gate.record();
+    // A check whose web search did not run is not charged.
+    if (gate.kind === 'school' && !webSearchMissing(result)) await gate.record();
     return NextResponse.json({ result });
   } catch (error) {
     console.error('Plagiarism analysis error:', error);

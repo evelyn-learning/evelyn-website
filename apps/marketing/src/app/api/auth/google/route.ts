@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
     });
     return NextResponse.redirect(url);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'OAuth initiation failed';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error('[auth.google] OAuth initiation failed:', err);
+    return NextResponse.json({ error: 'Google sign-in is not available right now. Please try again later.' }, { status: 500 });
   }
 }
