@@ -4,6 +4,9 @@ import { assertSchemaSupported, isStrictSchema, parseJsonReply, validate } from 
 import type { ModelCall, Role } from "./types";
 import { sameModel } from "./vendors/anthropic";
 
+// These cases drive the reader roles (intake, compare) through the Gemini fake; the default reader is Claude Sonnet 5.6 (models.ts).
+process.env.KEYSTONE_INTAKE_MODEL = "gemini";
+
 // Fake keys for this process only: every request goes to a fake fetch.
 for (const k of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "GEMINI_API_KEY"]) process.env[k] = "test-key";
 delete process.env.KEYSTONE_PIPELINE_LIVE;
@@ -79,8 +82,14 @@ const geminiText = (text: string, finishReason = "STOP") => geminiMsg({ candidat
 
 // MODEL_FOR: vendor by role (spec §5, §12)
 {
-  const want: Record<Role, string> = { solver1: "anthropic", author: "anthropic", solver2: "openai", working: "openai", audit: "openai", solver3Text: "deepseek", solver3Image: "gemini", compare: "gemini", intake: "gemini", animator: "anthropic" };
+  const want: Record<Role, string> = { solver1: "anthropic", author: "anthropic", solver2: "openai", working: "openai", audit: "openai", solver3Text: "deepseek", solver3Image: "gemini", compare: "anthropic", intake: "anthropic", animator: "anthropic" };
+  delete process.env.KEYSTONE_INTAKE_MODEL; // the default: the reader roles are Claude Sonnet 5.6
   for (const [r, v] of Object.entries(want)) assert.equal(MODEL_FOR[r as Role].vendor, v, r);
+  assert.equal(MODEL_FOR.intake.model, "claude-sonnet-5-6");
+  assert.equal(MODEL_FOR.solver3Image.vendor, "gemini", "the picture tie-break stays Gemini");
+  process.env.KEYSTONE_INTAKE_MODEL = "gemini"; // the switch back, used by the Gemini cases below
+  assert.equal(MODEL_FOR.intake.vendor, "gemini");
+  assert.equal(MODEL_FOR.compare.vendor, "gemini");
   for (const spec of Object.values(MODEL_FOR)) assert.ok(spec.model && spec.pricePerMTokIn > 0 && spec.pricePerMTokOut > 0);
 }
 
@@ -197,6 +206,12 @@ async function main() {
     const content = f.seen[0].body.messages[0].content;
     assert.deepEqual(content[0], { type: "image", source: { type: "base64", media_type: "image/png", data: "AQID" } });
     assert.deepEqual(content[1], { type: "text", text: "reply with json" });
+    // a labelled picture: its line comes just before it
+    const fl = fakeFetch([anthropicMsg([{ type: "text", text: '{"ok":true}' }])]);
+    await callModel(call("solver1", { images: [{ mime: "image/png", data: new Uint8Array([1, 2, 3]), label: "The next picture is the file a.png. It is the picture of choice A." }] }), deps(fl.fn));
+    const lc = fl.seen[0].body.messages[0].content;
+    assert.deepEqual(lc[0], { type: "text", text: "The next picture is the file a.png. It is the picture of choice A." });
+    assert.equal(lc[1].type, "image"); assert.equal(lc.length, 3);
     // an image type Claude cannot take → shape, no HTTP
     const g = fakeFetch([anthropicMsg([{ type: "text", text: '{"ok":true}' }])]);
     const r = await callModel(call("solver1", { images: [{ mime: "image/heic", data: new Uint8Array([1]) }] }), deps(g.fn));
@@ -236,6 +251,11 @@ async function main() {
     assert.equal(f.seen.length, 2);
     const parts = f.seen[1].body.messages[1].content;
     assert.deepEqual(parts[1], { type: "image_url", image_url: { url: "data:image/jpeg;base64,/w==" } });
+    const fl = fakeFetch([openaiMsg({ content: '{"ok":true}' })]);
+    await callModel(call("solver2", { images: [{ mime: "image/jpeg", data: new Uint8Array([255]), label: "The next picture is the file b.jpg." }] }), deps(fl.fn));
+    const lp = fl.seen[0].body.messages[1].content;
+    assert.deepEqual(lp[1], { type: "text", text: "The next picture is the file b.jpg." });
+    assert.equal(lp[2].type, "image_url");
   }
 
   // openai: HTTP 400 is not retried

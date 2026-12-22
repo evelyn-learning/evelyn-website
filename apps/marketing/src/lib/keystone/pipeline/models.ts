@@ -59,6 +59,17 @@ const GEMINI: ModelSpec = {
   priceChanges: [{ from: "2026-12-01", pricePerMTokIn: 4, pricePerMTokOut: 20 }],
 };
 
+// The reader (completeness check, level reading, comparison of written answers) is Claude Sonnet 5.6 since
+// 2026-12-22 (Praveen): on the 40-item trial of Castle Rock's second set it gave the same completeness verdict as
+// Gemini on 38 of 40 and cost $0.27 against $4.52 (Gemini's price doubled on 2026-12-01). Gemini stays the third
+// solver for items with pictures. Back to Gemini: KEYSTONE_INTAKE_MODEL=gemini.
+const SONNET: ModelSpec = {
+  // Claude Sonnet 5.6: $2 in / $10 out. Source: claude-api skill model table (cached 2026-12-10), read 2026-12-22.
+  vendor: "anthropic", model: "claude-sonnet-5-6", pricePerMTokIn: 2, pricePerMTokOut: 10,
+};
+// Read at each use, so a script or a test can set the variable after this module has loaded.
+const reader = (): ModelSpec => (process.env.KEYSTONE_INTAKE_MODEL === "gemini" ? GEMINI : SONNET);
+
 // Rates for the Claude models Anthropic's refusal fallback may serve a reply
 // with, so a fallen-back reply is priced at the serving model's rates. An
 // unknown serving model is priced at the requested model's rates.
@@ -84,8 +95,8 @@ export const MODEL_FOR: Record<Role, ModelSpec> = {
   audit: GPT,
   solver3Text: DEEPSEEK,
   solver3Image: GEMINI,
-  compare: GEMINI,
-  intake: GEMINI,
+  get compare() { return reader(); },
+  get intake() { return reader(); },
   // Animated solutions: writes one item's spec.json + figure.svg (+ board.js) (animated/author.ts).
   animator: CLAUDE,
 };

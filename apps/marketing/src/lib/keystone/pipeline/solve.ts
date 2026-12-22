@@ -93,7 +93,15 @@ function responseLine(r: ResponseForm, several: boolean): string {
   }
 }
 
-function formInstruction(f: AnswerForm): string {
+/** Blanks the question shows ("____" in questionAsText). */
+export const blankCount = (item: ItemDoc) => (questionAsText(item).match(/_{4,}/g) ?? []).length;
+
+/** One typed answer for several blanks (Alberta's numerical-response ordering and matching items: "the categories
+ * are ____, ____, ____", key 53124): the entries are typed as one run (item 190359, 2026-12-22). */
+const codedLine = (blanks: number) =>
+  `This question shows ${blanks} blanks but takes ONE typed answer: the entry for each blank, in the order of the blanks, typed as one run with nothing between them (for example 3142). An entry is the number or letter the question gives the thing it names; the items of a numbered list count 1, 2, 3… in the order shown. Give that run in "value" as kind "number" (kind "labels" with the one value if it is not all digits).`;
+
+function formInstruction(f: AnswerForm, blanks = 0): string {
   const head = "Answer form (fill only the field for your kind; leave the others empty: [] or \"\"; leave \"responses\" as []):";
   const ids = f.responses[0]?.identifiers ?? [];
   switch (f.form) {
@@ -102,8 +110,10 @@ function formInstruction(f: AnswerForm): string {
     case "choice-many":
       return `${head} kind "choice", with the identifier of every correct choice in "letters" (choose from: ${list(ids)}).`;
     case "number":
+      if (blanks > 1) return `${head} ${codedLine(blanks)}`;
       return `${head} kind "number", with ${NUMBER_RULE}, in "value". If the answer cannot be written as a decimal (for example a fraction the question asks for), give it as kind "labels" with the one value exactly as it would be typed.`;
     case "typed":
+      if (blanks > 1) return `${head} ${codedLine(blanks)}`;
       return `${head} kind "number" with ${NUMBER_RULE}, in "value", when the answer is a number; otherwise kind "labels" with the one value exactly as it would be typed.`;
     case "text":
       return `${head} kind "text", with your full written answer in "value".`;
@@ -138,7 +148,7 @@ const neutralise = (s: string) => s.replace(/<\/(question|reviewer_argument)/gi,
 export function solverPrompt(item: ItemDoc, course: string, hint?: string): { system: string; user: string } {
   const form = answerForm(item);
   const parts = [`Course: ${course}`, `<question>\n${neutralise(questionAsText(item))}\n</question>`];
-  if (form) parts.push(formInstruction(form));
+  if (form) parts.push(formInstruction(form, blankCount(item)));
   if (hint?.trim()) {
     parts.push(`A reviewer has offered this argument to weigh. It may be right or wrong; decide on the mathematics/science alone:\n<reviewer_argument>\n${neutralise(hint.trim())}\n</reviewer_argument>`);
   }
@@ -147,7 +157,7 @@ export function solverPrompt(item: ItemDoc, course: string, hint?: string): { sy
 
 // --- reply → Answer (canonical values from answers.ts) ---
 
-function toAnswer(form: AnswerForm, raw: RawSolve["answer"]): Answer | string {
+function toAnswer(form: AnswerForm, raw: RawSolve["answer"], blanks = 0): Answer | string {
   const values = raw.values.map((v) => v.trim()).filter(Boolean);
   const misfit = (expected: string) => `answer kind "${raw.kind}" does not fit this item (expected ${expected})`;
   // A confused reply is never half-read.
@@ -166,6 +176,8 @@ function toAnswer(form: AnswerForm, raw: RawSolve["answer"]): Answer | string {
     }
     case "number": case "typed": {
       if (raw.kind === "number") return raw.value.trim() ? typedAnswer(raw.value) : "number answer with no value";
+      // Several blanks, one typed answer: a reply that gives one short entry per blank is that run, joined.
+      if (raw.kind === "labels" && blanks > 1 && values.length === blanks && values.every((v) => /^[A-Za-z0-9]$/.test(v))) return typedAnswer(values.join(""));
       if (raw.kind === "labels") return values.length === 1 ? typedAnswer(values[0]) : "one typed value expected";
       return misfit("number");
     }
@@ -214,7 +226,7 @@ export async function blindSolve(role: SolverRole, item: ItemDoc, images: Img[],
   const { system, user } = solverPrompt(item, course, hint);
   const reply = await callModel<RawSolve>({ role, system, user, images: images.length ? images : undefined, schema: SOLVE_SCHEMA }, deps);
   if (!reply.ok) return reply;
-  const answer = toAnswer(form, reply.value.answer);
+  const answer = toAnswer(form, reply.value.answer, blankCount(item));
   if (typeof answer === "string") return { ok: false, reason: "shape", detail: answer, cost: reply.cost, model: reply.model };
   return { ...reply, value: { answer, working: reply.value.working, confidence: reply.value.confidence } };
 }

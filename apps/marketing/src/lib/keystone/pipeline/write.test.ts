@@ -522,6 +522,27 @@ async function main() {
     ok(!other.ok && other.detail === "the last sentence of the Short answer gives another value: 0.99757");
     const missing = await fails("0.998", "The probability is 0.997.");
     ok(!missing.ok && missing.detail === "the Short answer's last sentence does not state the agreed value");
+
+    // A negative quantity the question gives in MathML (minus sign as an entity) may be restated with its sign (item 166996).
+    {
+      const q = '<p>The reaction has <math><mi>H</mi><mo>=</mo><mo>&#x02212;</mo><mn>2610.4</mn><mtext>&#x000A0;kJ</mtext></math>. What is the molar enthalpy of formation? <span class="fill-in-the-blank">&#x000A0;</span> kJ/mol</p>';
+      const given = await nd("54.3", "With the given enthalpy of combustion of -2610.4 kJ, the molar enthalpy of formation is 54.3 kJ/mol.", undefined, q);
+      assert.equal(given.ok, true, JSON.stringify(given));
+      const notGiven = await nd("54.3", "From -2501.8 kJ, the molar enthalpy of formation is 54.3 kJ/mol.", undefined, q);
+      ok(!notGiven.ok && /gives another value: -2501.8/.test(notGiven.detail), JSON.stringify(notGiven));
+    }
+    // A question with a picture: a plain number may be read off the picture (item 230564); a tainted one is still refused.
+    {
+      const q = '<p>The two posters are similar rectangles.<img src="/api/keystone/asset/1/p.jpg" alt="p" /></p><p>The area of the smaller poster is <span class="fill-in-the-blank">&#x000A0;</span> cm<sup>2</sup>.</p>';
+      const pic = await nd("235.2", "Scaled down from the 30 cm poster, the smaller poster has an area of 235.2 cm².", undefined, q);
+      assert.equal(pic.ok, true, JSON.stringify(pic));
+      const noValue = await nd("235.2", "The smaller poster comes from the 30 cm poster.", undefined, q);
+      ok(!noValue.ok && /does not state the agreed value/.test(noValue.detail));
+      const tainted = await nd("235.2", "The area is 235.2 ± 0.5 cm².", undefined, q);
+      ok(!tainted.ok && /gives another value/.test(tainted.detail), JSON.stringify(tainted));
+      const noPic = await nd("235.2", "Scaled down from the 30 cm poster, the smaller poster has an area of 235.2 cm².", undefined, q.replace(/<img[^>]*>/, ""));
+      ok(!noPic.ok && /gives another value: 30/.test(noPic.detail), "without a picture the number is still refused");
+    }
     await fails("0.998", "The value is 0.997 (or 0.998 if rounded wrong).");
     for (const s of ["$- 0.5$", "$a = -\\,0.5\\ \\text{m/s}^2$", "a = \u2212 0.5 m/s^2"]) {
       await fails("0.5", s);

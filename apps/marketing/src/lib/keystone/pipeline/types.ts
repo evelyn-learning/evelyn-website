@@ -5,7 +5,10 @@ export type Role = "solver1" | "solver2" | "solver3Text" | "solver3Image" | "aut
 
 export type Vendor = "anthropic" | "openai" | "deepseek" | "gemini";
 
-export type ModelImage = { mime: string; data: Uint8Array };
+/** `label`: one line sent just before the picture, naming its file as the question's "[image: …]" marker does and the
+ * choice that shows it, so a model can tell which picture is which (without it, pictures that are the choices
+ * arrive as four unnamed images; item 69646, 2026-12-22). */
+export type ModelImage = { mime: string; data: Uint8Array; label?: string };
 
 export type ModelCall = {
   role: Role;

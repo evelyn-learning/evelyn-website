@@ -339,19 +339,26 @@ function literalIs(lit: string, value: string): boolean {
   return a !== null && b !== null && a.value === b.value;
 }
 
-const stemText = (item: ItemDoc) => htmlToPlainText(item.questionHtml ?? "").replace(/<[^<>]*>/g, " ").replace(/&[a-z#0-9]+;/gi, " ");
+/** A minus sign written as an entity or as U+2212 becomes "-", so a negative quantity given in the question
+ * ("ΔH = −2610.4 kJ" in MathML) is read with its sign (item 166996, 2026-12-22). */
+const MINUS = /&#x0*2212;|&#0*8722;|&minus;|\u2212/gi;
+const stemText = (item: ItemDoc) => htmlToPlainText(item.questionHtml ?? "").replace(/<[^<>]*>/g, " ").replace(MINUS, "-").replace(/&[a-z#0-9]+;/gi, " ");
+/** The question shows a picture: quantities given in it cannot be read by code. */
+const stemHasPicture = (item: ItemDoc) => /<(?:img|object|svg)\b/i.test(item.questionHtml ?? "");
 
 /** A problem with how a last sentence states the agreed number, or null. A tainted literal (after ±, inside a
  * function, raised to a power) never states the value, and counts as another value unless the question writes it
  * exactly so (a restatement of the question). */
-function numberSentenceProblem(sentence: string, value: string, stemNumbers: string[], where: "Short" | "Diploma"): string | null {
+function numberSentenceProblem(sentence: string, value: string, stemNumbers: string[], where: "Short" | "Diploma", picture = false): string | null {
   const lits = scanLiterals(sentence);
   const states = (l: Lit) => !l.taint && literalIs(l.lit, value);
   if (!lits.some(states)) return `the ${where} answer's last sentence does not state the agreed value`;
   // A number written exactly as the question writes it is a restatement of the question, even inside a function
   // ("sin^-1(\u221a3/2) = 60" restating "sin^-1(\u221a3/2)"); only an equal value written differently needs no taint.
   const fromStem = (l: Lit) => stemNumbers.some((g) => g === l.lit || (!l.taint && !l.lit.includes("/") && !g.includes("/") && literalIs(l.lit, g)));
-  const other = lits.find((l) => !states(l) && !fromStem(l));
+  // With a picture in the question, a plain number may be a quantity given in the picture (a side length on a
+  // drawing), which code cannot read: only a tainted literal is still refused (item 230564, 2026-12-22).
+  const other = lits.find((l) => !states(l) && !fromStem(l) && !(picture && !l.taint));
   if (other === undefined) return null;
   return `the last sentence of the ${where} answer gives another value: ${other.lit}${other.taint ? ` (${other.taint})` : ""}`;
 }
@@ -510,8 +517,9 @@ function draftProblem(d: Reply, answer: Answer, item: ItemDoc): string | null {
   }
   if (answer.kind === "number") {
     const stemNumbers = numericLiterals(stemText(item));
-    return numberSentenceProblem(lastSentence(short), answer.value, stemNumbers, "Short")
-      ?? numberSentenceProblem(lastSentence(withoutShortcut(diploma)), answer.value, stemNumbers, "Diploma");
+    const picture = stemHasPicture(item);
+    return numberSentenceProblem(lastSentence(short), answer.value, stemNumbers, "Short", picture)
+      ?? numberSentenceProblem(lastSentence(withoutShortcut(diploma)), answer.value, stemNumbers, "Diploma", picture);
   }
   return null; // labels: the structured answer is the check; text: non-empty sections only
 }
@@ -621,7 +629,7 @@ function howToState(answer: Answer, item: ItemDoc): string {
     return [
       `State the final value exactly as ${answer.value} (followed by its unit, if any) in the last sentence of the Short answer and of the Diploma answer.`,
       `Write the minus sign directly against the number; do not write the value as a fraction or in any other form in those sentences; give no alternative value.`,
-      `Those last sentences contain no other number, except a quantity given in the question.`,
+      `Those last sentences contain no other number, except a quantity given in the question, written exactly as the question writes it (same sign, same digits).`,
       `For a coded numerical answer, explain what each digit stands for BEFORE the last sentence; the last sentence gives only the final value.`,
     ].join("\n");
   }

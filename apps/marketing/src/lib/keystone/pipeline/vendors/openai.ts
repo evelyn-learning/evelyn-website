@@ -16,7 +16,10 @@ export function openaiBody(spec: ModelSpec, call: ModelCall, flavour: "openai" |
   const userContent: OpenAI.Chat.ChatCompletionContentPart[] | string = call.images?.length
     ? [
         { type: "text", text: call.user },
-        ...call.images.map((img) => ({ type: "image_url" as const, image_url: { url: `data:${img.mime};base64,${toBase64(img.data)}` } })),
+        ...call.images.flatMap((img) => [
+          ...(img.label ? [{ type: "text" as const, text: img.label }] : []),
+          { type: "image_url" as const, image_url: { url: `data:${img.mime};base64,${toBase64(img.data)}` } },
+        ]),
       ]
     : call.user;
 

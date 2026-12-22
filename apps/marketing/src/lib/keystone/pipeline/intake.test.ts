@@ -5,7 +5,10 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { cleanMarkup, htmlToPlainText, intakeCode, intakeModel, intakeNote, markupProblems, questionAsText } from "./intake";
+import { cleanMarkup, htmlToPlainText, imageLabel, intakeCode, intakeModel, intakeNote, markupProblems, questionAsText } from "./intake";
+
+// These cases drive the reader roles (intake, compare) through the Gemini fake; the default reader is Claude Sonnet 5.6 (models.ts).
+process.env.KEYSTONE_INTAKE_MODEL = "gemini";
 
 for (const k of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "GEMINI_API_KEY"]) process.env[k] = "test-key";
 delete process.env.KEYSTONE_PIPELINE_LIVE;
@@ -813,6 +816,17 @@ async function main() {
   const u2 = String(seen[1].body.contents?.[0]?.parts?.find((p: any) => p.text)?.text);
   assert.equal(u2.split("</question>").length, 2, "a stray closing tag in the question cannot end the block early");
   assert.match(sys, /HTML with MathML/, "system says HTML with MathML");
+  assert.match(sys, /data booklet/, "reference data from the data booklet is never missing");
+  // the line sent before each picture: its file, and its choice when one choice shows it (item 69646)
+  {
+    const img = (f: string) => `<p><img src="/api/keystone/asset/9/${f}" alt="x" width="173" height="54" /></p>`;
+    const pics = item({ questionHtml: `<p>Which figure?${img("stem.jpg")}</p>`, options: [{ label: "A", html: img("a.jpg") }, { label: "B", html: img("b.jpg") }] as ItemDoc["options"], interactions: [] });
+    assert.equal(imageLabel(pics, "a.jpg"), "The next picture is the file a.jpg. It is the picture of choice A.");
+    assert.equal(imageLabel(pics, "b.jpg"), "The next picture is the file b.jpg. It is the picture of choice B.");
+    assert.equal(imageLabel(pics, "stem.jpg"), "The next picture is the file stem.jpg.");
+    const shared = item({ questionHtml: "<p>q</p>", options: [{ label: "A", html: img("s.jpg") }, { label: "B", html: img("s.jpg") }] as ItemDoc["options"], interactions: [] });
+    assert.equal(imageLabel(shared, "s.jpg"), "The next picture is the file s.jpg.", "a picture two choices show is named only");
+  }
   console.log("intake tests ok");
 }
 main().catch((e) => { console.error(e); process.exit(1); });

@@ -19,7 +19,8 @@
 //   wave 4  the ONE correction (author), and after it the re-check of the corrected draft.
 //
 // What stays a live call in bulk mode, and why:
-//   - intake and compare (Gemini) and the third solver (DeepSeek for text, Gemini with images): see the note on
+//   - intake and compare (Claude Sonnet 5.6 since 2026-12-22: cents an item live, and a batch would add a whole round
+//     trip before the first solve) and the third solver (DeepSeek for text, Gemini with images): see the note on
 //     Gemini and DeepSeek at the top of vendors/batch.ts. The third solver runs only for the few items whose two
 //     solvers disagree; a live call costs cents there and saves those items a whole batch round trip;
 //   - the code checks (calc, render) cost nothing.

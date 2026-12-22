@@ -22,10 +22,13 @@ export function sameModel(a: string, b: string): boolean {
  * Batches request send exactly this (the live call adds the server-side refusal fallback, which a batch cannot carry).
  */
 export function anthropicParams(spec: ModelSpec, call: ModelCall) {
-  const content: Anthropic.Beta.BetaContentBlockParam[] = (call.images ?? []).map((img) => ({
-    type: "image",
-    source: { type: "base64", media_type: img.mime as ImageType, data: toBase64(img.data) }, // mime checked in callModel
-  }));
+  const content: Anthropic.Beta.BetaContentBlockParam[] = (call.images ?? []).flatMap((img) => [
+    ...(img.label ? [{ type: "text" as const, text: img.label }] : []),
+    {
+      type: "image" as const,
+      source: { type: "base64" as const, media_type: img.mime as ImageType, data: toBase64(img.data) }, // mime checked in callModel
+    },
+  ]);
   content.push({ type: "text", text: call.user });
   return {
     model: spec.model,

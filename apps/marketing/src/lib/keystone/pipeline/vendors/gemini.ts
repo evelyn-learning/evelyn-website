@@ -19,7 +19,10 @@ export async function callGemini(spec: ModelSpec, call: ModelCall, apiKey: strin
     systemInstruction: { parts: [{ text: call.system }] },
     contents: [{
       role: "user",
-      parts: [...(call.images ?? []).map((img) => ({ inlineData: { mimeType: img.mime, data: toBase64(img.data) } })), { text: call.user }],
+      parts: [
+        ...(call.images ?? []).flatMap((img) => [...(img.label ? [{ text: img.label }] : []), { inlineData: { mimeType: img.mime, data: toBase64(img.data) } }]),
+        { text: call.user },
+      ],
     }],
     generationConfig: { responseMimeType: "application/json", responseJsonSchema: call.schema, thinkingConfig: { thinkingLevel: "HIGH" } },
   };

@@ -6,6 +6,9 @@ import { agreeOnAnswer, blindSolve, solverPrompt } from "./solve";
 import { questionAsText } from "./intake";
 import type { ModelImage } from "./types";
 
+// These cases drive the reader roles (intake, compare) through the Gemini fake; the default reader is Claude Sonnet 5.6 (models.ts).
+process.env.KEYSTONE_INTAKE_MODEL = "gemini";
+
 // Fake keys for this process only: every request goes to a fake fetch.
 for (const k of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "GEMINI_API_KEY"]) process.env[k] = "test-key";
 delete process.env.KEYSTONE_PIPELINE_LIVE;
@@ -134,6 +137,12 @@ async function main() {
     assert.match(f, /"number"/); assert.match(f, /no units/i); assert.match(f, /do not round further/i);
     f = form(item({ itemType: "NR", interactions: [] }));
     assert.match(f, /"number"/);
+    // several blanks, one typed answer (ordering by the numbers of a list; item 190359)
+    const blank = '<span class="fill-in-the-blank">&#x000A0;</span>';
+    const ordering = item({ itemType: "NR", interactions: [{ kind: "textEntry", responseId: "RESPONSE" }], questionHtml: `<ol><li>Snacks</li><li>Savings</li><li>Fun</li></ol><p>From least to greatest: ${blank}, ${blank}, and ${blank}.</p>` });
+    f = form(ordering);
+    assert.match(f, /shows 3 blanks but takes ONE typed answer/); assert.match(f, /numbered list count 1, 2, 3/); assert.match(f, /"number"/);
+    assert.doesNotMatch(form(item({ itemType: "NR", interactions: [{ kind: "textEntry", responseId: "RESPONSE" }], questionHtml: `<p>x = ${blank}</p>` })), /ONE typed answer/);
     f = form(item({ itemType: "DDL", interactions: [{ kind: "inlineChoice", responseId: "D1", choices: [opt("a", "up"), opt("b", "down")] }] }));
     assert.match(f, /"labels"/); assert.match(f, /\ba\b.*\bb\b/); assert.match(f, /identifier/i);
     f = form(item({ itemType: "DDL", interactions: [
@@ -166,6 +175,23 @@ async function main() {
     f = fakeVendors({ anthropic: [solve("number", { value: " " })] });
     r = await blindSolve("solver1", nr, [], "Math 30-1", undefined, f.deps);
     assert.ok(!r.ok && r.reason === "shape", "an empty number is a failed solve");
+    // several blanks, one typed answer: the run of entries, or one entry per blank (joined)
+    {
+      const blank = '<span class="fill-in-the-blank">&#x000A0;</span>';
+      const ord = item({ itemType: "NR", interactions: [{ kind: "textEntry", responseId: "RESPONSE" }], keys: { RESPONSE: ["312"] }, questionHtml: `<ol><li>a</li><li>b</li><li>c</li></ol><p>${blank}, ${blank}, ${blank}</p>` });
+      f = fakeVendors({ anthropic: [solve("number", { value: "312" })] });
+      r = await blindSolve("solver1", ord, [], "M", undefined, f.deps);
+      assert.ok(r.ok); assert.deepEqual(r.value.answer, { kind: "number", value: "312" });
+      f = fakeVendors({ anthropic: [solve("labels", { values: ["3", "1", "2"] })] });
+      r = await blindSolve("solver1", ord, [], "M", undefined, f.deps);
+      assert.ok(r.ok); assert.deepEqual(r.value.answer, { kind: "number", value: "312" }, "one entry per blank is joined");
+      f = fakeVendors({ anthropic: [solve("labels", { values: ["c, a, b", "x"] })] });
+      r = await blindSolve("solver1", ord, [], "M", undefined, f.deps);
+      assert.ok(!r.ok && r.reason === "shape", "names in place of the entries are not read");
+      f = fakeVendors({ anthropic: [solve("labels", { values: ["3", "1"] })] });
+      r = await blindSolve("solver1", nr, [], "M", undefined, f.deps);
+      assert.ok(!r.ok && r.reason === "shape", "a one-blank item still takes one value");
+    }
     f = fakeVendors({ anthropic: [solve("labels")] });
     r = await blindSolve("solver1", item({ itemType: "ORD", interactions: [{ kind: "order", responseId: "O", choices: [opt("s1", "1")] }] }), [], "C", undefined, f.deps);
     assert.ok(!r.ok && r.reason === "shape", "empty labels");

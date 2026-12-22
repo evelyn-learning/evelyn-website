@@ -37,7 +37,7 @@ import {
 import { readKey, type Answer, type Decision } from "./answers";
 import { calcCheck, type CalcFinding } from "./calc";
 import { bannedWordsIn, renderCheck, rulesAudit, workingCheck, type CheckResult, type Finding, type RenderCheckOpts } from "./checks";
-import { intakeCode, intakeModel, intakeNote, lastSegment, shownImages, type IntakeFinding } from "./intake";
+import { imageLabel, intakeCode, intakeModel, intakeNote, lastSegment, shownImages, type IntakeFinding } from "./intake";
 import { levelModel } from "./level";
 import { callModel, redact } from "./models";
 import { suggestFor } from "./outbox";
@@ -538,7 +538,7 @@ async function flow(item: ItemDoc, run: RunDoc, deps: Deps, now: () => Date): Pr
   const mislabelled: string[] = [];
   loaded.forEach((img, k) => {
     const mime = sniffImage(img.data);
-    if (mime) images.push({ mime, data: img.data });
+    if (mime) images.push({ mime, data: img.data, label: imageLabel(item, toSend[k]) });
     else mislabelled.push(toSend[k]);
   });
   if (mislabelled.length) {

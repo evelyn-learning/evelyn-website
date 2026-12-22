@@ -35,6 +35,9 @@ import {
   type Status,
 } from "./status";
 
+// These cases drive the reader roles (intake, compare) through the Gemini fake; the default reader is Claude Sonnet 5.6 (models.ts).
+process.env.KEYSTONE_INTAKE_MODEL = "gemini";
+
 const ok = (value: unknown, message: string) => assert.ok(value, message);
 const equal = (a: unknown, b: unknown, message: string) => assert.equal(a, b, message);
 const deepEqual = (a: unknown, b: unknown, message: string) => assert.deepEqual(a, b, message);
