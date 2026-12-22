@@ -20,6 +20,14 @@ import { DEMO_GRANT_COOKIE, verifyDemoGrant } from "@/lib/tutor/demo-gate/grant"
 import { isStaleSessionReuse } from "@/lib/tutor/portal/session-id-reuse";
 import { chargePartnerFor, poolFlagOn } from "@/lib/tutor/portal/partner-pool";
 import { chargeSitting } from "@/lib/tutor/portal/partner-pool-store";
+import { parseActivityClaim } from "@/lib/tutor/v2/activity";
+import { TUTOR_V2_ACTIVITY } from "@/lib/tutor/orchestrator/flags";
+
+/** The `activity` claim of a token this route has already verified (its partner is known from the same token). */
+function tokenSaysActivity(token: string | null | undefined): boolean {
+  if (!TUTOR_V2_ACTIVITY || !token) return false;
+  try { return parseActivityClaim(JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8"))).on; } catch { return false; }
+}
 import { sendPoolAlert } from "@/lib/tutor/portal/partner-pool-alerts";
 import { PartnerModel } from "@/models/Partner";
 import { mongoDashStore, serviceEnv } from "@/lib/tutor/partner-dashboard/mongo-store";
@@ -650,6 +658,9 @@ export async function POST(req: NextRequest) {
               ...(typeof body.overrunSec === "number" ? { overrunSec: body.overrunSec } : {}),
               // A typed session draws on the pool at the text rate (partner-pool.ts TEXT_MINUTE_RATE).
               ...(body.inputMode === "text" ? { textMode: true } : {}),
+              // A session beside an activity (v2/activity.ts) is charged its seconds of conversation, and only where the
+              // partner's own signed token says it is one: the body alone never lowers a charge.
+              ...(typeof body.activeSec === "number" && tokenPartnerId && who.partnerId === tokenPartnerId && tokenSaysActivity(token) ? { activeSec: body.activeSec } : {}),
             });
             // A self-serve partner's first charged session is told to us, once (partner-dashboard/service.ts
             // noteFirstSession; Praveen 2026-11-24). Never awaited: it must not slow or sink the save.

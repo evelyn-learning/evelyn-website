@@ -235,6 +235,7 @@
     "test:brain-v2-homework": "npx tsx scripts/test-brain-v2-homework.ts",
     "test:brain-v2-languages": "npx tsx scripts/test-brain-v2-languages.ts",
     "test:v2-voice-client": "npx tsx scripts/test-v2-voice-client.ts",
+    "test:v2-activity": "npx tsx scripts/test-v2-activity.ts",
     "test:brain-v2-plan-map": "npx tsx scripts/test-brain-v2-plan-map.ts",
     "test:brain-v2-real-voice": "NEXT_PUBLIC_TUTOR_V2_SUMMARY_HAND_OVER=off NEXT_PUBLIC_TUTOR_V2_TIME_NO_SQUEEZE=off NEXT_PUBLIC_TUTOR_V2_PART_MIN_PRACTICE=off NEXT_PUBLIC_TUTOR_V2_CLOSE_BY_CONTENT=off NEXT_PUBLIC_TUTOR_V2_TIME_OVERRUN=off npx tsx scripts/test-brain-v2-real-voice.ts",
     "test:brain-v2-real-voice-8j-on": "SEED_8J_HANDOVER=1 NEXT_PUBLIC_TUTOR_V2_TIME_NO_SQUEEZE=off NEXT_PUBLIC_TUTOR_V2_PART_MIN_PRACTICE=off NEXT_PUBLIC_TUTOR_V2_CLOSE_BY_CONTENT=off NEXT_PUBLIC_TUTOR_V2_TIME_OVERRUN=off npx tsx scripts/test-brain-v2-real-voice.ts",

@@ -2687,3 +2687,7 @@ export const TUTOR_V2_NOT_HEARD_LADDER = process.env.NEXT_PUBLIC_TUTOR_V2_NOT_HE
  *  bar shows what was heard of their last spoken words. Default ON. */
 export const TUTOR_V2_TAP_CHOICES = process.env.NEXT_PUBLIC_TUTOR_V2_TAP_CHOICES !== 'off';
 export const TUTOR_V2_HEARD_FOREIGN = process.env.NEXT_PUBLIC_TUTOR_V2_HEARD_FOREIGN !== 'off';
+/** The tutor beside an activity of the host's own app (v2/activity.ts): a token's `activity` claim and the host's
+ *  evelyn:activity_* messages. Off: the claim and the messages are ignored and the link opens an ordinary session.
+ *  Off: NEXT_PUBLIC_TUTOR_V2_ACTIVITY=off. */
+export const TUTOR_V2_ACTIVITY = process.env.NEXT_PUBLIC_TUTOR_V2_ACTIVITY !== 'off';

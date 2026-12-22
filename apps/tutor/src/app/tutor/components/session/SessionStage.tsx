@@ -39,6 +39,7 @@ import {
 } from '@/lib/tutor/whiteboard/caption-fit';
 import { qpinCollapseDeadline, exceedsDragThreshold, clampQpinFraction, qpinAutoTopPx, type QpinFraction } from '@/lib/tutor/qpin-behavior';
 import { normaliseUploadedImage } from '@/lib/tutor/whiteboard/image-upload-normalise';
+import { activityModeOn } from '@/lib/tutor/v2/activity-store';
 import { orbIsStartButton } from './prestart-affordances';
 import {
   legacyTextColumnGeometry, qpinDefaultTopPx, qpinMaxWidthPx, textPanelTopFallbackPx, toolRailTopPx, toolsRowDefaultOpen,
@@ -1515,7 +1516,7 @@ export default function SessionStage(props: SessionStageProps) {
                       </p>
                     )}
                     <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-400">
-                      {S.justTalk} {!orbStarts && <ArrowDown className="w-4 h-4" />}
+                      {activityModeOn() ? S.activityHint : S.justTalk} {!orbStarts && <ArrowDown className="w-4 h-4" />}
                     </p>
                   </>
                 )}

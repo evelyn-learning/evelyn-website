@@ -95,6 +95,15 @@ export function sittingEndMs(
   return typeof save.endedAtMs === 'number' && Number.isFinite(save.endedAtMs) ? save.endedAtMs : nowMs;
 }
 
+/** A session beside an activity of the host's own app (v2/activity.ts): the student works on the host's screen for most
+ *  of it and the tutor is silent, so the sitting is charged the seconds of conversation the page reports (the tutor
+ *  answering or speaking, the microphone on), not its wall clock. Never more than the wall clock, never less than what
+ *  the sitting has already been charged. */
+export function activityChargedSec(wallSec: number, activeSec: number, chargedSec: number): number {
+  const active = Number.isFinite(activeSec) && activeSec > 0 ? Math.floor(activeSec) : 0;
+  return Math.max(Math.max(0, chargedSec), Math.min(Math.max(0, wallSec), active));
+}
+
 /** `overrunSec` (Task 7f F, TUTOR_V2_TIME_OVERRUN): a sitting that has the overrun margin may run this far past the per-session
  *  cap, and the pool is charged wall-clock for it; the caller passes it (0: as before; partner-pool-store.ts sittingOverrunSec). */
 export function sittingCharge(input: {

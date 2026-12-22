@@ -83,6 +83,8 @@ if (studentName) payload.student_name = studentName;
 // --languages de (or en,ja) → tutor_languages: the lesson's own language first.
 const languages = arg('languages');
 if (languages) payload.tutor_languages = languages.split(',').map((x) => x.trim()).filter(Boolean);
+// --activity → the tutor sits beside an activity of the host's own app (v2/activity.ts); the host sends the activity by message.
+if (process.argv.includes('--activity')) { payload.activity = true; delete payload.topic; }
 const plan = arg('plan');
 if (plan) payload.curriculum_module = plan;
 

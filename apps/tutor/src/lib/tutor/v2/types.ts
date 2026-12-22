@@ -65,6 +65,10 @@ export interface V2Session {
   homework?: V2HomeworkProblem;
   /** Whole-sheet homework (homework.ts): every problem of the sheet, worked in any order. Never holds a key. */
   homeworkSheet?: V2HomeworkSheet;
+  /** The tutor sits beside an activity in the host's own app (activity.ts): no plan, no board. */
+  activity?: import('./activity').V2Activity;
+  /** With `activity`, or alone when the host has not said yet which activity is open: this is an activity session. */
+  activityMode?: boolean;
 }
 
 /** A homework sheet as the tutor may see it: each problem, whether it has a checked key, and its parts' labels. */

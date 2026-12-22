@@ -34,6 +34,9 @@ import { endedDurationSeconds, readActiveSecondsField } from '@/lib/tutor/record
 import { acceptWhiteboardBatch, createSeedGuard } from '@/lib/tutor/whiteboard/resume-seed';
 import { parseEmbedConfig } from '@/lib/tutor/portal/parse-embed-config';
 import { parseLessonContext, parseEntry, clampTitle } from '@/lib/tutor/embed/lesson-context';
+import { parseActivityAnswer, parseActivityClaim, parseActivityOpen, parseActivityQuestion, parseActivityState } from '@/lib/tutor/v2/activity';
+import { activityActiveSec, activityModeOn, enterActivityMode, hostActivityAnswer, hostActivityOpened, hostActivityQuestion, hostActivityState } from '@/lib/tutor/v2/activity-store';
+import { TUTOR_V2_ACTIVITY } from '@/lib/tutor/orchestrator/flags';
 import { isPedagogyOpenerFlagValue } from '@/lib/tutor/ai/opening-behavior';
 import { unloadSaveStatus } from '@/lib/tutor/voice/lesson-close';
 import { TUTOR_CLOSED_LESSON_COMPLETES, TUTOR_BRAIN_V2_CLAIM, TUTOR_TELEMETRY_SURVIVAL, TUTOR_DEFER_SESSION_DOC, TUTOR_EMBED_CARTESIA_DEFAULT, TUTOR_HOST_START, TUTOR_HOST_LESSON, TUTOR_HOST_QUESTION_READ, TUTOR_EXTRA_LANGUAGES, TUTOR_THINKING_CUE, TUTOR_V2_FLAG_CLOCK_PAUSE } from '@/lib/tutor/orchestrator/flags';
@@ -918,7 +921,17 @@ function EmbedSessionInner({ config, embedToken }: { config: EmbedConfig; embedT
   // Per-host chrome choices (Humor section, small-screen Finish control).
   const uiOptions = useMemo(() => resolveEmbedUiOptions(config), [config]);
   // The session runs on the v2 brain (read here once: the pool's wall-clock cap gives a v2 session the overrun margin, Task 7f F).
-  const brainVersion: 'v1' | 'v2' = (sessionOptions.brainVersion === 'v2' || (TUTOR_BRAIN_V2_CLAIM && config.brain_version === 'v2')) && v2CanRunSession({ sessionGoal, targetKind: config.target_kind, tutorLanguages, standby: !!uiOptions.videoControl, homeworkOnV2: sessionOptions.homeworkOnV2 }) ? 'v2' : 'v1';
+  // The tutor beside an activity of the host's own app (v2/activity.ts): the token's `activity` claim. It runs on the
+  // v2 brain only, whatever the partner's lessons run on; where v2 cannot run the session the claim is ignored.
+  const activityOn = useMemo(() => {
+    const claim = TUTOR_V2_ACTIVITY ? parseActivityClaim(rawPayload) : { on: false, activity: null };
+    const on = claim.on && v2CanRunSession({ sessionGoal, targetKind: config.target_kind, tutorLanguages, standby: !!uiOptions.videoControl, homeworkOnV2: sessionOptions.homeworkOnV2 });
+    // Before the session mounts: its first render reads the store (the microphone starts off).
+    if (on) enterActivityMode(claim.activity);
+    return on;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rawPayload]);
+  const brainVersion: 'v1' | 'v2' = activityOn ? 'v2' : (sessionOptions.brainVersion === 'v2' || (TUTOR_BRAIN_V2_CLAIM && config.brain_version === 'v2')) && v2CanRunSession({ sessionGoal, targetKind: config.target_kind, tutorLanguages, standby: !!uiOptions.videoControl, homeworkOnV2: sessionOptions.homeworkOnV2 }) ? 'v2' : 'v1';
   const brainVersionRef = useRef(brainVersion);
   brainVersionRef.current = brainVersion;
   // Document title (white-label): the layout serves the neutral "Lesson";
@@ -1285,6 +1298,8 @@ function EmbedSessionInner({ config, embedToken }: { config: EmbedConfig; embedT
       attemptEngagedAt: sessionEngagedAtRef.current ? new Date(sessionEngagedAtRef.current).toISOString() : undefined,
       // Task 8h (ruling 3): the margin this sitting has (0 for all but a v2 part-flow lesson): the pool's charge clamp follows it.
       ...(v2StopMarginSecRef.current() > 0 ? { overrunSec: v2StopMarginSecRef.current() } : {}),
+      // A session beside an activity is charged its seconds of conversation (partner-pool.ts activityChargedSec).
+      ...(activityModeOn() ? { activeSec: activityActiveSec() } : {}),
       duration,
       messageCount: transcript.length,
       whiteboardItemCount: whiteboardCommands.length,
@@ -1931,6 +1946,34 @@ function EmbedSessionInner({ config, embedToken }: { config: EmbedConfig; embedT
     const r = await sessionHandleRef.current?.stopHostLine?.();
     if (r?.cut) addDebugEvent('host_line_cut', `why=${why}`);
   }, [addDebugEvent]);
+
+  // The host's reports of its activity (v2/activity.ts): what is open, the screen after each thing the student does,
+  // each answer entered. They go to the page's record; the session's turns read it (useV2Turns).
+  useEffect(() => {
+    if (!activityOn) return;
+    const expectedOrigin = getEmbeddingHost();
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== window.parent || window.parent === window) return;
+      if (!isAllowedHostOrigin(event.origin, expectedOrigin)) return;
+      const opened = parseActivityOpen(event.data);
+      if (opened) { hostActivityOpened(opened.activity, opened.board); addDebugEvent('activity_open', `id=${opened.activity.id ?? ''} title=${opened.activity.title ?? ''} answer=${opened.activity.answer ? 'given' : 'none'} how_to=${opened.activity.howTo ? 'given' : 'none'} board=${opened.board ? opened.board.length : 0}`); return; }
+      const question = parseActivityQuestion(event.data);
+      if (question) { hostActivityQuestion(question); addDebugEvent('activity_question', `answer=${question.answer ? 'given' : 'none'}`); return; }
+      const state = parseActivityState(event.data);
+      // No log line for each move: a host may report every drop.
+      if (state) { hostActivityState(state.board, state.action); return; }
+      const answer = parseActivityAnswer(event.data);
+      if (answer) { hostActivityAnswer(answer.check, answer.board); addDebugEvent('activity_answer', `${answer.check.correct ? 'correct' : 'wrong'} attempt=${answer.check.attempt ?? ''} given=${(answer.check.given ?? '').slice(0, 40)}`); return; }
+      // A message of this family that could not be read is worth a line: a host's first integration is by trial.
+      const type = (event.data as { type?: unknown } | null)?.type;
+      if (typeof type === 'string' && type.startsWith('evelyn:activity_')) addDebugEvent('activity_message_unread', `type=${type.slice(0, 60)} keys=${Object.keys(event.data as object).slice(0, 12).join(',')}`);
+    };
+    window.addEventListener('message', onMessage);
+    // The panel can now be told: a host that sent its activity before this point sends it again on this message.
+    if (window.parent !== window) window.parent.postMessage({ type: 'evelyn:activity_ready' }, '*');
+    return () => window.removeEventListener('message', onMessage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activityOn]);
 
   useEffect(() => {
     if (!TUTOR_HOST_LESSON) return;

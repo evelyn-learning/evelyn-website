@@ -23,6 +23,7 @@ import { mapFunctionCallToCommand } from '@/app/tutor/hooks/toolDefinitions';
 import type { TranscriptEntry } from '@/lib/tutor/types';
 import { paintsOnBoard, streamV2Turn, type V2ClientSession } from '@/lib/tutor/v2/client';
 import { hasBoardTouch, onBoardTouch, takeBoardTouch } from '@/lib/tutor/v2/board-touch-store';
+import { ACTIVITY_REPLY_TAIL_MS, activityModeOn, currentActivity, hasActivityEvent, markActivityConversation, onActivityEvent, takeActivityReport } from '@/lib/tutor/v2/activity-store';
 import { foldInterruptedTurn, v2CutWordsCarried, v2WithCarried } from '@/lib/tutor/v2/interrupted';
 import { closeDueMinutes } from '@/lib/tutor/v2/close-heard';
 import { KEYED_VERDICT_DEBUG_TYPE, formatKeyedVerdictDebug } from '@/lib/tutor/voice/keyed-verdict';
@@ -375,6 +376,8 @@ export function useV2Turns(config: V2TurnsConfig): V2Turns {
       ...(p.current.trial ? { trial: true } : {}),
       ...(levelCheckOn() ? { levelCheck: true } : {}),
       ...(p.current.pronunciation ? { pronunciation: true } : {}),
+      // The tutor beside an activity of the host's app (v2/activity.ts): the activity as the host last named it.
+      ...(activityModeOn() ? { activityMode: true, ...(currentActivity() ? { activity: currentActivity()! } : {}) } : {}),
     };
     const abort = new AbortController(); abortRef.current = abort;
     const sentences = new SentenceStream();
@@ -402,6 +405,12 @@ export function useV2Turns(config: V2TurnsConfig): V2Turns {
     const afterNote = studentSaid !== null && !!p.current.afterNote?.();
     // What the student set on a movable graph since the last turn goes with this one (graph-explore.ts).
     const boardTouch = takeBoardTouch();
+    // An activity session: the host's screen as it stands, and what the student did there since the last turn.
+    const activityReport = activityModeOn() ? takeActivityReport() : null;
+    // The turn is conversation, and so is the time to read its reply (the voice client adds the time it is spoken).
+    const activityBeat = activityReport ? setInterval(() => markActivityConversation(Date.now() + 2000), 1000) : null;
+    if (activityReport) markActivityConversation(Date.now() + 2000);
+    if (activityReport?.event) p.current.onDebugEvent?.('v2_activity_turn', activityReport.event === 'answer' ? `answer entered: ${activityReport.check?.given ?? '?'} marked ${activityReport.check?.correct ? 'correct' : 'wrong'}` : 'a new activity opened');
     const heardAlso = studentSaid !== null && typeof brainSaid === 'string' && p.current.heardAlso ? await p.current.heardAlso().catch(() => null) : null;
     if (heardAlso) p.current.onDebugEvent?.('v2_second_hearing', `${JSON.stringify((studentSaid ?? '').slice(0, 120))} also heard as ${JSON.stringify(heardAlso.slice(0, 120))}`);
     // The first turn after a change of language (below): sent once, with no words of the student's.
@@ -416,6 +425,7 @@ export function useV2Turns(config: V2TurnsConfig): V2Turns {
         ...(roomVoices ? { roomVoices } : {}),
         ...(afterNote ? { afterNote: true } : {}),
         ...(boardTouch ? { boardTouch } : {}),
+        ...(activityReport ? { activityReport } : {}),
         ...(heardAlso ? { heardAlso } : {}),
         ...(resumeTurnRef.current ? { resumed: true } : {}),
         ...(resumeTurnRef.current && reopenedRef.current ? { reopened: true } : {}),
@@ -568,6 +578,7 @@ export function useV2Turns(config: V2TurnsConfig): V2Turns {
         p.current.onError?.(err instanceof Error ? err : new Error(String(err)));
       }
     } finally {
+      if (activityBeat) { clearInterval(activityBeat); markActivityConversation(Date.now() + ACTIVITY_REPLY_TAIL_MS); }
       busyRef.current = false; setBusy(false); p.current.onTutorBusy?.(false);
       const next = pendingRef.current; pendingRef.current = null;
       const reopen = pendingOpenRef.current; pendingOpenRef.current = false;
@@ -837,6 +848,22 @@ export function useV2Turns(config: V2TurnsConfig): V2Turns {
       if (asked()) { p.current.onBoardTouched?.(); return; }
       timer = setTimeout(settle, 2500);
     });
+    return () => { off(); if (timer) clearTimeout(timer); };
+  }, [runTurn]);
+
+  // An activity session (v2/activity.ts): the host reported an answer entered, or a new activity opened. The tutor
+  // answers it without being asked: a hint after a wrong answer, a word of praise after a right one, a short
+  // introduction of a new activity. It waits for a reply or speech under way to finish; before the session has
+  // started nothing is said (the opening turn takes what the host has reported by then).
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const settle = () => {
+      timer = null;
+      if (!hasActivityEvent() || !openedRef.current || stateRef.current.closed || endingRef.current) return;
+      if (busyRef.current || p.current.touchWaits?.()) { timer = setTimeout(settle, 600); return; }
+      void runTurn(null);
+    };
+    const off = onActivityEvent(() => { if (!timer) timer = setTimeout(settle, 50); });
     return () => { off(); if (timer) clearTimeout(timer); };
   }, [runTurn]);
 

@@ -166,6 +166,24 @@ async function main() {
     assert.deepEqual(r.crossed, ['pct80']);
   });
 
+  await test('an activity sitting (activeSec) is charged its conversation seconds, not its wall clock, and never goes back', async () => {
+    const f = fakeDeps({ pool: POOL, createdAtMs: 0, now: 330_000 });
+    // Five minutes of wall clock, 40 s of conversation.
+    const r = await chargeSitting({ partnerId: 'gameclass', sessionId: 's1', reportedEngagedAtMs: 30_000, save: { status: 'active' }, activeSec: 40 }, f.deps);
+    assert.equal(r.deltaSec, 40);
+    assert.deepEqual(f.sittings.get('s1'), [{ engagedAtMs: 30_000, chargedSec: 40 }]);
+    f.setNow(630_000);
+    // No more conversation: nothing more is charged. A lower figure (a reloaded page counting from zero) charges nothing either.
+    assert.equal((await chargeSitting({ partnerId: 'gameclass', sessionId: 's1', reportedEngagedAtMs: 30_000, save: { status: 'active' }, activeSec: 40 }, f.deps)).charged, false);
+    assert.equal((await chargeSitting({ partnerId: 'gameclass', sessionId: 's1', reportedEngagedAtMs: 30_000, save: { status: 'active' }, activeSec: 5 }, f.deps)).charged, false);
+    const r3 = await chargeSitting({ partnerId: 'gameclass', sessionId: 's1', reportedEngagedAtMs: 30_000, save: { status: 'completed', endedAtMs: 640_000 }, activeSec: 75, textMode: true }, f.deps);
+    assert.equal(r3.deltaSec, 28); // 35 s more, typed: 0.8 of each
+    assert.equal(f.pools.get('gameclass')!.usedSec, 68);
+    // A forged figure above the wall clock is charged the wall clock.
+    const g = fakeDeps({ pool: POOL, createdAtMs: 0, now: 90_000 });
+    assert.equal((await chargeSitting({ partnerId: 'gameclass', sessionId: 's1', reportedEngagedAtMs: 30_000, save: { status: 'active' }, activeSec: 9999 }, g.deps)).deltaSec, 60);
+  });
+
   await test('readPoolSnapshot: throwing dep → { pooled: false }; doc → view', async () => {
     const f = fakeDeps({ pool: POOL, now: 0, readPoolThrows: true });
     assert.deepEqual(await readPoolSnapshot('gameclass', f.deps), { pooled: false });

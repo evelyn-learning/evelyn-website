@@ -31,6 +31,9 @@ export interface V2ClientSession {
   levelCheck?: boolean;
   /** The partner measures pronunciation in spoken lessons (pronunciation.ts). */
   pronunciation?: boolean;
+  /** The tutor sits beside an activity of the host's app (activity.ts), and the activity if the host has named it. */
+  activityMode?: boolean;
+  activity?: import('./activity').V2Activity;
 }
 
 export interface V2TurnDone {
@@ -66,6 +69,8 @@ export interface V2TurnRequest {
   boardTouch?: V2BoardTouch;
   /** What a second recogniser, set for the taught language, heard of these words (voice/second-hearing.ts). */
   heardAlso?: string;
+  /** An activity session: the host's screen as last reported and what happened since the last turn (activity-store.ts). */
+  activityReport?: import('./activity').V2ActivityReport;
   embedToken?: string;
   signal?: AbortSignal;
   onText?: (delta: string) => void;
@@ -83,7 +88,7 @@ export async function streamV2Turn(req: V2TurnRequest): Promise<V2TurnDone> {
   const res = await doFetch('/api/tutor/brain-v2/turn', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(req.embedToken ? { 'x-embed-token': req.embedToken } : {}) },
-    body: JSON.stringify({ session: req.session, state: req.state, studentSaid: req.studentSaid, ...(req.heardAlso ? { heardAlso: req.heardAlso } : {}), ...(req.silenceSeconds ? { silenceSeconds: req.silenceSeconds } : {}), ...(req.resumed ? { resumed: true } : {}), ...(req.reopened ? { reopened: true } : {}), ...(req.timeCheck ? { timeCheck: true } : {}), ...(req.roomVoices ? { roomVoices: req.roomVoices } : {}), ...(req.afterNote ? { afterNote: true } : {}), ...(req.boardTouch ? { boardTouch: req.boardTouch } : {}), ...(req.languageChangedFrom ? { languageChangedFrom: req.languageChangedFrom } : {}) }),
+    body: JSON.stringify({ session: req.session, state: req.state, studentSaid: req.studentSaid, ...(req.heardAlso ? { heardAlso: req.heardAlso } : {}), ...(req.silenceSeconds ? { silenceSeconds: req.silenceSeconds } : {}), ...(req.resumed ? { resumed: true } : {}), ...(req.reopened ? { reopened: true } : {}), ...(req.timeCheck ? { timeCheck: true } : {}), ...(req.roomVoices ? { roomVoices: req.roomVoices } : {}), ...(req.afterNote ? { afterNote: true } : {}), ...(req.boardTouch ? { boardTouch: req.boardTouch } : {}), ...(req.activityReport ? { activityReport: req.activityReport } : {}), ...(req.languageChangedFrom ? { languageChangedFrom: req.languageChangedFrom } : {}) }),
     signal: req.signal,
   });
   if (!res.ok || !res.body) {

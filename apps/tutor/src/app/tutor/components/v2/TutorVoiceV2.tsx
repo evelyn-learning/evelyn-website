@@ -27,6 +27,7 @@
  * docs/superpowers/specs/2026-11-09-vtr-non-teaching-inventory.md): fillers,
  * the mute button, standby and host video.
  */
+import { activityModeOn, markActivityConversation } from '@/lib/tutor/v2/activity-store';
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { useOpenAIRealtime, type OpenAIVoice } from '@/app/tutor/hooks/useOpenAIRealtime';
 import { usePerceptionWS, type PerceptionTranscript } from '@/app/tutor/hooks/usePerceptionWS';
@@ -130,6 +131,8 @@ const BOARD_HOLD_MAX_MS = 45000;
 /** How long after a note closes the next words are told to the tutor as coming after a pause. */
 const AFTER_NOTE_MS = 45_000;
 
+/** Beside an activity: how long after the last words or reply a microphone left on is switched off again. */
+const ACTIVITY_MIC_IDLE_MS = 25000;
 /** Switched off by hand, the recogniser still gets this much silence, so words said just before the switch end as a turn (useCartesiaInkWS setMuted). */
 const MUTE_TAIL_MS = 4000;
 
@@ -165,11 +168,13 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
   const lastTurnWasStudentRef = useRef(false);
   const openingTurnRef = useRef(true);
   // What the composer's status chip shows: the same states the host page is told, plus the student's words so far.
-  const [composerStatus, setComposerStatus] = useState<V2ComposerStatus>({ state: 'idle' });
+  const [composerStatus, setComposerStatus] = useState<V2ComposerStatus>(() => ({ state: 'idle', ...(activityModeOn() ? { muted: true } : {}) }));
   const showState = useCallback((state: 'listening' | 'hearing' | 'processing' | 'thinking' | 'speaking' | 'error') => { setComposerStatus((was) => (was.state === state ? was : { state, ...(state === 'hearing' || state === 'processing' ? { heard: was.heard } : {}), ...(was.lastHeard && state !== 'hearing' ? { lastHeard: was.lastHeard } : {}), level: was.level, ...(was.quiet && state !== 'hearing' ? { quiet: true } : {}), ...(was.micChanged ? { micChanged: true } : {}), ...(was.room ? { room: true } : {}), ...(was.muted ? { muted: true } : {}) })); p.current.onVoiceStateChange?.(micMutedRef.current && (state === 'listening' || state === 'hearing') ? 'muted' : state); }, []);
   const micUiAtRef = useRef(0);
   // The student's own switch for the microphone (the mic button by the text box, as v1 had).
-  const micMutedRef = useRef(false); const handUnmuteAtRef = useRef(0);
+  // Beside an activity of the host's app (v2/activity.ts) the microphone starts switched off: the student is at work
+  // and switches it on to ask. `activityActiveAtRef`: when words, a reply or the switch last showed a conversation going on.
+  const micMutedRef = useRef(activityModeOn()); const handUnmuteAtRef = useRef(0); const activityActiveAtRef = useRef(0);
   /** The words of the stretch now being spoken, as far as the recogniser has got. */
   const lastPartialRef = useRef('');
   const openingSpeechRef = useRef<string[] | null>([]); const micLiveRef = useRef(false); const micLiveAtRef = useRef(0); const tapAtRef = useRef(0);
@@ -325,6 +330,8 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
   const clearSilence = () => { if (silenceTimerRef.current) { clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null; } };
   const armSilence = useCallback((soonS?: number, delayS?: number) => {
     clearSilence();
+    // Beside an activity the student's silence is them working: the tutor never speaks into it (v2/activity.ts).
+    if (activityModeOn()) return;
     const wait = soonS ?? SILENCE_STEPS_S[silenceStepRef.current];
     if (wait === undefined) return;
     silenceTimerRef.current = setTimeout(() => {
@@ -899,7 +906,7 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
   const heardScriptRef = useRef<HeardConverter>((t) => t);
   useEffect(() => { let on = true; void loadHeardConverter(props.tutorLanguages).then((f) => { if (on) heardScriptRef.current = f; }); return () => { on = false; }; }, [props.tutorLanguages]);
   const onTranscript = useCallback((t: PerceptionTranscript) => heard(heardScriptRef.current(t.text)), [heard]);
-  const onPartial = useCallback((x: { text: string }) => { if (micMutedRef.current) return; x = { ...x, text: heardScriptRef.current(x.text) }; wordsWatchRef.current.speech('partial'); lastPartialRef.current = x.text; setComposerStatus((was) => ({ ...was, heard: x.text })); hearingPartial(x.text); }, [hearingPartial]);
+  const onPartial = useCallback((x: { text: string }) => { if (micMutedRef.current) return; activityActiveAtRef.current = Date.now(); x = { ...x, text: heardScriptRef.current(x.text) }; wordsWatchRef.current.speech('partial'); lastPartialRef.current = x.text; setComposerStatus((was) => ({ ...was, heard: x.text })); hearingPartial(x.text); }, [hearingPartial]);
   const onSpeechStart = useCallback((e?: { resume?: boolean }) => {
     // Fix round 2: only the recogniser's own resume (Ink's turn.resume) is the same utterance; every other start is new.
     echoRef.current.speechStart(Date.now(), playProgress(), !!e?.resume);
@@ -1030,7 +1037,7 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
     micMutedRef.current = muted;
     recogniserRef.current?.setMuted(muted, MUTE_TAIL_MS);
     p.current.onDebugEvent?.('v2_mic', muted ? 'switched off by the student' : 'switched on by the student');
-    if (!muted) handUnmuteAtRef.current = Date.now();
+    if (!muted) { handUnmuteAtRef.current = Date.now(); activityActiveAtRef.current = Date.now(); }
     else {
       // With the microphone off the recogniser is sent nothing, so the stretch being spoken never ends by itself
       // (its end arrives when the student next speaks). What it holds so far is dealt with now.
@@ -1050,6 +1057,24 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
     p.current.onVoiceStateChange?.(muted ? 'muted' : realtimeRef.current?.isSpeechPending() ? 'speaking' : turnsRef.current?.busy ? 'thinking' : 'listening');
   }, [liftPause, studentWords]);
 
+  // Beside an activity, a microphone left on goes off again once the conversation has been over for a while: a child
+  // who asked one question and went back to work is not listened to for the rest of the activity.
+  useEffect(() => {
+    if (!activityModeOn()) return;
+    const timer = setInterval(() => {
+      if (!startedRef.current) return;
+      // The tutor speaking, and an open microphone, are conversation: the seconds the session is charged (activity-store.ts).
+      const talking = !!turnsRef.current?.busy || !!realtimeRef.current?.isSpeechPending();
+      if (talking || !micMutedRef.current) markActivityConversation(Date.now() + 3000);
+      if (micMutedRef.current) return;
+      if (talking) { activityActiveAtRef.current = Date.now(); return; }
+      if (Date.now() - activityActiveAtRef.current < ACTIVITY_MIC_IDLE_MS) return;
+      p.current.onDebugEvent?.('v2_mic', 'switched off after the conversation went quiet (activity session)');
+      toggleMic();
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [toggleMic]);
+
   // Start needs a tap: browsers only release audio to a page after a gesture.
   const start = useCallback(() => {
     if (startedRef.current) return;
@@ -1059,6 +1084,7 @@ export default function TutorVoiceV2(props: TutorVoiceV2Props) {
     rt.unlockAudio(); tapAtRef.current = Date.now();
     setTimeout(releaseOpeningSpeech, OPENING_SPEECH_WAIT_MS);
     if (p.current.thinkingCue) primeThinkingCueAudio();
+    if (micMutedRef.current) recogniserRef.current?.setMuted(true);
     void rt.connect().then(() => { rt.startListening(); }).catch((err) => p.current.onError?.(err instanceof Error ? err : new Error(String(err))));
     // The tutor's first words do not wait for the microphone.
     turnsRef.current?.open();

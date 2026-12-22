@@ -13,6 +13,7 @@ import { TEXT_MINUTE_RATE, pooledSeconds,
   clampEngagedAt,
   poolView,
   sittingCharge,
+  activityChargedSec,
   sittingEndMs,
   thresholdsCrossed,
   type PoolDoc,
@@ -116,6 +117,9 @@ export async function chargeSitting(
     overrunSec?: number;
     /** A typed session: its time draws on the pool at TEXT_MINUTE_RATE. Absent: voice, the full rate. */
     textMode?: boolean;
+    /** A session beside an activity (the token's verified `activity` claim): the seconds of conversation the page counted.
+     *  The sitting is charged these, not its wall clock (partner-pool.ts activityChargedSec). Absent: wall clock, as ever. */
+    activeSec?: number;
   },
   deps: PoolStoreDeps = mongoPoolStoreDeps(),
 ): Promise<ChargeResult> {
@@ -146,7 +150,11 @@ export async function chargeSitting(
     // Task 7f F: a sitting that has the overrun margin may run it past the per-session cap; the pool is charged wall-clock for it.
     // Task 8h (ruling 3): only that sitting (input.overrunSec); every other one is clamped at the cap plus the slack, as on main
     // (a v1 sitting whose save arrived late was charged up to five minutes it never ran).
-    const { wallSec, deltaSec } = sittingCharge({ engagedAtMs, endMs, chargedSec: entry?.chargedSec ?? 0, sessionMaxSec: snap.sessionMaxSec, overrunSec: sittingOverrunSec(input.overrunSec) });
+    const wall = sittingCharge({ engagedAtMs, endMs, chargedSec: entry?.chargedSec ?? 0, sessionMaxSec: snap.sessionMaxSec, overrunSec: sittingOverrunSec(input.overrunSec) });
+    // An activity session is charged its conversation, within its wall clock (the sitting's record then holds those seconds).
+    const byActivity = typeof input.activeSec === 'number';
+    const wallSec = byActivity ? activityChargedSec(wall.wallSec, input.activeSec as number, entry?.chargedSec ?? 0) : wall.wallSec;
+    const deltaSec = byActivity ? wallSec - (entry?.chargedSec ?? 0) : wall.deltaSec;
     if (deltaSec <= 0) return none(snap);
 
     const won = await deps.casSittingCharge({

@@ -22,7 +22,9 @@ import { v2HomeworkFor, v2SheetFor } from '@/lib/tutor/v2/homework';
 import { runV2HomeworkTurn, runV2SheetTurn } from '@/lib/tutor/v2/homework-turn';
 import { runV2Turn } from '@/lib/tutor/v2/turn';
 import { v2HeardForBrain } from '@/lib/tutor/v2/heard';
-import { TUTOR_PRONUNCIATION_ASSESS, TUTOR_WORKING_LEVEL } from '@/lib/tutor/orchestrator/flags';
+import { TUTOR_PRONUNCIATION_ASSESS, TUTOR_V2_ACTIVITY, TUTOR_WORKING_LEVEL } from '@/lib/tutor/orchestrator/flags';
+import { readActivity, readActivityReport } from '@/lib/tutor/v2/activity';
+import { runV2ActivityTurn } from '@/lib/tutor/v2/activity-turn';
 import { parseTutorLanguages } from '@/lib/tutor/voice/tts-language';
 import type { V2Session, V2State, V2ToolCall } from '@/lib/tutor/v2/types';
 import { v2ScopeCarried } from '@/lib/tutor/v2/state-carry';
@@ -47,6 +49,8 @@ interface TurnBody {
   afterNote?: unknown;
   boardTouch?: unknown;
   heardAlso?: unknown;
+  /** An activity session (v2/activity.ts): the host app's screen as last reported, and the event that made the turn. */
+  activityReport?: unknown;
 }
 
 const bad = (message: string) => new Response(JSON.stringify({ error: message }), { status: 400, headers: { 'Content-Type': 'application/json' } });
@@ -68,7 +72,10 @@ export async function POST(req: NextRequest) {
   // (heard.ts v2HeardForBrain; Task 6e: 5,000 characters of 、 and 号 went into the history as one student line).
   const studentSaid = v2HeardForBrain(saidRaw, cfg.mode === 'voice' ? 'voice' : 'text');
 
-  const plan = typeof cfg.lessonPlanId === 'string' && cfg.lessonPlanId ? await getLessonPlan(cfg.lessonPlanId) : null;
+  // The tutor beside an activity of the host's app (v2/activity.ts): the page's claim, clamped. No plan is read for it.
+  const activityMode = TUTOR_V2_ACTIVITY && (cfg as { activityMode?: unknown }).activityMode === true;
+  const activity = activityMode ? readActivity((cfg as { activity?: unknown }).activity) : null;
+  const plan = !activityMode && typeof cfg.lessonPlanId === 'string' && cfg.lessonPlanId ? await getLessonPlan(cfg.lessonPlanId) : null;
   // Homework mode (v2/homework.ts): a one-problem homework plan. The key is read here and goes only to the checker.
   // The partner claim is unverified, as v1 reads it: a forged claim only makes the forger's own tutor stricter.
   const partnerClaim = embedTokenPartnerClaim(req.headers.get('x-embed-token'));
@@ -112,6 +119,8 @@ export async function POST(req: NextRequest) {
     ...(typeof cfg.course === 'string' && cfg.course.trim() ? { course: cfg.course.trim().slice(0, 160) } : {}),
     ...(homework ? { homework: homework.problem } : {}),
     ...(homeworkSheet ? { homeworkSheet: homeworkSheet.sheet } : {}),
+    ...(activityMode ? { activityMode: true } : {}),
+    ...(activity ? { activity } : {}),
   };
   // Task 7a fix round 2: what the turn wrote for the next turn is kept for spoken plan-led lessons only (state-carry.ts).
   v2ScopeCarried(state, session);
@@ -135,7 +144,9 @@ export async function POST(req: NextRequest) {
         // Homework mode (v2/homework.ts): the answer is checked against the key before the model is called, and
         // the browser records each verdict as the debug event the academy's outcome route reads.
         const logFrame = (f: { type: string; part?: string; verdict?: string; n?: number }) => console.log(`[brain-v2] homework: ${f.type}${f.part !== undefined ? ` part ${f.part} ${f.verdict}` : ''}${f.n !== undefined ? ` problem ${f.n}` : ''}`);
-        const r = homework
+        const r = activityMode
+          ? await runV2ActivityTurn({ session, state, studentSaid, report: readActivityReport(body.activityReport), signal: req.signal, ...(body.resumed === true ? { resumed: true } : {}), ...(body.timeCheck === true ? { timeCheck: true } : {}), onText: turnInput.onText })
+          : homework
           ? await runV2HomeworkTurn({ ...turnInput, resolved: homework, onHomeworkFrame: (f) => { send(f); logFrame(f); } })
           : homeworkSheet
           ? await runV2SheetTurn({ ...turnInput, resolvedSheet: homeworkSheet, onHomeworkFrame: (f) => { send(f); logFrame(f); } })
