@@ -9,6 +9,7 @@
  *
  * Not here yet: resume from a checkpoint, the agenda rail.
  */
+import { activityModeOn } from '@/lib/tutor/v2/activity-store';
 import { Mic, MicOff } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
 import { V2FlagBar, V2_FLAGS_ON, type V2FlagState } from './V2FlagBar';
@@ -68,7 +69,7 @@ export default function TutorClientV2(props: TutorClientV2Props) {
 
   return (<>
     {V2_FLAGS_ON && <V2FlagBar session={flagSession} flagRef={flagRef} snapshot={flagSnapshot} onStart={() => props.onDebugEvent?.('v2_flag', 'opened')} onStop={() => props.onDebugEvent?.('v2_flag', 'closed')} />}
-    <V2Composer composerSlot={props.composerSlot} closed={turns.closed} busy={turns.busy} onSend={send} placeholder={S.typeAnswerPlaceholder} autoFocus status={turns.closed ? undefined : turns.busy ? { state: 'thinking' } : undefined} />
+    <V2Composer composerSlot={props.composerSlot} closed={turns.closed} busy={turns.busy} onSend={send} placeholder={activityModeOn() ? S.activityTypePlaceholder : S.typeAnswerPlaceholder} autoFocus={!activityModeOn()} status={turns.closed ? undefined : turns.busy ? { state: 'thinking' } : undefined} />
   </>);
 }
 

@@ -54,6 +54,8 @@ export interface SessionStrings {
   justTalk: string;
   /** Beside an activity of the host's app (v2/activity.ts): the line under the start button, in place of justTalk. */
   activityHint: string;
+  /** The same session, typed: the composer's placeholder (a question, where a lesson asks for an answer). */
+  activityTypePlaceholder: string;
   startingLine: string;
   whatToWorkOn: string;
   typeQuestionToStart: string;
@@ -164,6 +166,7 @@ export const EN: SessionStrings = {
   tapMicToStart: 'Tap the mic below to start',
   justTalk: "Just talk — I'll listen and teach on the board",
   activityHint: "Tap the microphone whenever you want help",
+  activityTypePlaceholder: "Type your question… Enter to send",
   startingLine: 'Starting… — the tutor is pulling up your question.',
   whatToWorkOn: 'What would you like to work on?',
   typeQuestionToStart: 'Type your question below to start',
@@ -268,6 +271,7 @@ export const ZH_TW: SessionStrings = {
   tapMicToStart: '點下方的麥克風開始',
   justTalk: '直接開口說，我會邊聽邊在白板上講解',
   activityHint: "需要幫忙時，點一下麥克風就可以問我",
+  activityTypePlaceholder: "輸入你的問題… 按 Enter 送出",
   startingLine: '開始中… 老師正在準備你的題目。',
   whatToWorkOn: '你想練習什麼？',
   typeQuestionToStart: '在下方輸入問題即可開始',
@@ -372,6 +376,7 @@ export const ZH_CN: SessionStrings = {
   tapMicToStart: '点击下方的麦克风开始',
   justTalk: '直接开口说，我会边听边在白板上讲解',
   activityHint: "需要帮忙时，点一下麦克风就可以问我",
+  activityTypePlaceholder: "输入你的问题… 按 Enter 发送",
   startingLine: '开始中… 老师正在准备你的题目。',
   whatToWorkOn: '你想练习什么？',
   typeQuestionToStart: '在下方输入问题即可开始',
@@ -476,6 +481,7 @@ export const JA: SessionStrings = {
   tapMicToStart: '下のマイクをタップして開始',
   justTalk: '話しかけてください。聞きながらホワイトボードで教えます',
   activityHint: "助けがほしいときは、マイクをタップして聞いてください",
+  activityTypePlaceholder: "質問を入力… Enterで送信",
   startingLine: '開始しています… 先生が問題を準備しています。',
   whatToWorkOn: '何に取り組みたいですか？',
   typeQuestionToStart: '下に質問を入力して始めましょう',
@@ -581,6 +587,7 @@ export const HI: SessionStrings = {
   tapMicToStart: 'शुरू करने के लिए नीचे माइक पर टैप करें',
   justTalk: 'बस बोलना शुरू करें — बोर्ड पर साथ-साथ समझाया जाएगा',
   activityHint: "मदद चाहिए तो माइक्रोफ़ोन दबाकर पूछें",
+  activityTypePlaceholder: "अपना सवाल लिखें… भेजने के लिए Enter",
   startingLine: 'शुरू हो रहा है… — टीचर आपका सवाल तैयार कर रहे हैं।',
   whatToWorkOn: 'आज आप किस पर काम करना चाहेंगे?',
   typeQuestionToStart: 'शुरू करने के लिए नीचे अपना सवाल टाइप करें',
@@ -686,6 +693,7 @@ export const FR: SessionStrings = {
   tapMicToStart: 'Touche le micro ci-dessous pour commencer',
   justTalk: "Parle simplement — j'écoute et j'explique au tableau",
   activityHint: "Touche le micro quand tu veux de l'aide",
+  activityTypePlaceholder: "Écris ta question… Entrée pour envoyer",
   startingLine: 'Démarrage… — le tuteur prépare ta question.',
   whatToWorkOn: 'Sur quoi veux-tu travailler ?',
   typeQuestionToStart: 'Écris ta question ci-dessous pour commencer',
@@ -791,6 +799,7 @@ export const ES: SessionStrings = {
   tapMicToStart: 'Toca el micrófono de abajo para empezar',
   justTalk: 'Solo habla — yo escucho y explico en la pizarra',
   activityHint: "Toca el micrófono cuando quieras ayuda",
+  activityTypePlaceholder: "Escribe tu pregunta… Enter para enviar",
   startingLine: 'Iniciando… — el tutor está preparando tu pregunta.',
   whatToWorkOn: '¿En qué te gustaría trabajar?',
   typeQuestionToStart: 'Escribe tu pregunta abajo para empezar',
@@ -896,6 +905,7 @@ export const RU: SessionStrings = {
   tapMicToStart: 'Нажми на микрофон внизу, чтобы начать',
   justTalk: 'Просто говори — я слушаю и объясняю на доске',
   activityHint: "Нажми на микрофон, когда понадобится помощь",
+  activityTypePlaceholder: "Напиши свой вопрос… Enter — отправить",
   startingLine: 'Начинаем… — репетитор открывает твой вопрос.',
   whatToWorkOn: 'Над чем хочешь поработать?',
   typeQuestionToStart: 'Напиши свой вопрос внизу, чтобы начать',
@@ -1002,6 +1012,7 @@ export const DE: SessionStrings = {
   tapMicToStart: 'Tippe unten auf das Mikro, um zu starten',
   justTalk: 'Sprich einfach — ich höre zu und erkläre an der Tafel',
   activityHint: "Tippe auf das Mikrofon, wenn du Hilfe möchtest",
+  activityTypePlaceholder: "Schreib deine Frage… Enter zum Senden",
   startingLine: 'Es geht los… — der Tutor ruft deine Frage auf.',
   whatToWorkOn: 'Woran möchtest du arbeiten?',
   typeQuestionToStart: 'Schreib unten deine Frage, um zu starten',

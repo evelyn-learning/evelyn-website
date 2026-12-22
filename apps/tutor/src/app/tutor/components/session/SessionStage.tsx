@@ -632,6 +632,9 @@ export default function SessionStage(props: SessionStageProps) {
   // (no `pagerPlacement` added to the public interface) — this is purely
   // an internal SessionStage render branch.
   const pagerInCard = sessionMode === 'text' && !isMdUp;
+  // Typed, beside an activity of the host's app (v2/activity.ts): there is no board, so the conversation fills the panel
+  // (an empty board took the top half and left the tutor's words six lines, Praveen 2026-12-21).
+  const activityText = sessionMode === 'text' && activityModeOn();
   // GAC acceptance 2026-10-22 (hw-13): in a one-problem session the floating
   // question pin sat over the figure. Round 11 (owner ruling): it is not a
   // row above the board card either (the figure jumped down when the first
@@ -1259,7 +1262,7 @@ export default function SessionStage(props: SessionStageProps) {
           // the pin row is gone (the pin is in the board flow); the column
           // classes stay — harmless with a single child.
           ref={boardColumnRef}
-          className={`absolute inset-0 ${boardColumnTopPadClass} pb-2 px-2 sm:px-0 flex justify-center${qpinStatic ? ' flex-col items-center' : ''} ${sessionMode === 'text' ? 'md:pl-4 md:pr-[388px]' : ''}`}
+          className={`absolute inset-0 ${boardColumnTopPadClass} pb-2 px-2 sm:px-0 flex justify-center${qpinStatic ? ' flex-col items-center' : ''} ${sessionMode === 'text' ? 'md:pl-4 md:pr-[388px]' : ''}${activityText ? ' hidden' : ''}`}
           style={sessionMode === 'text' ? { paddingBottom: boardBottomClearanceText } : undefined}
         >
           {/* Once there's content, frame the board as a bounded white "sheet"
@@ -2117,7 +2120,9 @@ export default function SessionStage(props: SessionStageProps) {
           keeps the slide-in-from-right via translate-x. */}
       <div
         className={
-          sessionMode === 'text'
+          activityText
+            ? 'absolute z-50 bg-white flex flex-col inset-x-0 top-[60px]'
+            : sessionMode === 'text'
             ? `absolute z-50 bg-white shadow-2xl flex-col transition-transform duration-300 inset-x-0 ${TEXT_SHEET_TOP_CLASS} pb-[env(safe-area-inset-bottom)] rounded-t-3xl md:top-[var(--ss-panel-top)] md:left-auto md:right-3 md:w-[360px] md:rounded-2xl md:border md:border-slate-200 md:shadow-xl flex translate-y-0 md:translate-x-0`
             : `absolute z-50 bg-white shadow-2xl flex-col transition-transform duration-300 inset-x-0 top-[16dvh] bottom-0 pb-[env(safe-area-inset-bottom)] rounded-t-3xl md:top-0 md:left-auto md:right-0 md:w-[380px] md:rounded-none md:rounded-l-3xl ${drawerOpen ? 'flex translate-y-0 md:translate-x-0' : 'hidden md:flex translate-y-full md:translate-y-0 md:translate-x-full'}`
         }
@@ -2154,7 +2159,7 @@ export default function SessionStage(props: SessionStageProps) {
         {sessionMode !== 'text' && (
           <div className="md:hidden flex justify-center pt-2.5 shrink-0"><span className="w-10 h-1.5 rounded-full bg-slate-300" /></div>
         )}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 shrink-0">
+        <div className={`flex items-center justify-between px-4 py-3 border-b border-slate-100 shrink-0${activityText ? ' hidden' : ''}`}>
           <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2"><MessageSquareText className="w-4 h-4 text-slate-400" /> {S.transcript}</h2>
           {/* Text mode: the panel is pinned open beside the board (Option C) —
               there is no "close" state to return to, so the X is dropped.

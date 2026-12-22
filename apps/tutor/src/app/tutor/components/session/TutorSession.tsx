@@ -37,6 +37,7 @@ import { WhiteboardCanvas } from '../whiteboard';
 import { buildTryYourselfMarker, type TryYourselfRelationDetail } from '../whiteboard/tryYourselfAnswer';
 import { VoiceTutorRealtime, type RealtimeHandle } from '../VoiceTutorRealtime';
 import TutorClientV2 from '../v2/TutorClientV2';
+import { activityModeOn, currentActivity } from '@/lib/tutor/v2/activity-store';
 import TutorVoiceV2 from '../v2/TutorVoiceV2';
 import { speechRateForLevel } from '@/lib/tutor/voice/speech-rate';
 import { v2Background } from '@/lib/tutor/v2/background';
@@ -2093,7 +2094,7 @@ export default function TutorSession(props: TutorSessionProps) {
           Subdued neutral styling at "normal" (0), warmer amber/green +
           transient flash highlight otherwise — same as before. Tappable
           (button, not span) to open this same adaptive/session menu. */}
-      {paceChip && <button
+      {paceChip && !activityModeOn() && <button
         type="button"
         onClick={() => setPacingMenuOpen((o) => !o)}
         aria-label={S.tapToAdjust(paceBias < 0 ? S.paceSlow : paceBias > 0 ? S.paceFast : S.paceNormal)}
@@ -2370,9 +2371,9 @@ export default function TutorSession(props: TutorSessionProps) {
         problemPanel={homeworkProblem}
         homeworkPlanPending={!!selectedLessonPlanId && settledPlanId !== selectedLessonPlanId}
         // Host-supplied `title` (in-flow embeds) wins over the plan's title; otherwise unchanged.
-        lessonTitle={lessonContext?.title ?? (lessonProgress.plan ? lessonProgress.plan.title : topicLabel)}
+        lessonTitle={activityModeOn() ? (currentActivity()?.title ?? topicLabel) : lessonContext?.title ?? (lessonProgress.plan ? lessonProgress.plan.title : topicLabel)}
         subtitle={
-          lessonProgress.plan
+          activityModeOn() ? (currentActivity()?.chapter ?? '') : lessonProgress.plan
             ? `${topicDisplayName} · ${S.gradeN(lessonProgress.plan.grade)}`
             : (mockReview || sessionGoal === 'mock-review')
               ? `${topicDisplayName || 'Mock exam'} · Mock exam review`
