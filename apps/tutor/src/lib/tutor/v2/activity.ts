@@ -21,31 +21,8 @@ import type { V2Session } from './types';
 import { taughtIn } from '../voice/lesson-language';
 import { gradeOfLevel } from './session-kind';
 
-/** What the host says the activity is. */
-export interface V2Activity {
-  id?: string;
-  title?: string;
-  chapter?: string;
-  /** What the student is asked, as written on their screen. */
-  problem: string;
-  /** What the student can do on the screen to work it out. */
-  howTo?: string;
-  /** The expected answer: for the tutor only. */
-  answer?: string;
-}
-
-export interface V2ActivityCheck { correct: boolean; given?: string; attempt?: number }
-
-/** What the page sends with a turn: the screen as last reported, what the student did since the last turn, and the
- *  event (if any) that made a turn with no words of the student's. */
-export interface V2ActivityReport {
-  board?: string;
-  actions?: string[];
-  event?: 'opened' | 'answer';
-  check?: V2ActivityCheck;
-}
-
-export const ACTIVITY_LIMITS = { id: 120, title: 160, chapter: 160, problem: 1200, howTo: 800, answer: 200, board: 1500, action: 200, actions: 12, given: 200 } as const;
+import { ACTIVITY_LIMITS, type V2Activity, type V2ActivityCheck, type V2ActivityReport } from './activity-shape';
+export { ACTIVITY_LIMITS, type V2Activity, type V2ActivityCheck, type V2ActivityReport };
 
 export const ACTIVITY_OPEN = 'evelyn:activity_open';
 export const ACTIVITY_QUESTION = 'evelyn:activity_question';

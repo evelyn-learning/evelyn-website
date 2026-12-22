@@ -3,7 +3,7 @@
  * page writes here as the host's messages arrive; each turn takes the screen as it stands and what happened since
  * the last one. One session per page, so one module-level record (as board-touch-store.ts). No React.
  */
-import { ACTIVITY_LIMITS, type V2Activity, type V2ActivityCheck, type V2ActivityReport } from './activity';
+import { ACTIVITY_LIMITS, type V2Activity, type V2ActivityCheck, type V2ActivityReport } from './activity-shape';
 
 let on = false;
 let activity: V2Activity | null = null;
