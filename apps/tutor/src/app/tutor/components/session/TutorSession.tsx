@@ -2371,14 +2371,16 @@ export default function TutorSession(props: TutorSessionProps) {
         problemPanel={homeworkProblem}
         homeworkPlanPending={!!selectedLessonPlanId && settledPlanId !== selectedLessonPlanId}
         // Host-supplied `title` (in-flow embeds) wins over the plan's title; otherwise unchanged.
-        lessonTitle={activityModeOn() ? (currentActivity()?.title ?? topicLabel) : lessonContext?.title ?? (lessonProgress.plan ? lessonProgress.plan.title : topicLabel)}
+        lessonTitle={lessonContext?.title ?? (lessonProgress.plan ? lessonProgress.plan.title : topicLabel)}
         subtitle={
-          activityModeOn() ? (currentActivity()?.chapter ?? '') : lessonProgress.plan
+          lessonProgress.plan
             ? `${topicDisplayName} · ${S.gradeN(lessonProgress.plan.grade)}`
             : (mockReview || sessionGoal === 'mock-review')
               ? `${topicDisplayName || 'Mock exam'} · Mock exam review`
               : `${topicDisplayName || S.openPractice} · ${S.freePractice}`
         }
+        // Beside an activity of the host's app (v2/activity.ts): the header names the activity, as the host named it.
+        {...(activityModeOn() ? { lessonTitle: currentActivity()?.title ?? topicLabel, subtitle: currentActivity()?.chapter ?? '' } : {})}
         headerBrand={headerBrand}
         hasPlan={!!lessonProgress.plan}
         isFreePractice={!lessonProgress.plan}
