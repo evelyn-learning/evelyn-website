@@ -64,7 +64,7 @@ const rules = loadRules();
 const byId = new Map(rules.map((r) => [r.id, r]));
 {
   ok(rules.length >= 20, `at least 20 rules (got ${rules.length})`);
-  assert.equal(rules.length, 95, "rule count");
+  assert.equal(rules.length, 98, "rule count");
   const ids = rules.map((r) => r.id);
   assert.equal(new Set(ids).size, ids.length, "rule ids are unique");
   for (const r of rules) {
@@ -530,6 +530,14 @@ async function main() {
       assert.equal(given.ok, true, JSON.stringify(given));
       const notGiven = await nd("54.3", "From -2501.8 kJ, the molar enthalpy of formation is 54.3 kJ/mol.", undefined, q);
       ok(!notGiven.ok && /gives another value: -2501.8/.test(notGiven.detail), JSON.stringify(notGiven));
+    }
+    // Castle Rock's MathML writes the minus sign as an en dash (items 191474 and 221864): read with its sign.
+    {
+      const q = '<p>To the nearest tenth, the period of the graph of <math><mi>y</mi><mo>=</mo><mo lspace="1px" rspace="1px">&#x02013;</mo><mn>2</mn><mrow><mi>cos</mi><mo>&#x02061;</mo></mrow><mrow><mo>(</mo><mfrac><mrow><mn>2</mn><mi>&#x003B8;</mi></mrow><mn>5</mn></mfrac><mo>)</mo></mrow><mo>+</mo><mn>6</mn></math> is <span class="fill-in-the-blank">&#x000A0;</span> radians.</p>';
+      const given = await nd("15.7", "For the graph of y = -2cos(2θ/5) + 6, the period to the nearest tenth is 15.7 radians.", undefined, q);
+      assert.equal(given.ok, true, JSON.stringify(given));
+      const notGiven = await nd("15.7", "For the graph with amplitude -3, the period is 15.7 radians.", undefined, q);
+      ok(!notGiven.ok && /gives another value: -3/.test(notGiven.detail), JSON.stringify(notGiven));
     }
     // A question with a picture: a plain number may be read off the picture (item 230564); a tainted one is still refused.
     {

@@ -340,8 +340,9 @@ function literalIs(lit: string, value: string): boolean {
 }
 
 /** A minus sign written as an entity or as U+2212 becomes "-", so a negative quantity given in the question
- * ("ΔH = −2610.4 kJ" in MathML) is read with its sign (item 166996, 2026-12-22). */
-const MINUS = /&#x0*2212;|&#0*8722;|&minus;|\u2212/gi;
+ * ("ΔH = −2610.4 kJ" in MathML) is read with its sign (item 166996, 2026-12-22). Castle Rock's MathML also writes
+ * the minus sign as an en dash ("y = –2cos(2θ/5) + 6", items 191474 and 221864), which numericLiterals reads as "-". */
+const MINUS = /&#x0*201[23];|&#0*821[01];|&ndash;|&#x0*2212;|&#0*8722;|&minus;|\u2212/gi;
 const stemText = (item: ItemDoc) => htmlToPlainText(item.questionHtml ?? "").replace(/<[^<>]*>/g, " ").replace(MINUS, "-").replace(/&[a-z#0-9]+;/gi, " ");
 /** The question shows a picture: quantities given in it cannot be read by code. */
 const stemHasPicture = (item: ItemDoc) => /<(?:img|object|svg)\b/i.test(item.questionHtml ?? "");

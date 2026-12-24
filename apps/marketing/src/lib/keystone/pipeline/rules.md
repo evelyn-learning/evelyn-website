@@ -46,6 +46,9 @@
 - [R-latex-math] (all, 2026-11-11, house) Mathematics and chemical formulas are written in LaTeX: $…$ inline and $$…$$ for display.
 - [R-compass-caps] (all, 2026-10-08) Compass directions in the solution's own text are capitalised (North, South of East); text quoted from the question keeps its own wording.
 - [R-value-source] (all, 2026-11-25) Every value that appears in the working comes from a line that is shown: no number appears that the reader cannot trace to the line that produced it.
+- [R-register-science-plain] (all, 2026-12-23) In a Science, Biology or Chemistry course, the sentences are short and plain, written as a newspaper writes: a Grade 5 reader with a glossary of the grade's terms beside them could follow every sentence.
+- [R-register-science-terms] (all, 2026-12-23) In a Science, Biology or Chemistry course, every subject term is one a student of the course's grade is taught; a term the student may not be sure of is explained in a few words where it first appears.
+- [R-register-math-physics-grade10] (all, 2026-12-23) In a Mathematics or Physics course at Grade 10 or above, Grade 10 knowledge is used without being explained again.
 - [R-exact-values] (all, 2026-11-25) A value that is exact is written exactly (e.g. $\sin 30^\circ = \dfrac{1}{2}$ or $0.5$), never padded with extra decimal places, and no value carries more significant digits than the question's data and the final answer need.
 - [R-length-squared] (all, 2026-11-25) The square of a length named by two letters is written with parentheses, $(AB)^2$, never $AB^2$.
 - [R-group-parentheses] (all, 2026-11-25) A grouped term keeps its parentheses when it is named or substituted, e.g. $a = (m - n)$.
